@@ -581,6 +581,25 @@ export type TechnologyChangeEventRow = {
   created_at: string;
 };
 
+// ── Real-time intelligence notifications ───────────────────────────────────────
+export type IntelligenceNotificationRow = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  pillar: "digital" | "industrial" | "operational";
+  event_type: string;
+  title: string;
+  summary: string | null;
+  source_url: string | null;
+  entity_type: string;
+  entity_id: string | null;
+  label: "new" | "updated";
+  is_new: boolean;
+  read_at: string | null;
+  payload: Json;
+  created_at: string;
+};
+
 // ── Collaboration ──────────────────────────────────────────────────────────────
 export type TaskRow = {
   id: string;
@@ -653,6 +672,7 @@ export type Database = {
       organization_members:  { Row: Row<OrganizationMemberRow>;   Insert: Insert<OrganizationMemberRow>;   Update: Update<OrganizationMemberRow> };
       competitors:           { Row: Row<CompetitorRow>;           Insert: Insert<CompetitorRow>;           Update: Update<CompetitorRow> };
       intelligence_sources:  { Row: Row<IntelligenceSourceRow>;   Insert: Insert<IntelligenceSourceRow>;   Update: Update<IntelligenceSourceRow> };
+      intelligence_notifications: { Row: Row<IntelligenceNotificationRow>; Insert: Insert<IntelligenceNotificationRow>; Update: Update<IntelligenceNotificationRow> };
       governance_board_members: { Row: Row<GovernanceBoardMemberRow>; Insert: Insert<GovernanceBoardMemberRow>; Update: Update<GovernanceBoardMemberRow> };
       governance_executives: { Row: Row<GovernanceExecutiveRow>;  Insert: Insert<GovernanceExecutiveRow>;  Update: Update<GovernanceExecutiveRow> };
       governance_shareholders: { Row: Row<GovernanceShareholderRow>; Insert: Insert<GovernanceShareholderRow>; Update: Update<GovernanceShareholderRow> };
