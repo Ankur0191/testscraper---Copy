@@ -133,6 +133,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const activeOrganizationId = organizationId;
     let alive = true;
     const supabase = createClient();
     setConnectionState("connecting");
@@ -143,13 +144,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         supabase
           .from("intelligence_notifications")
           .select("*")
-          .eq("organization_id", organizationId)
+          .eq("organization_id", activeOrganizationId)
           .order("created_at", { ascending: false })
           .limit(NOTIFICATION_LIMIT),
         supabase
           .from("intelligence_notifications")
           .select("id", { count: "exact", head: true })
-          .eq("organization_id", organizationId)
+          .eq("organization_id", activeOrganizationId)
           .eq("is_new", true),
       ]);
 
@@ -167,14 +168,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     void loadRecentNotifications();
 
     const channel = supabase
-      .channel("intelligence-notifications-" + organizationId)
+      .channel("intelligence-notifications-" + activeOrganizationId)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "intelligence_notifications",
-          filter: "organization_id=eq." + organizationId,
+          filter: "organization_id=eq." + activeOrganizationId,
         },
         (payload) => {
           if (!alive) return;
@@ -239,7 +240,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase
       .from("intelligence_notifications")
       .update({ is_new: false, read_at: readAt })
-      .eq("organization_id", organizationId)
+      .eq("organization_id", activeOrganizationId)
       .eq("id", id);
     if (error) {
       console.error("[RivalMap] Could not mark notification as read.", error.message);
@@ -259,7 +260,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase
       .from("intelligence_notifications")
       .update({ is_new: false, read_at: readAt })
-      .eq("organization_id", organizationId)
+      .eq("organization_id", activeOrganizationId)
       .eq("is_new", true);
     if (error) {
       setUnreadCount(previousUnread);
