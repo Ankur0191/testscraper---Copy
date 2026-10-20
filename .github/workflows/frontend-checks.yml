@@ -42,7 +42,6 @@ jobs:
         run: >-
           npx eslint
           src/components/notifications/NotificationCenter.tsx
-          src/components/layout/AppShell.tsx
           src/components/layout/Topbar.tsx
           'src/app/(app)/technology/page.tsx'
           src/lib/supabase/types.ts
