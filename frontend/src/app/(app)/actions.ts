@@ -184,13 +184,30 @@ export async function fetchAllTechnologyData() {
 export async function fetchIntelligenceNotifications() {
   const { tenant, supabase } = await getWorkspaceClient();
 
-  const [listResult, unreadResult, competitorResult] = await Promise.all([
+  // Pull each pillar separately so a burst of industrial discoveries cannot hide
+  // digital signals from the Digital filter. All queries are scoped server-side.
+  const [digitalResult, industrialResult, operationalResult, unreadResult, competitorResult] = await Promise.all([
     supabase
       .from("intelligence_notifications")
       .select("*")
       .eq("organization_id", tenant.id)
+      .eq("pillar", "digital")
       .order("created_at", { ascending: false })
-      .limit(60),
+      .limit(40),
+    supabase
+      .from("intelligence_notifications")
+      .select("*")
+      .eq("organization_id", tenant.id)
+      .eq("pillar", "industrial")
+      .order("created_at", { ascending: false })
+      .limit(40),
+    supabase
+      .from("intelligence_notifications")
+      .select("*")
+      .eq("organization_id", tenant.id)
+      .eq("pillar", "operational")
+      .order("created_at", { ascending: false })
+      .limit(20),
     supabase
       .from("intelligence_notifications")
       .select("id", { count: "exact", head: true })
@@ -202,15 +219,28 @@ export async function fetchIntelligenceNotifications() {
       .eq("organization_id", tenant.id),
   ]);
 
-  if (listResult.error) throw new Error("Supabase could not load notifications: " + listResult.error.message);
-  if (unreadResult.error) throw new Error("Supabase could not count unread notifications: " + unreadResult.error.message);
-  if (competitorResult.error) throw new Error("Supabase could not map notification companies: " + competitorResult.error.message);
+  const errors = [
+    digitalResult.error,
+    industrialResult.error,
+    operationalResult.error,
+    unreadResult.error,
+    competitorResult.error,
+  ].filter(Boolean);
+  if (errors.length) {
+    throw new Error("Supabase could not load intelligence signals: " + errors.map((error) => error?.message).join("; "));
+  }
 
-  const companyMap = new Map(
+  const competitorMap = new Map(
     (competitorResult.data ?? []).map((company) => [company.id, company])
   );
-  const notifications: NotificationWithCompany[] = ((listResult.data ?? []) as IntelligenceNotificationRow[]).map((row) => {
-    const company = companyMap.get(row.competitor_id);
+  const rows = [
+    ...((digitalResult.data ?? []) as IntelligenceNotificationRow[]),
+    ...((industrialResult.data ?? []) as IntelligenceNotificationRow[]),
+    ...((operationalResult.data ?? []) as IntelligenceNotificationRow[]),
+  ].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+
+  const notifications: NotificationWithCompany[] = rows.map((row) => {
+    const company = competitorMap.get(row.competitor_id);
     return {
       ...row,
       competitor_name: company?.name ?? null,
