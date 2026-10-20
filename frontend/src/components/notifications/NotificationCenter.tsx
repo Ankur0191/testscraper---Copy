@@ -22,29 +22,39 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
-import { useOrgContext } from "@/lib/context/OrgContext";
+import {
+  fetchIntelligenceNotifications,
+  markIntelligenceNotificationRead,
+} from "@/app/(app)/actions";
 import type { IntelligenceNotificationRow } from "@/lib/supabase/types";
 
 type ConnectionState = "connecting" | "live" | "offline";
+type PillarFilter = "all" | "digital" | "industrial";
+type NotificationItem = IntelligenceNotificationRow & {
+  competitor_name: string | null;
+  competitor_domain: string | null;
+};
 
 type NotificationContextValue = {
-  notifications: IntelligenceNotificationRow[];
+  notifications: NotificationItem[];
   unreadCount: number;
   connectionState: ConnectionState;
   connectionMessage: string | null;
+  lastCheckedAt: string | null;
   soundEnabled: boolean;
   isOpen: boolean;
-  latestIncoming: IntelligenceNotificationRow | null;
+  latestIncoming: NotificationItem | null;
   setIsOpen: (open: boolean) => void;
   toggleSound: () => void;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
   dismissIncoming: () => void;
+  refresh: () => Promise<void>;
 };
 
 const NotificationContext = createContext<NotificationContextValue | null>(null);
-const NOTIFICATION_LIMIT = 50;
+const POLL_INTERVAL_MS = 15_000;
+const PILLAR_LIMIT = 40;
 
 function useNotificationContext() {
   const value = useContext(NotificationContext);
@@ -56,7 +66,7 @@ function useNotificationContext() {
 
 function formatTime(value: string) {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Just now";
+  if (Number.isNaN(date.getTime())) return "Time unavailable";
   return date.toLocaleString(undefined, {
     month: "short",
     day: "numeric",
@@ -66,9 +76,15 @@ function formatTime(value: string) {
 }
 
 function pillarLabel(pillar: IntelligenceNotificationRow["pillar"]) {
-  if (pillar === "digital") return "Technology";
+  if (pillar === "digital") return "Digital";
   if (pillar === "industrial") return "Industrial";
   return "Operational";
+}
+
+function pillarDescription(pillar: IntelligenceNotificationRow["pillar"]) {
+  if (pillar === "digital") return "Web assets, software, infrastructure and detected technology changes";
+  if (pillar === "industrial") return "Facilities, laboratories, equipment and industrial capability signals";
+  return "Cross-functional business and operating signals";
 }
 
 function PillarIcon({ pillar }: { pillar: IntelligenceNotificationRow["pillar"] }) {
@@ -77,21 +93,35 @@ function PillarIcon({ pillar }: { pillar: IntelligenceNotificationRow["pillar"] 
   return <Cpu className="h-4 w-4" />;
 }
 
+function validExternalUrl(value: string | null) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function displayEvent(value: string) {
+  return value.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function NotificationProvider({ children }: { children: ReactNode }) {
-  const { organizationId } = useOrgContext();
-  const [notifications, setNotifications] = useState<IntelligenceNotificationRow[]>([]);
-  const [dataOrganizationId, setDataOrganizationId] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [connectionState, setConnectionState] = useState<ConnectionState>("connecting");
-  const [connectionOrganizationId, setConnectionOrganizationId] = useState<string | null>(null);
   const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [latestIncoming, setLatestIncoming] = useState<IntelligenceNotificationRow | null>(null);
-  const [latestIncomingOrganizationId, setLatestIncomingOrganizationId] = useState<string | null>(null);
+  const [latestIncoming, setLatestIncoming] = useState<NotificationItem | null>(null);
   const soundEnabledRef = useRef(false);
   const audioContextRef = useRef<AudioContext | null>(null);
   const lastSoundAtRef = useRef(0);
+  const knownIdsRef = useRef<Set<string>>(new Set());
+  const completedInitialLoadRef = useRef(false);
+  const aliveRef = useRef(true);
 
   const playNotificationSound = useCallback(() => {
     if (typeof window === "undefined" || !window.AudioContext) return;
@@ -119,203 +149,115 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  useEffect(() => {
-    soundEnabledRef.current = soundEnabled;
-  }, [soundEnabled]);
+  const refresh = useCallback(async () => {
+    try {
+      const result = await fetchIntelligenceNotifications();
+      if (!aliveRef.current) return;
 
-  useEffect(() => {
-    if (!SUPABASE_CONFIGURED || !organizationId) {
-      return;
-    }
+      const nextNotifications = result.notifications as NotificationItem[];
+      const knownIds = knownIdsRef.current;
+      const incoming = completedInitialLoadRef.current
+        ? nextNotifications.filter((item) => !knownIds.has(item.id) && item.is_new)
+        : [];
 
-    const activeOrganizationId = organizationId;
-    let alive = true;
-    const supabase = createClient();
+      knownIdsRef.current = new Set(nextNotifications.map((item) => item.id));
+      completedInitialLoadRef.current = true;
+      setNotifications(nextNotifications);
+      setUnreadCount(result.unreadCount);
+      setLastCheckedAt(result.checkedAt);
+      setConnectionState("live");
+      setConnectionMessage(null);
 
-    async function loadRecentNotifications() {
-      const [listResult, unreadResult] = await Promise.all([
-        supabase
-          .from("intelligence_notifications")
-          .select("*")
-          .eq("organization_id", activeOrganizationId)
-          .order("created_at", { ascending: false })
-          .limit(NOTIFICATION_LIMIT),
-        supabase
-          .from("intelligence_notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("organization_id", activeOrganizationId)
-          .eq("is_new", true),
-      ]);
-
-      if (!alive) return;
-      if (listResult.error) {
-        setConnectionOrganizationId(activeOrganizationId);
-        setConnectionMessage(listResult.error.message);
-        setConnectionState("offline");
-        return;
+      if (incoming.length > 0) {
+        const newest = incoming[0];
+        setLatestIncoming(newest);
+        const now = Date.now();
+        if (soundEnabledRef.current && now - lastSoundAtRef.current > 2200) {
+          lastSoundAtRef.current = now;
+          playNotificationSound();
+        }
       }
-
-      setNotifications((listResult.data ?? []) as IntelligenceNotificationRow[]);
-      setDataOrganizationId(activeOrganizationId);
-      setUnreadCount(unreadResult.error ? 0 : (unreadResult.count ?? 0));
+    } catch (error: unknown) {
+      if (!aliveRef.current) return;
+      setConnectionState("offline");
+      setConnectionMessage(
+        error instanceof Error
+          ? error.message
+          : "Supabase notification refresh failed. Retry in a moment."
+      );
+      console.error("[RivalMap] Notification refresh failed.", error);
     }
+  }, [playNotificationSound]);
 
-    void loadRecentNotifications();
-
-    const channel = supabase
-      .channel("intelligence-notifications-" + activeOrganizationId)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "intelligence_notifications",
-          filter: "organization_id=eq." + activeOrganizationId,
-        },
-        (payload) => {
-          if (!alive) return;
-          const notification = payload.new as IntelligenceNotificationRow;
-          setNotifications((current) => [
-            notification,
-            ...current.filter((item) => item.id !== notification.id),
-          ].slice(0, NOTIFICATION_LIMIT));
-          setDataOrganizationId(activeOrganizationId);
-          setLatestIncomingOrganizationId(activeOrganizationId);
-          if (notification.is_new) {
-            setUnreadCount((current) => current + 1);
-          }
-          setLatestIncoming(notification);
-
-          const now = Date.now();
-          if (soundEnabledRef.current && now - lastSoundAtRef.current > 2200) {
-            lastSoundAtRef.current = now;
-            playNotificationSound();
-          }
-        }
-      )
-      .subscribe((status) => {
-        if (!alive) return;
-        setConnectionOrganizationId(activeOrganizationId);
-        if (status === "SUBSCRIBED") {
-          setConnectionState("live");
-          setConnectionMessage(null);
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setConnectionState("offline");
-          setConnectionMessage("Realtime disconnected. Reconnecting automatically…");
-        } else {
-          setConnectionState("connecting");
-          setConnectionMessage(null);
-        }
-      });
-
+  useEffect(() => {
+    aliveRef.current = true;
+    void refresh();
+    const interval = window.setInterval(() => void refresh(), POLL_INTERVAL_MS);
     return () => {
-      alive = false;
-      void supabase.removeChannel(channel);
+      aliveRef.current = false;
+      window.clearInterval(interval);
     };
-  }, [organizationId, playNotificationSound]);
+  }, [refresh]);
 
   const toggleSound = useCallback(() => {
     const next = !soundEnabledRef.current;
     soundEnabledRef.current = next;
     setSoundEnabled(next);
-    if (next) {
-      // This click is a user gesture, so browsers allow the audio context to start.
-      playNotificationSound();
-    }
+    if (next) playNotificationSound();
   }, [playNotificationSound]);
 
   const markRead = useCallback(async (id: string) => {
-    if (!organizationId || !SUPABASE_CONFIGURED) return;
     const existing = notifications.find((item) => item.id === id);
-    if (!existing || !existing.is_new) return;
-
-    const readAt = new Date().toISOString();
+    if (!existing?.is_new) return;
     setNotifications((current) =>
-      current.map((item) => item.id === id ? { ...item, is_new: false, read_at: readAt } : item)
+      current.map((item) => item.id === id ? { ...item, is_new: false, read_at: new Date().toISOString() } : item)
     );
     setUnreadCount((count) => Math.max(0, count - 1));
-
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("intelligence_notifications")
-      .update({ is_new: false, read_at: readAt })
-      .eq("organization_id", organizationId)
-      .eq("id", id);
-    if (error) {
-      console.error("[RivalMap] Could not mark notification as read.", error.message);
+    try {
+      await markIntelligenceNotificationRead(id, false);
+      await refresh();
+    } catch (error) {
+      console.error("[RivalMap] Could not mark notification as read.", error);
+      await refresh();
     }
-  }, [notifications, organizationId]);
+  }, [notifications, refresh]);
 
   const markAllRead = useCallback(async () => {
-    if (!organizationId || !SUPABASE_CONFIGURED || unreadCount === 0) return;
-    const readAt = new Date().toISOString();
-    const previousUnread = unreadCount;
+    if (unreadCount === 0) return;
     setNotifications((current) =>
-      current.map((item) => item.is_new ? { ...item, is_new: false, read_at: readAt } : item)
+      current.map((item) => item.is_new ? { ...item, is_new: false, read_at: new Date().toISOString() } : item)
     );
     setUnreadCount(0);
-
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("intelligence_notifications")
-      .update({ is_new: false, read_at: readAt })
-      .eq("organization_id", organizationId)
-      .eq("is_new", true);
-    if (error) {
-      setUnreadCount(previousUnread);
-      console.error("[RivalMap] Could not mark notifications as read.", error.message);
+    try {
+      await markIntelligenceNotificationRead(undefined, true);
+      await refresh();
+    } catch (error) {
+      console.error("[RivalMap] Could not mark notifications as read.", error);
+      await refresh();
     }
-  }, [organizationId, unreadCount]);
+  }, [refresh, unreadCount]);
 
-  const dismissIncoming = useCallback(() => {
-    setLatestIncoming(null);
-    setLatestIncomingOrganizationId(null);
-  }, []);
-
-  const hasActiveWorkspace = SUPABASE_CONFIGURED && !!organizationId;
-  const workspaceNotifications = hasActiveWorkspace && dataOrganizationId === organizationId ? notifications : [];
-  const workspaceUnreadCount = hasActiveWorkspace && dataOrganizationId === organizationId ? unreadCount : 0;
-  const workspaceConnectionState: ConnectionState = !hasActiveWorkspace
-    ? "offline"
-    : connectionOrganizationId === organizationId
-      ? connectionState
-      : "connecting";
-  const workspaceConnectionMessage = !SUPABASE_CONFIGURED
-    ? "Supabase is not configured in the frontend environment."
-    : !organizationId
-      ? "Your workspace could not be resolved."
-      : connectionOrganizationId === organizationId
-        ? connectionMessage
-        : null;
-  const workspaceLatestIncoming = hasActiveWorkspace && latestIncomingOrganizationId === organizationId
-    ? latestIncoming
-    : null;
+  const dismissIncoming = useCallback(() => setLatestIncoming(null), []);
 
   const value = useMemo<NotificationContextValue>(() => ({
-    notifications: workspaceNotifications,
-    unreadCount: workspaceUnreadCount,
-    connectionState: workspaceConnectionState,
-    connectionMessage: workspaceConnectionMessage,
+    notifications,
+    unreadCount,
+    connectionState,
+    connectionMessage,
+    lastCheckedAt,
     soundEnabled,
     isOpen,
-    latestIncoming: workspaceLatestIncoming,
+    latestIncoming,
     setIsOpen,
     toggleSound,
     markRead,
     markAllRead,
     dismissIncoming,
+    refresh,
   }), [
-    workspaceNotifications,
-    workspaceUnreadCount,
-    workspaceConnectionState,
-    workspaceConnectionMessage,
-    soundEnabled,
-    isOpen,
-    workspaceLatestIncoming,
-    toggleSound,
-    markRead,
-    markAllRead,
-    dismissIncoming,
+    notifications, unreadCount, connectionState, connectionMessage, lastCheckedAt,
+    soundEnabled, isOpen, latestIncoming, toggleSound, markRead, markAllRead,
+    dismissIncoming, refresh,
   ]);
 
   return (
@@ -348,14 +290,7 @@ export function NotificationBell() {
 }
 
 type BubblePosition = { x: number; y: number };
-
-type DragState = {
-  pointerId: number;
-  startX: number;
-  startY: number;
-  startLeft: number;
-  startTop: number;
-};
+type DragState = { pointerId: number; startX: number; startY: number; startLeft: number; startTop: number };
 
 function clampPosition(position: BubblePosition, viewport: { width: number; height: number }): BubblePosition {
   return {
@@ -370,6 +305,7 @@ function FloatingNotificationBubble() {
     unreadCount,
     connectionState,
     connectionMessage,
+    lastCheckedAt,
     soundEnabled,
     isOpen,
     latestIncoming,
@@ -378,10 +314,12 @@ function FloatingNotificationBubble() {
     markRead,
     markAllRead,
     dismissIncoming,
+    refresh,
   } = useNotificationContext();
 
   const [position, setPosition] = useState<BubblePosition | null>(null);
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
+  const [panelFilter, setPanelFilter] = useState<PillarFilter>("all");
   const dragState = useRef<DragState | null>(null);
   const didDrag = useRef(false);
 
@@ -391,6 +329,7 @@ function FloatingNotificationBubble() {
       setViewport(nextViewport);
       setPosition((current) => current ? clampPosition(current, nextViewport) : null);
     };
+    updateViewport();
     window.addEventListener("resize", updateViewport);
     return () => window.removeEventListener("resize", updateViewport);
   }, []);
@@ -426,19 +365,19 @@ function FloatingNotificationBubble() {
     }
   };
 
-  const onPointerUp = () => {
-    dragState.current = null;
-  };
-
+  const onPointerUp = () => { dragState.current = null; };
   const toggleTray = () => {
-    if (didDrag.current) {
-      didDrag.current = false;
-      return;
-    }
+    if (didDrag.current) { didDrag.current = false; return; }
     const next = !isOpen;
     setIsOpen(next);
     if (next) dismissIncoming();
   };
+
+  const visibleNotifications = notifications.filter((item) => {
+    if (panelFilter === "digital") return item.pillar === "digital";
+    if (panelFilter === "industrial") return item.pillar === "industrial";
+    return true;
+  });
 
   const panelLeft = position ? Math.max(12, Math.min(position.x + 58 - 352, viewport.width - 364)) : null;
   const panelTop = position ? Math.max(12, Math.min(position.y - 450, viewport.height - 472)) : null;
@@ -464,16 +403,15 @@ function FloatingNotificationBubble() {
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center gap-1.5">
                 <span className="text-[9px] font-black uppercase tracking-widest text-violet-600">
-                  New {pillarLabel(latestIncoming.pillar)} intelligence
+                  New {pillarLabel(latestIncoming.pillar)} signal
                 </span>
               </div>
-              <p className="line-clamp-2 text-[12px] font-extrabold leading-snug text-gray-900">
-                {latestIncoming.title}
-              </p>
+              <p className="line-clamp-2 text-[12px] font-extrabold leading-snug text-gray-900">{latestIncoming.title}</p>
+              {latestIncoming.competitor_name && (
+                <p className="mt-1 text-[10px] font-bold text-violet-700">{latestIncoming.competitor_name}</p>
+              )}
               {latestIncoming.summary && (
-                <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">
-                  {latestIncoming.summary}
-                </p>
+                <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">{latestIncoming.summary}</p>
               )}
             </div>
             <button
@@ -481,153 +419,94 @@ function FloatingNotificationBubble() {
               onClick={dismissIncoming}
               aria-label="Dismiss new notification"
               className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            ><X className="h-3.5 w-3.5" /></button>
           </div>
         </div>
       )}
 
       {isOpen && (
         <section
-          className="fixed z-[80] flex max-h-[min(470px,calc(100vh-24px))] w-[min(352px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_22px_70px_rgba(17,24,39,0.24)]"
+          className="fixed z-[80] flex max-h-[min(540px,calc(100vh-24px))] w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_22px_70px_rgba(17,24,39,0.24)]"
           style={position ? { left: panelLeft ?? undefined, top: panelTop ?? undefined } : { right: 16, bottom: 84 }}
           aria-label="Intelligence notifications"
         >
           <header className="border-b border-gray-100 bg-white px-4 pb-3 pt-3.5">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
-                    <Bell className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h2 className="text-[13px] font-extrabold text-gray-900">Intelligence alerts</h2>
-                    <p className="mt-0.5 text-[10px] font-semibold text-gray-400">
-                      {connectionState === "live" ? "Live updates enabled" : connectionState === "connecting" ? "Connecting to live feed…" : "Live feed disconnected"}
-                    </p>
-                  </div>
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600"><Bell className="h-4 w-4" /></span>
+                <div>
+                  <h2 className="text-[13px] font-extrabold text-gray-900">Intelligence alerts</h2>
+                  <p className="mt-0.5 text-[10px] font-semibold text-gray-400">
+                    {connectionState === "live" ? "Supabase connected · checks every 15s" : connectionState === "connecting" ? "Connecting to Supabase…" : "Could not refresh Supabase"}
+                  </p>
                 </div>
-                {connectionMessage && (
-                  <p className="mt-2 text-[10px] leading-relaxed text-amber-700">{connectionMessage}</p>
-                )}
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Close notifications"
                 className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              ><X className="h-4 w-4" /></button>
             </div>
-
+            {connectionMessage && <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-2 text-[10px] leading-relaxed text-rose-700">{connectionMessage}</p>}
             <div className="mt-3 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={toggleSound}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition-colors ${
-                  soundEnabled
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-                }`}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition-colors ${soundEnabled ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
                 title={soundEnabled ? "Turn alert sound off" : "Enable sound for incoming alerts"}
-              >
-                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-                {soundEnabled ? "Sound on" : "Enable sound"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void markAllRead()}
-                disabled={unreadCount === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[10px] font-bold text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <CheckCheck className="h-3.5 w-3.5" />
-                Mark all read
-              </button>
+              >{soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}{soundEnabled ? "Sound on" : "Enable sound"}</button>
+              <div className="flex items-center gap-1.5">
+                <button type="button" onClick={() => void refresh()} className="rounded-lg px-2 py-1.5 text-[10px] font-bold text-gray-500 hover:bg-gray-50">Refresh</button>
+                <button type="button" onClick={() => void markAllRead()} disabled={unreadCount === 0} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[10px] font-bold text-gray-500 hover:bg-gray-50 disabled:opacity-40"><CheckCheck className="h-3.5 w-3.5" /> Read all</button>
+              </div>
+            </div>
+            <div className="mt-3 flex gap-1 rounded-lg bg-gray-50 p-1">
+              {([
+                ["all", "All"],
+                ["digital", "Digital"],
+                ["industrial", "Industrial"],
+              ] as const).map(([value, label]) => (
+                <button key={value} type="button" onClick={() => setPanelFilter(value)} className={`flex-1 rounded-md px-2 py-1.5 text-[10px] font-extrabold ${panelFilter === value ? "bg-white text-violet-700 shadow-sm" : "text-gray-500 hover:text-gray-800"}`}>{label}</button>
+              ))}
             </div>
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {notifications.length === 0 ? (
+            {visibleNotifications.length === 0 ? (
               <div className="px-5 py-12 text-center">
                 <Bell className="mx-auto h-6 w-6 text-gray-200" />
-                <p className="mt-2 text-[12px] font-extrabold text-gray-700">You’re all caught up</p>
-                <p className="mt-1 text-[11px] text-gray-400">New technology and industrial findings will appear here.</p>
+                <p className="mt-2 text-[12px] font-extrabold text-gray-700">{connectionState === "offline" ? "Alerts could not be loaded" : "No signals in this filter"}</p>
+                <p className="mt-1 text-[11px] text-gray-400">{connectionMessage ?? "Choose another pillar or wait for the next Supabase refresh."}</p>
               </div>
-            ) : notifications.map((notification) => (
-              <article
-                key={notification.id}
-                className={`border-b border-gray-50 px-4 py-3 transition-colors hover:bg-gray-50/80 ${
-                  notification.is_new ? "bg-violet-50/35" : "bg-white"
-                }`}
-              >
-                <div className="flex items-start gap-2.5">
-                  <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                    notification.pillar === "industrial"
-                      ? "bg-amber-50 text-amber-700"
-                      : notification.pillar === "operational"
-                        ? "bg-sky-50 text-sky-700"
-                        : "bg-violet-50 text-violet-700"
-                  }`}>
-                    <PillarIcon pillar={notification.pillar} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
-                        {pillarLabel(notification.pillar)}
-                      </span>
-                      {notification.label === "new" && (
-                        <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-violet-700">
-                          New
-                        </span>
-                      )}
-                      {notification.is_new && <span className="h-1.5 w-1.5 rounded-full bg-violet-500" />}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void markRead(notification.id)}
-                      className="mt-1 block w-full text-left text-[11px] font-extrabold leading-snug text-gray-900 hover:text-violet-700"
-                    >
-                      {notification.title}
-                    </button>
-                    {notification.summary && (
-                      <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-gray-500">
-                        {notification.summary}
-                      </p>
-                    )}
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-[9px] font-medium text-gray-400">{formatTime(notification.created_at)}</span>
-                      {notification.source_url && (
-                        <a
-                          href={notification.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={() => void markRead(notification.id)}
-                          className="inline-flex items-center gap-1 text-[9px] font-bold text-violet-600 hover:text-violet-800"
-                        >
-                          Source <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
+            ) : visibleNotifications.map((notification) => {
+              const source = validExternalUrl(notification.source_url);
+              return (
+                <article key={notification.id} className={`border-b border-gray-50 px-4 py-3 transition-colors hover:bg-gray-50/80 ${notification.is_new ? "bg-violet-50/35" : "bg-white"}`}>
+                  <div className="flex items-start gap-2.5">
+                    <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${notification.pillar === "industrial" ? "bg-amber-50 text-amber-700" : notification.pillar === "operational" ? "bg-sky-50 text-sky-700" : "bg-violet-50 text-violet-700"}`}><PillarIcon pillar={notification.pillar} /></span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">{pillarLabel(notification.pillar)}</span>
+                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-gray-500">{displayEvent(notification.event_type)}</span>
+                        {notification.label === "new" && <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-violet-700">New</span>}
+                      </div>
+                      {notification.competitor_name && <p className="mt-1 text-[10px] font-bold text-violet-700">{notification.competitor_name}{notification.competitor_domain ? " · " + notification.competitor_domain : ""}</p>}
+                      <button type="button" onClick={() => void markRead(notification.id)} className="mt-1 block w-full text-left text-[11px] font-extrabold leading-snug text-gray-900 hover:text-violet-700">{notification.title}</button>
+                      {notification.summary && <p className="mt-1 line-clamp-3 text-[10px] leading-relaxed text-gray-500">{notification.summary}</p>}
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <span className="text-[9px] font-medium text-gray-400">{formatTime(notification.created_at)}</span>
+                        {source && <a href={source} target="_blank" rel="noreferrer" onClick={() => void markRead(notification.id)} className="inline-flex items-center gap-1 text-[9px] font-bold text-violet-600 hover:text-violet-800">Evidence <ExternalLink className="h-3 w-3" /></a>}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
-
           <footer className="flex items-center justify-between border-t border-gray-100 bg-gray-50/70 px-4 py-2">
-            <span className="text-[9px] font-semibold text-gray-400">
-              {unreadCount > 0 ? unreadCount + " unread" : "All caught up"} · {notifications.length} recent
-            </span>
-            <span className={`inline-flex items-center gap-1 text-[9px] font-bold ${
-              connectionState === "live" ? "text-emerald-600" : "text-gray-400"
-            }`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${
-                connectionState === "live" ? "bg-emerald-500" : "bg-gray-300"
-              }`} />
-              {connectionState === "live" ? "Live" : "Offline"}
-            </span>
+            <span className="text-[9px] font-semibold text-gray-400">{unreadCount.toLocaleString()} unread workspace alerts · {visibleNotifications.length} displayed</span>
+            <span className={`inline-flex items-center gap-1 text-[9px] font-bold ${connectionState === "live" ? "text-emerald-600" : connectionState === "connecting" ? "text-amber-600" : "text-rose-600"}`}><span className={`h-1.5 w-1.5 rounded-full ${connectionState === "live" ? "bg-emerald-500" : connectionState === "connecting" ? "bg-amber-400" : "bg-rose-500"}`} />{connectionState === "live" ? "Live" : connectionState === "connecting" ? "Connecting" : "Offline"}{lastCheckedAt ? " · " + new Date(lastCheckedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
           </footer>
         </section>
       )}
@@ -646,132 +525,104 @@ function FloatingNotificationBubble() {
         style={position ? { left: position.x, top: position.y, touchAction: "none", cursor: "grab" } : { right: 22, bottom: 22, touchAction: "none", cursor: "grab" }}
       >
         <Bell className="h-5 w-5" />
-        {unreadCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[9px] font-black text-white">
-            {unreadCount > 99 ? "99+" : unreadCount}
-          </span>
-        )}
-        {connectionState === "live" && (
-          <span className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-violet-700 bg-emerald-300" />
-        )}
+        {unreadCount > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[9px] font-black text-white">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+        {connectionState === "live" && <span className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-violet-700 bg-emerald-300" />}
       </button>
     </>
   );
 }
 
-type FeedFilter = "all" | "technology" | "industrial";
-
-export function TechnologyNotificationFeed() {
-  const { notifications, connectionState, unreadCount, markRead } = useNotificationContext();
-  const [filter, setFilter] = useState<FeedFilter>("all");
+export function TechnologyNotificationFeed({
+  pillarFilter,
+  onPillarChange,
+  companyFilter = "all",
+}: {
+  pillarFilter?: PillarFilter;
+  onPillarChange?: (filter: PillarFilter) => void;
+  companyFilter?: string;
+}) {
+  const { notifications, connectionState, connectionMessage, unreadCount, markRead, refresh } = useNotificationContext();
+  const [localFilter, setLocalFilter] = useState<PillarFilter>("all");
+  const filter = pillarFilter ?? localFilter;
 
   const items = notifications.filter((item) => {
-    if (item.pillar !== "digital" && item.pillar !== "industrial") return false;
-    if (filter === "technology") return item.pillar === "digital";
-    if (filter === "industrial") return item.pillar === "industrial";
+    if (filter !== "all" && item.pillar !== filter) return false;
+    if (companyFilter !== "all" && item.competitor_id !== companyFilter) return false;
     return true;
   }).slice(0, 8);
 
+  const digitalCount = notifications.filter((item) => item.pillar === "digital" && (companyFilter === "all" || item.competitor_id === companyFilter)).length;
+  const industrialCount = notifications.filter((item) => item.pillar === "industrial" && (companyFilter === "all" || item.competitor_id === companyFilter)).length;
+
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
-              <Activity className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-[13px] font-extrabold text-gray-900">Technology & industrial updates</h2>
-              <p className="mt-0.5 text-[10px] font-medium text-gray-400">
-                Live discoveries from the monitored competitor universe
-              </p>
-            </div>
+    <section className="overflow-hidden rounded-2xl border border-slate-800 bg-[#101820] text-slate-100 shadow-[0_8px_30px_rgba(15,23,42,0.12)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-300/10 text-cyan-300"><Activity className="h-4 w-4" /></span>
+          <div>
+            <h2 className="text-[13px] font-extrabold tracking-wide text-white">Live intelligence tape</h2>
+            <p className="mt-0.5 text-[10px] text-slate-400">New digital detections and industrial capability evidence, from Supabase</p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 rounded-lg bg-gray-50 p-1">
+        <div className="flex items-center gap-1.5 rounded-lg bg-white/5 p-1">
           {([
-            ["all", "All"],
-            ["technology", "Technology"],
+            ["all", "All signals"],
+            ["digital", "Digital"],
             ["industrial", "Industrial"],
           ] as const).map(([value, label]) => (
             <button
               key={value}
               type="button"
-              onClick={() => setFilter(value)}
-              className={`rounded-md px-2.5 py-1.5 text-[10px] font-extrabold transition-colors ${
-                filter === value ? "bg-white text-violet-700 shadow-sm" : "text-gray-500 hover:text-gray-800"
-              }`}
-            >
-              {label}
-            </button>
+              onClick={() => { setLocalFilter(value); onPillarChange?.(value); }}
+              className={`rounded-md px-2.5 py-1.5 text-[10px] font-extrabold transition-colors ${filter === value ? "bg-cyan-300 text-slate-950 shadow-sm" : "text-slate-300 hover:bg-white/10"}`}
+            >{label}</button>
           ))}
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-b border-gray-50 px-5 py-2.5">
-        <span className="text-[10px] font-semibold text-gray-400">
-          {unreadCount > 0 ? unreadCount + " new workspace alerts" : "No unread alerts"}
-        </span>
-        <span className={`inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider ${
-          connectionState === "live" ? "text-emerald-600" : "text-gray-400"
-        }`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${
-            connectionState === "live" ? "bg-emerald-500" : "bg-gray-300"
-          }`} />
-          {connectionState === "live" ? "Live" : connectionState === "connecting" ? "Connecting" : "Offline"}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-5 py-2.5">
+        <span className="text-[10px] text-slate-400">{unreadCount.toLocaleString()} unread workspace signals · {digitalCount} digital / {industrialCount} industrial in recent feed</span>
+        <div className="flex items-center gap-3">
+          {connectionMessage && <span title={connectionMessage} className="max-w-[220px] truncate text-[9px] text-rose-300">Feed issue: {connectionMessage}</span>}
+          <button type="button" onClick={() => void refresh()} className="text-[10px] font-bold text-cyan-300 hover:text-white">Refresh now</button>
+          <span className={`inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider ${connectionState === "live" ? "text-emerald-300" : connectionState === "connecting" ? "text-amber-300" : "text-rose-300"}`}><span className={`h-1.5 w-1.5 rounded-full ${connectionState === "live" ? "bg-emerald-300" : connectionState === "connecting" ? "bg-amber-300" : "bg-rose-300"}`} />{connectionState === "live" ? "Live" : connectionState === "connecting" ? "Connecting" : "Offline"}</span>
+        </div>
       </div>
 
       {items.length === 0 ? (
-        <div className="px-5 py-8 text-center">
-          <Cpu className="mx-auto h-6 w-6 text-gray-200" />
-          <p className="mt-2 text-[12px] font-bold text-gray-700">No recent updates in this view</p>
-          <p className="mt-1 text-[10px] text-gray-400">New technology and industrial discoveries will appear here automatically.</p>
+        <div className="px-5 py-10 text-center">
+          <Cpu className="mx-auto h-6 w-6 text-slate-600" />
+          <p className="mt-2 text-[12px] font-bold text-white">{connectionState === "offline" ? "Unable to read the Supabase feed" : "No signals match this view"}</p>
+          <p className="mx-auto mt-1 max-w-lg text-[10px] leading-relaxed text-slate-400">{connectionMessage ?? (filter === "digital" ? "Digital signals are filtered separately from industrial facility and equipment discoveries." : filter === "industrial" ? "Industrial signals cover facilities, laboratories, equipment and capability evidence." : "All signals combines the latest digital and industrial discoveries.")}</p>
         </div>
       ) : (
-        <div className="divide-y divide-gray-50">
-          {items.map((item) => (
-            <article key={item.id} className={`flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-gray-50/70 ${
-              item.is_new ? "bg-violet-50/25" : ""
-            }`}>
-              <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                item.pillar === "industrial" ? "bg-amber-50 text-amber-700" : "bg-violet-50 text-violet-700"
-              }`}>
-                <PillarIcon pillar={item.pillar} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
-                    {pillarLabel(item.pillar)}
-                  </span>
-                  {item.label === "new" && (
-                    <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[8px] font-black uppercase text-violet-700">
-                      New
-                    </span>
-                  )}
+        <div className="divide-y divide-white/[0.06]">
+          {items.map((item) => {
+            const source = validExternalUrl(item.source_url);
+            return (
+              <article key={item.id} className={`flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-white/[0.035] ${item.is_new ? "bg-cyan-300/[0.035]" : ""}`}>
+                <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${item.pillar === "industrial" ? "border-amber-300/20 bg-amber-300/10 text-amber-200" : "border-cyan-300/20 bg-cyan-300/10 text-cyan-200"}`}><PillarIcon pillar={item.pillar} /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`text-[9px] font-black uppercase tracking-widest ${item.pillar === "industrial" ? "text-amber-200" : "text-cyan-200"}`}>{pillarLabel(item.pillar)}</span>
+                    <span className="rounded border border-white/10 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-slate-400">{displayEvent(item.event_type)}</span>
+                    {item.label === "new" && <span className="rounded bg-emerald-300/10 px-1.5 py-0.5 text-[8px] font-black uppercase text-emerald-200">New</span>}
+                  </div>
+                  <p className="mt-1 text-[10px] font-bold text-slate-300">{item.competitor_name ?? "Company not mapped"}{item.competitor_domain ? " · " + item.competitor_domain : ""}</p>
+                  <button type="button" onClick={() => void markRead(item.id)} className="mt-1 block text-left text-[11px] font-extrabold leading-snug text-white hover:text-cyan-200">{item.title}</button>
+                  {item.summary && <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-slate-400">{item.summary}</p>}
+                  <div className="mt-2 flex items-center gap-3">
+                    <span className="text-[9px] text-slate-500">{formatTime(item.created_at)}</span>
+                    {source && <a href={source} target="_blank" rel="noreferrer" onClick={() => void markRead(item.id)} className="inline-flex items-center gap-1 text-[9px] font-bold text-cyan-200 hover:text-white">View evidence <ExternalLink className="h-3 w-3" /></a>}
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void markRead(item.id)}
-                  className="mt-1 block text-left text-[11px] font-extrabold text-gray-900 hover:text-violet-700"
-                >
-                  {item.title}
-                </button>
-                {item.summary && <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-gray-500">{item.summary}</p>}
-                <div className="mt-1.5 flex items-center gap-3">
-                  <span className="text-[9px] font-medium text-gray-400">{formatTime(item.created_at)}</span>
-                  {item.source_url && (
-                    <a href={item.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[9px] font-bold text-violet-600 hover:text-violet-800">
-                      Source <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-              </div>
-              {item.is_new && <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-violet-500" />}
-            </article>
-          ))}
+                {item.is_new && <span title="Unread" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-300" />}
+              </article>
+            );
+          })}
         </div>
       )}
+      <div className="border-t border-white/10 bg-black/10 px-5 py-2 text-[9px] text-slate-500">Updated from Supabase every 15 seconds · Digital and industrial records are kept as separate intelligence pillars</div>
     </section>
   );
 }
