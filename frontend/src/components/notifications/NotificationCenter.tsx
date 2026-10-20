@@ -240,7 +240,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase
       .from("intelligence_notifications")
       .update({ is_new: false, read_at: readAt })
-      .eq("organization_id", activeOrganizationId)
+      .eq("organization_id", organizationId)
       .eq("id", id);
     if (error) {
       console.error("[RivalMap] Could not mark notification as read.", error.message);
@@ -260,7 +260,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase
       .from("intelligence_notifications")
       .update({ is_new: false, read_at: readAt })
-      .eq("organization_id", activeOrganizationId)
+      .eq("organization_id", organizationId)
       .eq("is_new", true);
     if (error) {
       setUnreadCount(previousUnread);
