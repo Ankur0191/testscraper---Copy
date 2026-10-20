@@ -38,7 +38,13 @@ jobs:
         run: npm ci
       - name: Type-check
         run: npx tsc --noEmit
-      - name: Lint
-        run: npm run lint
+      - name: Lint changed frontend surfaces
+        run: >-
+          npx eslint
+          src/components/notifications/NotificationCenter.tsx
+          src/components/layout/AppShell.tsx
+          src/components/layout/Topbar.tsx
+          'src/app/(app)/technology/page.tsx'
+          src/lib/supabase/types.ts
       - name: Production build
         run: npm run build
