@@ -220,10 +220,22 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         (payload) => {
           if (!alive) return;
           const notification = payload.new as IntelligenceNotificationRow;
-          setNotifications((current) => [
-            notification,
-            ...current.filter((item) => item.id !== notification.id),
-          ].slice(0, NOTIFICATION_LIMIT));
+          setNotifications((current) => {
+            // Keep a separate rolling window per pillar so live industrial bursts
+            // cannot erase the Digital or Operational history from the active feed.
+            const merged = [
+              notification,
+              ...current.filter((item) => item.id !== notification.id),
+            ];
+            const pillarWindows = (["digital", "industrial", "operational"] as const).flatMap((pillar) =>
+              merged
+                .filter((item) => item.pillar === pillar)
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                .slice(0, NOTIFICATION_LIMIT)
+            );
+            return pillarWindows
+              .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+          });
           setDataOrganizationId(activeOrganizationId);
           setLatestIncomingOrganizationId(activeOrganizationId);
           if (notification.is_new) {
