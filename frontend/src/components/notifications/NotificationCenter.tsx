@@ -149,6 +149,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
       if (!alive) return;
       if (listResult.error) {
+        setConnectionOrganizationId(activeOrganizationId);
         setConnectionMessage(listResult.error.message);
         setConnectionState("offline");
         return;
