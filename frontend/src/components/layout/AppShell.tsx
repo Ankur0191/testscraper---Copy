@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import type { ServerUser } from "@/lib/auth/types";
+import { NotificationProvider } from "@/components/notifications/NotificationCenter";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -25,20 +26,23 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
   }, []);
 
   return (
-    <div className="flex h-screen w-full bg-[var(--color-background)] overflow-hidden">
-      <Sidebar
-        isCollapsed={isSidebarCollapsed}
-        setIsCollapsed={setIsSidebarCollapsed}
-        serverUser={serverUser}
-        mounted={mounted}
-      />
+    <NotificationProvider>
+      <div className="flex h-screen w-full bg-[var(--color-background)] overflow-hidden">
+        <Sidebar
+          isCollapsed={isSidebarCollapsed}
+          setIsCollapsed={setIsSidebarCollapsed}
+          serverUser={serverUser}
+          mounted={mounted}
+        />
 
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <Topbar toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)} serverUser={serverUser} />
-        <main className="flex-1 overflow-y-auto bg-gray-50/50">
-          {children}
-        </main>
+        <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+          <Topbar toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)} serverUser={serverUser} />
+          <main className="flex-1 overflow-y-auto bg-gray-50/50">
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </NotificationProvider>
   );
 }
+

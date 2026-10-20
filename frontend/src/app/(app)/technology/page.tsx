@@ -18,6 +18,7 @@ import {
   RefreshCw, TrendingUp, TrendingDown, Zap, Shield, Server, Code, BarChart3, Database, ShoppingCart
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { TechnologyNotificationFeed } from "@/components/notifications/NotificationCenter";
 
 type DetectionWithMeta = TechnologyDetectionRow & {
   hostname: string;
@@ -260,7 +261,10 @@ export default function TechnologyPage() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const initialLoad = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(initialLoad);
+  }, []);
 
   const filteredGroups = useMemo<AssetGroup[]>(() => {
     if (!search.trim()) return groups;
@@ -319,6 +323,8 @@ export default function TechnologyPage() {
             <p className="text-[11px] font-black text-gray-400 uppercase tracking-widest mt-0.5">Top Category</p>
           </div>
         </div>
+
+        <TechnologyNotificationFeed />
 
         {/* Controls */}
         <div className="flex flex-wrap items-center gap-3">
