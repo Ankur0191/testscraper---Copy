@@ -43,4 +43,6 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
         </div>
       </div>
     </NotificationProvider>
-  );}
+  );
+}
+
