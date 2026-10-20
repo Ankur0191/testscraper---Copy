@@ -261,7 +261,10 @@ export default function TechnologyPage() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const initialLoad = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(initialLoad);
+  }, []);
 
   const filteredGroups = useMemo<AssetGroup[]>(() => {
     if (!search.trim()) return groups;
