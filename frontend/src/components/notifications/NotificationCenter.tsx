@@ -80,12 +80,15 @@ function PillarIcon({ pillar }: { pillar: IntelligenceNotificationRow["pillar"] 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { organizationId } = useOrgContext();
   const [notifications, setNotifications] = useState<IntelligenceNotificationRow[]>([]);
+  const [dataOrganizationId, setDataOrganizationId] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [connectionState, setConnectionState] = useState<ConnectionState>("connecting");
+  const [connectionOrganizationId, setConnectionOrganizationId] = useState<string | null>(null);
   const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [latestIncoming, setLatestIncoming] = useState<IntelligenceNotificationRow | null>(null);
+  const [latestIncomingOrganizationId, setLatestIncomingOrganizationId] = useState<string | null>(null);
   const soundEnabledRef = useRef(false);
   const audioContextRef = useRef<AudioContext | null>(null);
   const lastSoundAtRef = useRef(0);
@@ -122,22 +125,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!SUPABASE_CONFIGURED || !organizationId) {
-      setConnectionState("offline");
-      setConnectionMessage(
-        !SUPABASE_CONFIGURED
-          ? "Supabase is not configured in the frontend environment."
-          : "Your workspace could not be resolved."
-      );
-      setNotifications([]);
-      setUnreadCount(0);
       return;
     }
 
     const activeOrganizationId = organizationId;
     let alive = true;
     const supabase = createClient();
-    setConnectionState("connecting");
-    setConnectionMessage(null);
 
     async function loadRecentNotifications() {
       const [listResult, unreadResult] = await Promise.all([
@@ -162,6 +155,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       }
 
       setNotifications((listResult.data ?? []) as IntelligenceNotificationRow[]);
+      setDataOrganizationId(activeOrganizationId);
       setUnreadCount(unreadResult.error ? 0 : (unreadResult.count ?? 0));
     }
 
@@ -184,6 +178,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             notification,
             ...current.filter((item) => item.id !== notification.id),
           ].slice(0, NOTIFICATION_LIMIT));
+          setDataOrganizationId(activeOrganizationId);
+          setLatestIncomingOrganizationId(activeOrganizationId);
           if (notification.is_new) {
             setUnreadCount((current) => current + 1);
           }
@@ -198,6 +194,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       )
       .subscribe((status) => {
         if (!alive) return;
+        setConnectionOrganizationId(activeOrganizationId);
         if (status === "SUBSCRIBED") {
           setConnectionState("live");
           setConnectionMessage(null);
@@ -206,6 +203,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           setConnectionMessage("Realtime disconnected. Reconnecting automatically…");
         } else {
           setConnectionState("connecting");
+          setConnectionMessage(null);
         }
       });
 
@@ -268,29 +266,51 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   }, [organizationId, unreadCount]);
 
-  const dismissIncoming = useCallback(() => setLatestIncoming(null), []);
+  const dismissIncoming = useCallback(() => {
+    setLatestIncoming(null);
+    setLatestIncomingOrganizationId(null);
+  }, []);
+
+  const hasActiveWorkspace = SUPABASE_CONFIGURED && !!organizationId;
+  const workspaceNotifications = hasActiveWorkspace && dataOrganizationId === organizationId ? notifications : [];
+  const workspaceUnreadCount = hasActiveWorkspace && dataOrganizationId === organizationId ? unreadCount : 0;
+  const workspaceConnectionState: ConnectionState = !hasActiveWorkspace
+    ? "offline"
+    : connectionOrganizationId === organizationId
+      ? connectionState
+      : "connecting";
+  const workspaceConnectionMessage = !SUPABASE_CONFIGURED
+    ? "Supabase is not configured in the frontend environment."
+    : !organizationId
+      ? "Your workspace could not be resolved."
+      : connectionOrganizationId === organizationId
+        ? connectionMessage
+        : null;
+  const workspaceLatestIncoming = hasActiveWorkspace && latestIncomingOrganizationId === organizationId
+    ? latestIncoming
+    : null;
 
   const value = useMemo<NotificationContextValue>(() => ({
-    notifications,
-    unreadCount,
-    connectionState,
-    connectionMessage,
+    notifications: workspaceNotifications,
+    unreadCount: workspaceUnreadCount,
+    connectionState: workspaceConnectionState,
+    connectionMessage: workspaceConnectionMessage,
     soundEnabled,
     isOpen,
-    latestIncoming,
+    latestIncoming: workspaceLatestIncoming,
     setIsOpen,
     toggleSound,
     markRead,
     markAllRead,
     dismissIncoming,
   }), [
-    notifications,
-    unreadCount,
-    connectionState,
-    connectionMessage,
+    workspaceNotifications,
+    workspaceUnreadCount,
+    workspaceConnectionState,
+    workspaceConnectionMessage,
     soundEnabled,
     isOpen,
-    latestIncoming,
+    workspaceLatestIncoming,
     toggleSound,
     markRead,
     markAllRead,
@@ -359,8 +379,7 @@ function FloatingNotificationBubble() {
     dismissIncoming,
   } = useNotificationContext();
 
-  const [mounted, setMounted] = useState(false);
-  const [position, setPosition] = useState<BubblePosition>({ x: 16, y: 16 });
+  const [position, setPosition] = useState<BubblePosition | null>(null);
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
   const dragState = useRef<DragState | null>(null);
   const didDrag = useRef(false);
@@ -369,23 +388,22 @@ function FloatingNotificationBubble() {
     const updateViewport = () => {
       const nextViewport = { width: window.innerWidth, height: window.innerHeight };
       setViewport(nextViewport);
-      setPosition((current) => clampPosition(current, nextViewport));
+      setPosition((current) => current ? clampPosition(current, nextViewport) : null);
     };
-    updateViewport();
-    setPosition({ x: Math.max(8, window.innerWidth - 78), y: Math.max(8, window.innerHeight - 88) });
-    setMounted(true);
     window.addEventListener("resize", updateViewport);
     return () => window.removeEventListener("resize", updateViewport);
   }, []);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setViewport({ width: window.innerWidth, height: window.innerHeight });
     dragState.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      startLeft: position.x,
-      startTop: position.y,
+      startLeft: position?.x ?? rect.left,
+      startTop: position?.y ?? rect.top,
     };
     didDrag.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -398,10 +416,12 @@ function FloatingNotificationBubble() {
     const deltaY = event.clientY - drag.startY;
     if (Math.abs(deltaX) + Math.abs(deltaY) > 5) didDrag.current = true;
     if (didDrag.current) {
+      const currentViewport = { width: window.innerWidth, height: window.innerHeight };
       setPosition(clampPosition({
         x: drag.startLeft + deltaX,
         y: drag.startTop + deltaY,
-      }, viewport));
+      }, currentViewport));
+      setViewport(currentViewport);
     }
   };
 
@@ -419,21 +439,21 @@ function FloatingNotificationBubble() {
     if (next) dismissIncoming();
   };
 
-  const panelLeft = Math.max(12, Math.min(position.x + 58 - 352, viewport.width - 364));
-  const panelTop = Math.max(12, Math.min(position.y - 450, viewport.height - 472));
-  const toastLeft = Math.max(12, Math.min(position.x - 266, viewport.width - 310));
-  const toastTop = position.y < viewport.height / 2
-    ? Math.min(viewport.height - 98, position.y + 68)
-    : Math.max(12, position.y - 88);
-
-  if (!mounted) return null;
+  const panelLeft = position ? Math.max(12, Math.min(position.x + 58 - 352, viewport.width - 364)) : null;
+  const panelTop = position ? Math.max(12, Math.min(position.y - 450, viewport.height - 472)) : null;
+  const toastLeft = position ? Math.max(12, Math.min(position.x - 266, viewport.width - 310)) : null;
+  const toastTop = position
+    ? position.y < viewport.height / 2
+      ? Math.min(viewport.height - 98, position.y + 68)
+      : Math.max(12, position.y - 88)
+    : null;
 
   return (
     <>
       {!isOpen && latestIncoming && (
         <div
           className="fixed z-[79] w-[min(286px,calc(100vw-24px))] rounded-2xl border border-violet-100 bg-white p-3 shadow-[0_18px_55px_rgba(31,41,55,0.2)]"
-          style={{ left: toastLeft, top: toastTop }}
+          style={position ? { left: toastLeft ?? undefined, top: toastTop ?? undefined } : { right: 82, bottom: 22 }}
           role="status"
         >
           <div className="flex items-start gap-2.5">
@@ -470,7 +490,7 @@ function FloatingNotificationBubble() {
       {isOpen && (
         <section
           className="fixed z-[80] flex max-h-[min(470px,calc(100vh-24px))] w-[min(352px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_22px_70px_rgba(17,24,39,0.24)]"
-          style={{ left: panelLeft, top: panelTop }}
+          style={position ? { left: panelLeft ?? undefined, top: panelTop ?? undefined } : { right: 16, bottom: 84 }}
           aria-label="Intelligence notifications"
         >
           <header className="border-b border-gray-100 bg-white px-4 pb-3 pt-3.5">
@@ -622,7 +642,7 @@ function FloatingNotificationBubble() {
         aria-expanded={isOpen}
         title="Drag anywhere · Click to open alerts"
         className="fixed z-[81] flex h-14 w-14 select-none items-center justify-center rounded-[20px] border border-white/20 bg-gradient-to-br from-violet-600 via-violet-600 to-indigo-700 text-white shadow-[0_12px_35px_rgba(109,40,217,0.42)] transition-[box-shadow,transform] hover:shadow-[0_16px_42px_rgba(109,40,217,0.5)] active:scale-95"
-        style={{ left: position.x, top: position.y, touchAction: "none", cursor: "grab" }}
+        style={position ? { left: position.x, top: position.y, touchAction: "none", cursor: "grab" } : { right: 22, bottom: 22, touchAction: "none", cursor: "grab" }}
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
