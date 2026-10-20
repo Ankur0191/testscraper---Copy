@@ -6,14 +6,12 @@ import {
   ArrowDownWideNarrow,
   ArrowUpRight,
   Building2,
-  CheckCircle2,
   ChevronDown,
   CircleDot,
   Cpu,
   Factory,
   Gauge,
   Globe2,
-  Layers3,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -253,9 +251,11 @@ function HelpStrip() {
 
 function DigitalInventory({
   assets,
+  totalMatches,
   onOpenCompany,
 }: {
   assets: TerminalAsset[];
+  totalMatches: number;
   onOpenCompany: (companyId: string) => void;
 }) {
   if (!assets.length) {
@@ -269,7 +269,7 @@ function DigitalInventory({
           <h3 className="text-[12px] font-extrabold text-slate-900">Digital asset register</h3>
           <p className="mt-0.5 text-[10px] text-slate-400">Grouped by tracked company · expand a row to inspect detected stack evidence</p>
         </div>
-        <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold text-slate-600">{assets.length.toLocaleString()} matching assets</span>
+        <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold text-slate-600">{totalMatches.toLocaleString()} matching assets · showing {assets.length.toLocaleString()}</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[970px] text-left">
@@ -430,6 +430,7 @@ export default function TechnologyTerminal() {
   const [pillar, setPillar] = useState<PillarTab>("overview");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [lastLoadedAt, setLastLoadedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [assets, setAssets] = useState<TerminalAsset[]>([]);
   const [competitors, setCompetitors] = useState<CompetitorSummary[]>([]);
@@ -489,6 +490,7 @@ export default function TechnologyTerminal() {
       setFindings(intelligence.findings);
       setFacilities(intelligence.facilities);
       setEquipment(intelligence.equipment);
+      setLastLoadedAt(new Date().toISOString());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The intelligence workspace could not be loaded.");
     } finally {
@@ -705,7 +707,7 @@ export default function TechnologyTerminal() {
             <p className="mt-1 max-w-3xl text-[12px] leading-relaxed text-slate-500">One evidence-led view of competitors’ digital footprint, industrial capacity and operational signals.</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-[9px] font-black uppercase tracking-wider text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Supabase-backed</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-[9px] font-black uppercase tracking-wider text-slate-600"><ShieldCheck className="h-3.5 w-3.5" /> Workspace-scoped</span>
             <button type="button" onClick={() => void load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-extrabold text-slate-600 shadow-sm transition-colors hover:border-violet-200 hover:text-violet-700 disabled:opacity-60">
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh data
             </button>
@@ -794,7 +796,7 @@ export default function TechnologyTerminal() {
                 <h2 className="mt-1 text-[17px] font-black tracking-tight text-slate-900">{pillar === "digital" ? "Digital footprint register" : pillar === "industrial" ? "Industrial capability register" : "Operational signal register"}</h2>
                 <p className="mt-1 max-w-3xl text-[11px] text-slate-500">{pillar === "digital" ? "Every monitored asset is associated with its competitor; expand an asset to inspect the latest detected technologies." : pillar === "industrial" ? "Facilities and equipment are separated into their own evidence-backed inventories, with candidate vs supported status preserved." : "Operational findings are not mixed into Digital or Industrial. Source, confidence and inferred/observed status remain visible."}</p>
               </div>
-              <span className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-500">Refreshed {new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
+              <span className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-500">{lastLoadedAt ? "Data loaded " + formatDateTime(lastLoadedAt) : "Load time unavailable"}</span>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -881,7 +883,7 @@ export default function TechnologyTerminal() {
             {pillar === "digital" ? (
               <>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {coverage.slice(0, 4).map((row) => (
+                  {coverage.slice(0, 8).map((row) => (
                     <button key={row.company.id} type="button" onClick={() => setCompanyFilter(companyFilter === row.company.id ? "all" : row.company.id)} className={`rounded-xl border p-3 text-left transition-colors ${companyFilter === row.company.id ? "border-violet-300 bg-violet-50" : "border-slate-200 bg-white hover:border-violet-200"}`}>
                       <span className="block truncate text-[11px] font-extrabold text-slate-800">{row.company.name}</span>
                       <span className="mt-1 block text-[10px] text-slate-400">{row.assetCount} assets · {row.technologyCount} technologies</span>
@@ -889,7 +891,7 @@ export default function TechnologyTerminal() {
                     </button>
                   ))}
                 </div>
-                <DigitalInventory assets={pagedDigitalAssets} onOpenCompany={(id) => { setCompanyFilter(id); setPage(1); }} />
+                <DigitalInventory assets={pagedDigitalAssets} totalMatches={filteredDigitalAssets.length} onOpenCompany={(id) => { setCompanyFilter(id); setPage(1); }} />
               </>
             ) : (
               <IntelligenceRegister
