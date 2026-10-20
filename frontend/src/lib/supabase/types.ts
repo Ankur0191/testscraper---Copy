@@ -600,6 +600,82 @@ export type IntelligenceNotificationRow = {
   created_at: string;
 };
 
+// ── Cross-pillar intelligence (workspace-scoped) ───────────────────────────────
+export type TechnologyIntelligenceFindingRow = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  pillar: "digital" | "industrial" | "operational" | string;
+  category: string;
+  item_name: string;
+  description: string | null;
+  manufacturer: string | null;
+  model: string | null;
+  operational_role: string | null;
+  location: string | null;
+  source_url: string | null;
+  source_domain: string | null;
+  source_title: string | null;
+  source_published_at: string | null;
+  evidence_type: string;
+  confidence: number;
+  status: string;
+  observed_at: string | null;
+  extra: Json;
+  created_at: string;
+  updated_at: string;
+};
+
+export type IndustrialFacilityRow = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  canonical_name: string;
+  normalized_name: string;
+  facility_key: string;
+  facility_type: string;
+  address: string | null;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+  source_url: string | null;
+  source_title: string | null;
+  source_domain: string | null;
+  confidence: number;
+  discovery_status: string;
+  last_verified_at: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  metadata: Json;
+  created_at: string;
+  updated_at: string;
+};
+
+export type IndustrialEquipmentInventoryRow = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  facility_id: string | null;
+  facility_key: string;
+  inventory_key: string;
+  equipment_name: string;
+  normalized_name: string;
+  category: string;
+  manufacturer: string | null;
+  model: string | null;
+  quantity: number | null;
+  relationship: string;
+  inventory_status: string;
+  confidence: number;
+  first_seen_at: string;
+  last_seen_at: string;
+  last_verified_at: string | null;
+  reviewer_notes: string | null;
+  metadata: Json;
+  created_at: string;
+  updated_at: string;
+};
+
 // ── Collaboration ──────────────────────────────────────────────────────────────
 export type TaskRow = {
   id: string;
@@ -700,6 +776,9 @@ export type Database = {
       technology_detections: { Row: Row<TechnologyDetectionRow>;  Insert: Insert<TechnologyDetectionRow>;  Update: Update<TechnologyDetectionRow>; Relationships: [] };
       technology_evidence:   { Row: Row<TechnologyEvidenceRow>;   Insert: Insert<TechnologyEvidenceRow>;   Update: Update<TechnologyEvidenceRow>; Relationships: [] };
       technology_change_events: { Row: Row<TechnologyChangeEventRow>; Insert: Insert<TechnologyChangeEventRow>; Update: Update<TechnologyChangeEventRow>; Relationships: [] };
+      technology_intelligence_findings: { Row: Row<TechnologyIntelligenceFindingRow>; Insert: Insert<TechnologyIntelligenceFindingRow>; Update: Update<TechnologyIntelligenceFindingRow>; Relationships: [] };
+      industrial_facilities: { Row: Row<IndustrialFacilityRow>; Insert: Insert<IndustrialFacilityRow>; Update: Update<IndustrialFacilityRow>; Relationships: [] };
+      industrial_equipment_inventory: { Row: Row<IndustrialEquipmentInventoryRow>; Insert: Insert<IndustrialEquipmentInventoryRow>; Update: Update<IndustrialEquipmentInventoryRow>; Relationships: [] };
       tasks:                 { Row: Row<TaskRow>;                 Insert: Insert<TaskRow>;                 Update: Update<TaskRow>; Relationships: [] };
       comments:              { Row: Row<CommentRow>;              Insert: Insert<CommentRow>;              Update: Update<CommentRow>; Relationships: [] };
       messages:              { Row: Row<MessageRow>;              Insert: Insert<MessageRow>;              Update: Update<MessageRow>; Relationships: [] };
