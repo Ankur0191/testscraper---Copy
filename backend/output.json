@@ -1,0 +1,10 @@
+{
+  "query": {
+    "company": "OpenAI",
+    "location": "United States",
+    "title": "Engineer",
+    "quantity": 10
+  },
+  "count": 0,
+  "jobs": []
+}

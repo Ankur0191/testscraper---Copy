@@ -1,0 +1,286 @@
+{
+  "company": "SGS",
+  "governance": {
+    "board": [
+      {
+        "name": "Gilbert Ghostine",
+        "board_role": "Chair of the Board",
+        "executive_role": null,
+        "scope": "board",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors#gilbert-ghostine",
+        "evidence": "Chair of the Board Gilbert Ghostine"
+      },
+      {
+        "name": "Géraldine Picaud",
+        "board_role": "Board Member",
+        "executive_role": "Chief Executive Officer",
+        "scope": "board",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors#géraldine-picaud",
+        "evidence": "Board Member Géraldine Picaud Chief Executive Officer"
+      },
+      {
+        "name": "Sami Atiya",
+        "board_role": "Board Member",
+        "executive_role": null,
+        "scope": "board",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors#sami-atiya",
+        "evidence": "Board Member Sami Atiya"
+      },
+      {
+        "name": "Phyllis Ka Yan Cheung",
+        "board_role": "Board Member",
+        "executive_role": null,
+        "scope": "board",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors#phyllis-ka-yan-cheung",
+        "evidence": "Board Member Phyllis Ka Yan Cheung"
+      },
+      {
+        "name": "Ian Gallienne",
+        "board_role": "Board Member",
+        "executive_role": null,
+        "scope": "board",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors#ian-gallienne",
+        "evidence": "Board Member Ian Gallienne"
+      },
+      {
+        "name": "Tobias Hartmann",
+        "board_role": "Board Member",
+        "executive_role": null,
+        "scope": "board",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors#tobias-hartmann",
+        "evidence": "Board Member Tobias Hartmann"
+      },
+      {
+        "name": "Patrick Kron",
+        "board_role": "Board Member",
+        "executive_role": null,
+        "scope": "board",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors#patrick-kron",
+        "evidence": "Board Member Patrick Kron"
+      },
+      {
+        "name": "Kory Sorenson",
+        "board_role": "Board Member",
+        "executive_role": null,
+        "scope": "board",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors#kory-sorenson",
+        "evidence": "Board Member Kory Sorenson"
+      },
+      {
+        "name": "Janet Vergis",
+        "board_role": "Board Member",
+        "executive_role": null,
+        "scope": "board",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors#janet-vergis",
+        "evidence": "Board Member Janet Vergis"
+      }
+    ],
+    "executives": [
+      {
+        "name": "Teymur Abasov",
+        "role": "Head of Eastern Europe, Middle East & Africa",
+        "scope": "executive",
+        "section": "Commercial & Operational Activities",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#CommercialOperationalActivities",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#teymur-abasov",
+        "evidence": "Teymur Abasov Head of Eastern Europe, Middle East & Africa",
+        "sections": [
+          "Commercial & Operational Activities"
+        ]
+      },
+      {
+        "name": "Steven Du",
+        "role": "Head of Asia Pacific",
+        "scope": "executive",
+        "section": "Commercial & Operational Activities",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#CommercialOperationalActivities",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#steven-du",
+        "evidence": "Steven Du Head of Asia Pacific",
+        "sections": [
+          "Commercial & Operational Activities"
+        ]
+      },
+      {
+        "name": "Derick Govender",
+        "role": "Head of North America",
+        "scope": "executive",
+        "section": "Commercial & Operational Activities",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#CommercialOperationalActivities",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#derick-govender",
+        "evidence": "Derick Govender Head of North America",
+        "sections": [
+          "Commercial & Operational Activities"
+        ]
+      },
+      {
+        "name": "Damien Rousseau",
+        "role": "Head of Business Assurance",
+        "scope": "executive",
+        "section": "Commercial & Operational Activities",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#CommercialOperationalActivities",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#damien-rousseau",
+        "evidence": "Damien Rousseau Head of Business Assurance",
+        "sections": [
+          "Commercial & Operational Activities"
+        ]
+      },
+      {
+        "name": "Rafael Navazo",
+        "role": "Head of Latin America",
+        "scope": "executive",
+        "section": "Commercial & Operational Activities",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#CommercialOperationalActivities",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#rafael-navazo",
+        "evidence": "Rafael Navazo Head of Latin America",
+        "sections": [
+          "Commercial & Operational Activities"
+        ]
+      },
+      {
+        "name": "Malcolm Reid",
+        "role": "Head of Europe",
+        "scope": "executive",
+        "section": "Commercial & Operational Activities",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#CommercialOperationalActivities",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#malcolm-reid",
+        "evidence": "Malcolm Reid Head of Europe",
+        "sections": [
+          "Commercial & Operational Activities"
+        ]
+      },
+      {
+        "name": "Géraldine Picaud",
+        "role": "Chief Executive Officer",
+        "scope": "executive",
+        "section": "Commercial & Operational Activities",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#GlobalFunctions",
+        "profile_url": null,
+        "evidence": "Géraldine Picaud Chief Executive Officer Géraldine Picaud was appointed Chief Executive Officer of SGS in March 2024. She joined the Group as Chief Financial Officer in December 2023 with an extended scope notably including Strategic transformation, M&A, IT and Digitalization, Procurement, Communication and Sustainability, in addition to Group Finance. Géraldine has more than 30 years of experience in strategic leadership roles spanning various industries and development stages, from accelerated growth to corporate turnaround. She has a proven track record of delivering concrete results and transformation across complex global business environments. She served as Group Chief Financial Officer and Executive Committee member of Holcim, a global leader in building solutions, from 2018 to 2023. In this capacity, she implemented a proactive strategy of growth acceleration and corporate simplification. Prior to this, she was Group Chief Financial Officer and Executive Committee member of Essilor International, the world leader in ophthalmic lenses, where she led the consolidation of the prescription lab market through a resolute strategy of bolt-on acquisitions. She also held senior exec",
+        "sections": [
+          "Commercial & Operational Activities",
+          "Global Business Development",
+          "Global Functions"
+        ]
+      },
+      {
+        "name": "Egidijus Jokubauskas",
+        "role": "Head of Industries & Environment and Natural Resources",
+        "scope": "executive",
+        "section": "Global Business Development",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#GlobalBusinessDevelopment",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#egidijus-jokubauskas",
+        "evidence": "Egidijus Jokubauskas Head of Industries & Environment and Natural Resources",
+        "sections": [
+          "Global Business Development"
+        ]
+      },
+      {
+        "name": "Fred Yang",
+        "role": "Head of Connectivity & Products",
+        "scope": "executive",
+        "section": "Global Business Development",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#GlobalBusinessDevelopment",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#fred-yang",
+        "evidence": "Fred Yang Head of Connectivity & Products",
+        "sections": [
+          "Global Business Development"
+        ]
+      },
+      {
+        "name": "Marta Vlatchkova",
+        "role": "Chief Financial Officer",
+        "scope": "executive",
+        "section": "Global Functions",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#GlobalFunctions",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#marta-vlatchkova",
+        "evidence": "Marta Vlatchkova Chief Financial Officer",
+        "sections": [
+          "Global Functions"
+        ]
+      },
+      {
+        "name": "James Roberts",
+        "role": "Chief People Officer",
+        "scope": "executive",
+        "section": "Global Functions",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#GlobalFunctions",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#james-roberts",
+        "evidence": "James Roberts Chief People Officer",
+        "sections": [
+          "Global Functions"
+        ]
+      },
+      {
+        "name": "David Plaza",
+        "role": "Chief Information Officer",
+        "scope": "executive",
+        "section": "Global Functions",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#GlobalFunctions",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#david-plaza",
+        "evidence": "David Plaza Chief Information Officer",
+        "sections": [
+          "Global Functions"
+        ]
+      },
+      {
+        "name": "Martin Oesch",
+        "role": "Chief Legal Officer",
+        "scope": "executive",
+        "section": "Global Functions",
+        "source_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#GlobalFunctions",
+        "profile_url": "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#martin-oesch",
+        "evidence": "Martin Oesch Chief Legal Officer",
+        "sections": [
+          "Global Functions"
+        ]
+      }
+    ],
+    "shareholders": [
+      {
+        "shareholder": "Groupe Bruxelles Lambert (acting directly and through Serena SARL, FINPAR IX and FINPAR X)",
+        "percentage": 14.34,
+        "unit": "percent",
+        "as_of": "31 December 2025",
+        "source_url": "https://www.sgs.com/en-in/investors/governance/significant-shareholders",
+        "final_url": "https://www.sgs.com/en-in/investors/governance/significant-shareholders",
+        "evidence": "Groupe Bruxelles Lambert (acting directly and through Serena SARL, FINPAR IX and FINPAR X), with 14.34%"
+      },
+      {
+        "shareholder": "UBS Fund Management (Switzerland) AG",
+        "percentage": 6.32,
+        "unit": "percent",
+        "as_of": "31 December 2025",
+        "source_url": "https://www.sgs.com/en-in/investors/governance/significant-shareholders",
+        "final_url": "https://www.sgs.com/en-in/investors/governance/significant-shareholders",
+        "evidence": "UBS Fund Management (Switzerland) AG, with 6.32%"
+      },
+      {
+        "shareholder": "BlackRock Inc.",
+        "percentage": 5.21,
+        "unit": "percent",
+        "as_of": "31 December 2025",
+        "source_url": "https://www.sgs.com/en-in/investors/governance/significant-shareholders",
+        "final_url": "https://www.sgs.com/en-in/investors/governance/significant-shareholders",
+        "evidence": "BlackRock Inc., with 5.21%"
+      },
+      {
+        "shareholder": "Swisscanto Fondsleitung AG",
+        "percentage": 3.01,
+        "unit": "percent",
+        "as_of": "31 December 2025",
+        "source_url": "https://www.sgs.com/en-in/investors/governance/significant-shareholders",
+        "final_url": "https://www.sgs.com/en-in/investors/governance/significant-shareholders",
+        "evidence": "Swisscanto Fondsleitung AG, with 3.01%"
+      }
+    ]
+  }
+}

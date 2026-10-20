@@ -1,0 +1,272 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import type { Competitor } from "@/lib/competitors/types";
+import type { CompetitorIntelligence } from "@/lib/intelligence/types";
+import { refreshCompetitorIntelligence } from "@/app/(app)/competitors/actions";
+import { exportCompetitorReportAsPDF, exportSectionAsPDF } from "@/lib/export/exportUtils";
+
+import CompetitorDetailHeader from "./CompetitorDetailHeader";
+import DataSourceStatus from "./DataSourceStatus";
+import SectionNavbar from "./SectionNavbar";
+import SectionWrapper from "./SectionWrapper";
+import OverviewSection from "./sections/OverviewSection";
+import GovernanceSection from "./sections/GovernanceSection";
+import GenericSection from "./sections/GenericSection";
+import FinancialsSection from "./sections/FinancialsSection";
+import HiringSection from "./sections/HiringSection";
+import TechnologySection from "./sections/TechnologySection";
+
+import DelegateDialog from "./collaboration/DelegateDialog";
+import ChatDrawer from "./collaboration/ChatDrawer";
+import CommentsDrawer from "./collaboration/CommentsDrawer";
+
+const SECTION_IDS = ["overview", "governance", "news", "ma", "linkedin", "hiring", "technology", "expansion", "financials", "reports"];
+
+type DialogState = { open: boolean; section: string };
+type DrawerState = { open: boolean; section: string; itemId?: string };
+
+type Props = {
+  competitor: Competitor;
+  initialIntelligence: CompetitorIntelligence;
+};
+
+export default function CompetitorDetailClient({ competitor, initialIntelligence }: Props) {
+  const [intelligence, setIntelligence] = useState<CompetitorIntelligence>(initialIntelligence);
+  const [activeSection, setActiveSection] = useState("overview");
+
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(SECTION_IDS.map(id => [id, true]))
+  );
+
+  const [delegateDialog, setDelegateDialog] = useState<DialogState>({ open: false, section: "" });
+  const [chatDrawer, setChatDrawer] = useState<DrawerState>({ open: false, section: "" });
+  const [commentsDrawer, setCommentsDrawer] = useState<DrawerState>({ open: false, section: "" });
+
+  const toggleSection = (id: string) =>
+    setOpenSections(prev => ({ ...prev, [id]: !prev[id] }));
+
+  const handleRefreshSuccess = useCallback(async () => {
+    try {
+      const fresh = await refreshCompetitorIntelligence(competitor.id);
+      setIntelligence(fresh);
+    } catch {
+      // keep existing data
+    }
+  }, [competitor.id]);
+
+  // Scroll-spy
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.id);
+            if (typeof window !== "undefined") {
+              window.history.replaceState(null, "", "#" + entry.target.id);
+            }
+          }
+        });
+      },
+      { rootMargin: "-20% 0px -70% 0px" }
+    );
+    SECTION_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  const sectionProps = (id: string, label: string) => ({
+    id,
+    label,
+    isOpen: openSections[id] ?? true,
+    onToggle: () => toggleSection(id),
+    onDelegate: () => setDelegateDialog({ open: true, section: id }),
+    onChat: () => setChatDrawer({ open: true, section: id }),
+    onComments: (itemId?: string) => setCommentsDrawer({ open: true, section: id, itemId }),
+    onExport: () => exportSectionAsPDF(id, label, undefined, competitor, intelligence.isMock),
+    competitorId: competitor.id,
+    sectionType: id,
+  });
+
+  // Filter signals by pillar for sections that still use GenericSection
+  const newsSignals = intelligence.signals.filter(s =>
+    s.pillar?.toLowerCase().includes("news") ||
+    s.type?.toLowerCase().includes("news") ||
+    s.category?.toLowerCase().includes("news")
+  );
+  const maSignals = intelligence.signals.filter(s =>
+    s.pillar?.toLowerCase().includes("m&a") || s.type === "M&A" || s.type === "Acquisition"
+  );
+  const linkedinSignals = intelligence.signals.filter(s =>
+    s.pillar?.toLowerCase().includes("linkedin") || s.type?.toLowerCase().includes("linkedin")
+  );
+  const expansionSignals = intelligence.signals.filter(s =>
+    s.pillar?.toLowerCase().includes("expan") ||
+    s.pillar?.toLowerCase().includes("geo") ||
+    s.type?.toLowerCase().includes("expansion")
+  );
+
+  return (
+    <>
+      {/* Header */}
+      <CompetitorDetailHeader
+        competitor={competitor}
+        intelligence={intelligence}
+        onRefreshSuccess={handleRefreshSuccess}
+        onExportReport={() => exportCompetitorReportAsPDF(competitor, intelligence)}
+      />
+
+      <DataSourceStatus competitor={competitor} />
+
+      {/* Section navigation */}
+      <SectionNavbar activeSection={activeSection} />
+
+      {/* Content */}
+      <div className="flex-1 px-6 lg:px-10 py-6 space-y-4">
+        <SectionWrapper {...sectionProps("overview", "Overview")}>
+          <OverviewSection intelligence={intelligence} competitor={competitor} />
+        </SectionWrapper>
+
+        <SectionWrapper
+          {...sectionProps("governance", "Governance")}
+          badge={intelligence.governance
+            ? intelligence.governance.boardMembers.length + intelligence.governance.executives.length + intelligence.governance.shareholders.length
+            : undefined}
+          onExport={() => exportSectionAsPDF("governance", "Governance", intelligence.governance, competitor, intelligence.isMock)}
+        >
+          {intelligence.governance ? (
+            <GovernanceSection
+              governance={intelligence.governance}
+              competitorName={competitor.name}
+              isMock={intelligence.isMock}
+              onCommentItem={(itemId) => setCommentsDrawer({ open: true, section: "governance", itemId })}
+            />
+          ) : (
+            <GenericSection
+              id="governance"
+              label="Governance"
+              signals={[]}
+              pillarFilter="governance"
+              configured={!!competitor.scrapingUrls?.governance}
+              isMock={false}
+              onConfigureSources={() => {}}
+            />
+          )}
+        </SectionWrapper>
+
+        {/* News — from developments/news_items via intelligence.signals */}
+        <SectionWrapper {...sectionProps("news", "News & Intelligence")}>
+          <GenericSection
+            id="news"
+            label="News & Intelligence"
+            signals={intelligence.signals.length > 0 ? intelligence.signals : newsSignals}
+            pillarFilter="news"
+            configured={intelligence.signals.length > 0}
+            isMock={intelligence.isMock}
+            onConfigureSources={() => {}}
+          />
+        </SectionWrapper>
+
+        <SectionWrapper {...sectionProps("ma", "M&A")}>
+          <GenericSection
+            id="ma"
+            label="M&A"
+            signals={maSignals}
+            pillarFilter="m&a"
+            configured={intelligence.signals.length > 0}
+            isMock={intelligence.isMock}
+            onConfigureSources={() => {}}
+          />
+        </SectionWrapper>
+
+        <SectionWrapper {...sectionProps("linkedin", "LinkedIn")}>
+          <GenericSection
+            id="linkedin"
+            label="LinkedIn"
+            signals={linkedinSignals}
+            pillarFilter="linkedin"
+            configured={intelligence.sectionStatus.linkedin !== "not_configured"}
+            isMock={intelligence.isMock}
+            onConfigureSources={() => {}}
+          />
+        </SectionWrapper>
+
+        {/* Hiring — LIVE from hiring_jobs table */}
+        <SectionWrapper {...sectionProps("hiring", "Hiring Intelligence")}>
+          <HiringSection
+            competitorId={competitor.id}
+            competitorName={competitor.name}
+          />
+        </SectionWrapper>
+
+        {/* Technology — LIVE from technology_assets/detections */}
+        <SectionWrapper {...sectionProps("technology", "Technology Stack")}>
+          <TechnologySection
+            competitorId={competitor.id}
+            competitorName={competitor.name}
+          />
+        </SectionWrapper>
+
+        <SectionWrapper {...sectionProps("expansion", "Expansion")}>
+          <GenericSection
+            id="expansion"
+            label="Expansion"
+            signals={expansionSignals}
+            pillarFilter="expansion"
+            configured={intelligence.signals.length > 0}
+            isMock={intelligence.isMock}
+            onConfigureSources={() => {}}
+          />
+        </SectionWrapper>
+
+        <SectionWrapper {...sectionProps("financials", "Financials")}>
+          <FinancialsSection
+            competitorSlug={competitor.slug}
+            competitorName={competitor.name}
+          />
+        </SectionWrapper>
+
+        <SectionWrapper {...sectionProps("reports", "Reports")}>
+          <GenericSection
+            id="reports"
+            label="Reports"
+            signals={[]}
+            pillarFilter="reports"
+            configured={false}
+            isMock={false}
+            onConfigureSources={() => {}}
+          />
+        </SectionWrapper>
+      </div>
+
+      {/* Collaboration overlays */}
+      {delegateDialog.open && (
+        <DelegateDialog
+          competitorId={competitor.id}
+          competitorName={competitor.name}
+          sectionType={delegateDialog.section}
+          onClose={() => setDelegateDialog({ open: false, section: "" })}
+        />
+      )}
+      {chatDrawer.open && (
+        <ChatDrawer
+          competitorId={competitor.id}
+          competitorName={competitor.name}
+          sectionType={chatDrawer.section}
+          onClose={() => setChatDrawer({ open: false, section: "" })}
+        />
+      )}
+      {commentsDrawer.open && (
+        <CommentsDrawer
+          competitorId={competitor.id}
+          competitorName={competitor.name}
+          sectionType={commentsDrawer.section}
+          itemId={commentsDrawer.itemId}
+          onClose={() => setCommentsDrawer({ open: false, section: "" })}
+        />
+      )}
+    </>
+  );
+}

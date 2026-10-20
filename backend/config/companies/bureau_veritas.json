@@ -1,0 +1,23 @@
+{
+  "name": "Bureau Veritas",
+  "domain": "https://group.bureauveritas.com",
+  "linkedin": {
+    "jobs_url": "",
+    "company_url": "",
+    "job_query": {
+      "location": "",
+      "title": "",
+      "quantity": 10
+    }
+  },
+  "governance": {
+    "board_urls": [],
+    "executive_urls": [],
+    "shareholder_urls": []
+  },
+  "news": {
+    "news_urls": [],
+    "acquisition_urls": [],
+    "announcement_urls": []
+  }
+}

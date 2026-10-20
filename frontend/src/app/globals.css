@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-primary: #A05AFF;
+  --color-brand-secondary: #1BCFB4;
+  --color-brand-blue: #4BCBEB;
+  --color-brand-coral: #FE9496;
+  --color-brand-purple: #9E58FF;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-border: var(--border);
+
+  --font-sans: var(--font-nunito);
+  --font-display: var(--font-display);
+}
+
+:root {
+  --background: #F9FAFB;
+  --foreground: #111827;
+  --sidebar: #ffffff;
+  --border: #E5E7EB;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+@layer utilities {
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .font-display {
+    font-family: var(--font-display, sans-serif);
+  }
+}
+
+/* Live pulse animation for the Live Field badge dot */
+@keyframes pulse-ring {
+  0%   { opacity: 1; }
+  50%  { opacity: 0.4; }
+  100% { opacity: 1; }
+}
+.animate-pulse {
+  animation: pulse-ring 1.8s ease-in-out infinite;
+}

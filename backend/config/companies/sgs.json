@@ -1,0 +1,37 @@
+{
+  "name": "SGS",
+  "domain": "https://www.sgs.com",
+  "linkedin": {
+    "jobs_url": "https://www.linkedin.com/jobs/search-results/?currentJobId=4449583318&keywords=jobs&origin=JOB_SEARCH_PAGE_LOCATION_AUTOCOMPLETE&geoId=103644278&f_C=2346071%2C5737873%2C4126",
+    "company_url": "",
+    "job_query": {
+      "location": "",
+      "title": "",
+      "quantity": 10
+    }
+  },
+  "governance": {
+    "board_urls": [
+      "https://www.sgs.com/en-in/our-company/about-sgs/board-of-directors"
+    ],
+    "executive_urls": [
+      "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#CommercialOperationalActivities",
+      "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#GlobalBusinessDevelopment",
+      "https://www.sgs.com/en-in/our-company/about-sgs/executive-committee#GlobalFunctions"
+    ],
+    "shareholder_urls": [
+      "https://www.sgs.com/en-in/investors/governance/significant-shareholders"
+    ]
+  },
+  "news": {
+    "news_urls": [
+      "https://www.sgs.com/en/news"
+    ],
+    "acquisition_urls": [
+      "https://www.sgs.com/en/investors/investor-relations/acquisitions"
+    ],
+    "announcement_urls": [
+      "https://www.sgs.com/en/investors/investor-relations/ad-hoc-announcements"
+    ]
+  }
+}
