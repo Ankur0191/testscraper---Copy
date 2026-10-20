@@ -765,12 +765,21 @@ export function TechnologyNotificationFeed() {
   const { notifications, competitorsById, unreadCountsByPillar, connectionState, unreadCount, markRead } = useNotificationContext();
   const [filter, setFilter] = useState<FeedFilter>("all");
 
-  const items = notifications.filter((item) => {
+  const filteredNotifications = notifications.filter((item) => {
     if (filter === "digital") return item.pillar === "digital";
     if (filter === "industrial") return item.pillar === "industrial";
     if (filter === "operational") return item.pillar === "operational";
     return true;
-  }).slice(0, 8);
+  });
+  const items = filter === "all"
+    ? (["digital", "industrial", "operational"] as const)
+        .flatMap((pillar) => filteredNotifications
+          .filter((item) => item.pillar === pillar)
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .slice(0, 3))
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        .slice(0, 8)
+    : filteredNotifications.slice(0, 8);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
