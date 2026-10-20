@@ -657,9 +657,25 @@ export default function TechnologyTerminal() {
 
   const currentCategories = useMemo(() => {
     if (pillar === "digital") return allDigitalCategories;
-    return [...new Set(industrialRecords.map((record) => record.category).filter(Boolean))].sort();
-  }, [pillar, allDigitalCategories, industrialRecords]);
-  const currentStatuses = useMemo(() => [...new Set(industrialRecords.map((record) => record.status).filter(Boolean))].sort(), [industrialRecords]);
+    if (pillar === "industrial" && industrialView === "facilities") {
+      return [...new Set(facilities.map((record) => record.facility_type).filter(Boolean))].sort();
+    }
+    if (pillar === "industrial" && industrialView === "equipment") {
+      return [...new Set(equipment.map((record) => record.category).filter(Boolean))].sort();
+    }
+    const targetPillar = pillar === "operational" ? "operational" : "industrial";
+    return [...new Set(findings.filter((finding) => finding.pillar === targetPillar).map((record) => record.category).filter(Boolean))].sort();
+  }, [pillar, industrialView, allDigitalCategories, facilities, equipment, findings]);
+  const currentStatuses = useMemo(() => {
+    if (pillar === "industrial" && industrialView === "facilities") {
+      return [...new Set(facilities.map((record) => record.discovery_status).filter(Boolean))].sort();
+    }
+    if (pillar === "industrial" && industrialView === "equipment") {
+      return [...new Set(equipment.map((record) => record.inventory_status).filter(Boolean))].sort();
+    }
+    const targetPillar = pillar === "operational" ? "operational" : "industrial";
+    return [...new Set(findings.filter((finding) => finding.pillar === targetPillar).map((record) => record.status).filter(Boolean))].sort();
+  }, [pillar, industrialView, facilities, equipment, findings]);
 
   const totalTechnologyCount = new Set(assets.flatMap((asset) => asset.detections.map((detection) => detection.technology))).size;
   const assetCountWithCurrentStack = assets.filter((asset) => asset.detections.length > 0).length;
