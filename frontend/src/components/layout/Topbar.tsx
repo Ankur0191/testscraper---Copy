@@ -1,11 +1,12 @@
 "use client";
 
-import { Search, Bell, HelpCircle, Menu, Building2, LogOut } from "lucide-react";
+import { Search, HelpCircle, Menu, Building2, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import type { ServerUser } from "@/lib/auth/types";
 import { getInitials } from "@/lib/auth/types";
+import { NotificationBell } from "@/components/notifications/NotificationCenter";
 
 interface TopbarProps {
   toggleSidebar: () => void;
@@ -69,9 +70,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
 
         <div className="h-6 w-px bg-gray-200 hidden sm:block mx-1"></div>
 
-        <button className="p-2 rounded-full text-gray-400 hover:text-gray-900 hover:bg-gray-50 transition-colors">
-          <Bell className="w-5 h-5" />
-        </button>
+        <NotificationBell />
         <button className="p-2 rounded-full text-gray-400 hover:text-gray-900 hover:bg-gray-50 transition-colors hidden sm:block">
           <HelpCircle className="w-5 h-5" />
         </button>
