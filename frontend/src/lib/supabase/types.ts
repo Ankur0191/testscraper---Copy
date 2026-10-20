@@ -672,7 +672,7 @@ export type Database = {
       organization_members:  { Row: Row<OrganizationMemberRow>;   Insert: Insert<OrganizationMemberRow>;   Update: Update<OrganizationMemberRow> };
       competitors:           { Row: Row<CompetitorRow>;           Insert: Insert<CompetitorRow>;           Update: Update<CompetitorRow> };
       intelligence_sources:  { Row: Row<IntelligenceSourceRow>;   Insert: Insert<IntelligenceSourceRow>;   Update: Update<IntelligenceSourceRow> };
-      intelligence_notifications: { Row: Row<IntelligenceNotificationRow>; Insert: Insert<IntelligenceNotificationRow>; Update: Update<IntelligenceNotificationRow> };
+      intelligence_notifications: { Row: Row<IntelligenceNotificationRow>; Insert: Insert<IntelligenceNotificationRow>; Update: Update<IntelligenceNotificationRow>; Relationships: [] };
       governance_board_members: { Row: Row<GovernanceBoardMemberRow>; Insert: Insert<GovernanceBoardMemberRow>; Update: Update<GovernanceBoardMemberRow> };
       governance_executives: { Row: Row<GovernanceExecutiveRow>;  Insert: Insert<GovernanceExecutiveRow>;  Update: Update<GovernanceExecutiveRow> };
       governance_shareholders: { Row: Row<GovernanceShareholderRow>; Insert: Insert<GovernanceShareholderRow>; Update: Update<GovernanceShareholderRow> };
