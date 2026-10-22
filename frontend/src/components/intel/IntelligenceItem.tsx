@@ -111,44 +111,52 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
         theme.accent
       )} />
 
-      {/* Main Row Content */}
+      {/* Main Row Content — compact hierarchy, color-coded metadata, scannable title */}
       <div
-        className="relative px-6 py-4 flex flex-col md:flex-row md:items-start gap-4 cursor-pointer"
+        className="relative grid grid-cols-1 gap-3 px-5 py-4 sm:px-6 md:grid-cols-[minmax(0,1fr)_150px] md:items-center md:gap-5 cursor-pointer"
         onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1.5">
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
             <CompanyLogo
               name={item.company.name}
               domain={domain}
               logoUrl={logoUrl}
-              size={22}
+              size={24}
               compact
               className="shrink-0"
             />
-            <span className="text-[13px] font-extrabold text-gray-900 tracking-tight">
+            <span className="text-[12px] font-extrabold tracking-tight text-slate-900">
               {item.company.name}
             </span>
-            <span className={cn("text-[10px] font-black uppercase tracking-widest", theme.text)}>
-              · {item.type}
+            <span className={cn("inline-flex items-center rounded-md px-2 py-1 text-[9px] font-black uppercase tracking-[0.11em] ring-1 ring-inset ring-current/10", theme.text, theme.wash)}>
+              {item.type}
             </span>
+            {item.source?.name && (
+              <span className="hidden items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-500 sm:inline-flex">
+                {item.source.name}
+              </span>
+            )}
           </div>
-          <h3 className="text-[15px] font-extrabold text-gray-900 leading-snug mb-1">
+          <h3 className="mb-1 text-[14px] font-extrabold leading-snug tracking-[-0.01em] text-slate-900 transition-colors group-hover:text-slate-950 sm:text-[15px]">
             {item.title}
           </h3>
-          <p className="text-[13px] font-medium text-gray-600 leading-relaxed pr-8 line-clamp-2 md:line-clamp-1">
-            {item.summary}
-          </p>
+          {item.summary && (
+            <p className="max-w-4xl pr-2 text-[12px] font-medium leading-[1.65] text-slate-500 line-clamp-2 md:line-clamp-1">
+              {item.summary}
+            </p>
+          )}
         </div>
 
-        {/* Right Metadata & Action */}
-        <div className="flex md:flex-col items-center md:items-end justify-between md:justify-start gap-3 shrink-0 md:w-48 pt-1">
-          <div className="text-[11px] font-bold text-gray-400">
-            {item.date}{item.geography && ` · ${item.geography}`}
+        {/* Date, geography and an obvious detail affordance */}
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2 md:flex-col md:items-end md:justify-center md:border-0 md:pt-0">
+          <div className="text-right">
+            <div className="text-[10px] font-extrabold text-slate-700">{item.date}</div>
+            {item.geography && <div className="mt-1 text-[9px] font-semibold text-slate-400">{item.geography}</div>}
           </div>
-          <button className="flex items-center gap-1.5 text-[12px] font-bold text-[#A05AFF] transition-all group-hover:text-[#A05AFF]/80 mt-auto">
-            {isExpanded ? "Close" : "View Details"}
-            <ChevronDown className={cn("w-3.5 h-3.5 transition-transform duration-300", isExpanded && "rotate-180")} />
+          <button type="button" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-extrabold text-slate-600 transition-all hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 group-hover:border-violet-200">
+            {isExpanded ? "Close" : "Details"}
+            <ChevronDown className={cn("h-3 w-3 transition-transform duration-300", isExpanded && "rotate-180")} />
           </button>
         </div>
       </div>
@@ -167,12 +175,14 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
               <div className="max-w-3xl">
                 {item.whyItMatters && (
                   <>
-                    <h4 className="text-[11px] font-extrabold text-gray-400 uppercase tracking-widest mb-1">
-                      Why it matters
-                    </h4>
-                    <p className="text-[13px] font-medium text-gray-900 leading-relaxed mb-4">
-                      {item.whyItMatters}
-                    </p>
+                    <div className="mb-4 rounded-xl border border-amber-100 bg-amber-50/70 p-4">
+                      <h4 className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.14em] text-amber-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Why it matters
+                      </h4>
+                      <p className="text-[12px] font-semibold leading-6 text-slate-700">
+                        {item.whyItMatters}
+                      </p>
+                    </div>
                   </>
                 )}
 
