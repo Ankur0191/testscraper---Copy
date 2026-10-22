@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import IntelHeader from "@/components/intel/IntelHeader";
 import IntelFilters from "@/components/intel/IntelFilters";
 import WhatChanged from "@/components/intel/WhatChanged";
@@ -117,7 +116,6 @@ function signalFromDevelopment(
 }
 
 export default function IntelPage() {
-  const router = useRouter();
   const { organizationId } = useOrgContext();
   const [filters, setFilters] = useState<FilterState>({
     competitor: [],
@@ -258,7 +256,6 @@ export default function IntelPage() {
           setAllSections(true);
         }}
         onSelectSignal={selectSignal}
-        onOpenCompetitor={(slug) => router.push(`/competitors/${slug}`)}
         onCollapseAll={() => setAllSections(false)}
         onExpandAll={() => setAllSections(true)}
       />
