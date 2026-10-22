@@ -61,7 +61,7 @@ export default function IntelHeader({
   onCustomStartDateChange?: (value: string) => void;
   onCustomEndDateChange?: (value: string) => void;
   onMetricClick?: (metric: "signals" | "competitors" | "themes") => void;
-  onSelectCompetitor?: (name: string) => void;
+  onSelectCompetitor?: (name: string, signalType?: string) => void;
   onSelectSignal?: (type: string) => void;
 }) {
   const [activeTimeFilter, setActiveTimeFilter] = useState(timeFilter || "Last 90 Days");
@@ -193,7 +193,7 @@ export default function IntelHeader({
                               type="button"
                               key={r.id}
                               onClick={() => {
-                                onSelectCompetitor?.(r.company.name);
+                                onSelectCompetitor?.(r.company.name, r.type);
                                 setSearchOpen(false);
                                 setSearchQuery("");
                               }}
