@@ -147,6 +147,23 @@ export default function IntelFilters({
   filters: any;
   setFilters: (f: any) => void;
 }) {
+  const activeFilterCount = [
+    filters.competitor,
+    filters.signal,
+    filters.geography,
+    filters.businessLine,
+    filters.function,
+  ].reduce((total, values) => total + (Array.isArray(values) ? values.length : 0), 0);
+
+  const clearFilters = () => setFilters({
+    ...filters,
+    competitor: [],
+    signal: [],
+    geography: [],
+    businessLine: [],
+    function: [],
+  });
+
   return (
     <div className="bg-white border-b border-gray-200 sticky top-0 z-20 shadow-sm shrink-0">
       <div className="px-4 lg:px-10 py-2.5 flex flex-nowrap items-center gap-3 overflow-x-auto scrollbar-hide">
@@ -185,6 +202,16 @@ export default function IntelFilters({
           activeValues={filters.function}
           onChange={(val) => setFilters({ ...filters, function: val })}
         />
+        {activeFilterCount > 0 && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-[11px] font-extrabold text-violet-700 transition-colors hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            aria-label={`Clear all ${activeFilterCount} active filters`}
+          >
+            Clear filters <span className="rounded-full bg-white px-1.5 py-0.5 tabular-nums">{activeFilterCount}</span>
+          </button>
+        )}
       </div>
     </div>
   );
