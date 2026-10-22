@@ -205,6 +205,7 @@ interface CompetitivePulseProps {
   intelligence: IntelligenceSignal[];
   competitors: PulseCompetitor[];
   onSelectCompetitor?: (name: string) => void;
+  onOpenCompetitor?: (slug: string) => void;
   onSelectSignal?: (type: string) => void;
 }
 
@@ -213,6 +214,7 @@ export default function CompetitivePulse({
   intelligence,
   competitors: allCompetitors,
   onSelectCompetitor,
+  onOpenCompetitor,
   onSelectSignal,
 }: CompetitivePulseProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -401,10 +403,10 @@ export default function CompetitivePulse({
           </div>
           <button
             type="button"
-            onClick={() => onSelectCompetitor?.(selectedNode.name)}
-            className="mt-2 w-full rounded-lg bg-violet-600 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-violet-700"
+            onClick={() => onOpenCompetitor?.(selectedNode.id)}
+            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-2.5 py-2 text-[10px] font-bold text-white shadow-sm transition hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
           >
-            Show this competitor’s intelligence
+            Open complete intelligence <span aria-hidden="true">↗</span>
           </button>
         </div>
       )}
