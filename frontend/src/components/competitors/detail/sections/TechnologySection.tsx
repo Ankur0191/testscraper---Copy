@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 type Props = {
   competitorId: string;
   competitorName: string;
+  organizationId?: string | null;
 };
 
 const CATEGORY_CONFIG: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
@@ -40,8 +41,8 @@ function ConfidencePip({ score }: { score: number }) {
   );
 }
 
-export default function TechnologySection({ competitorId, competitorName }: Props) {
-  const { techSummary, loading, error, reload } = useTechnology(competitorId);
+export default function TechnologySection({ competitorId, competitorName, organizationId }: Props) {
+  const { techSummary, loading, refreshing, realtimeConnected, error, reload } = useTechnology(competitorId, organizationId);
 
   if (loading) {
     return (
