@@ -10,6 +10,7 @@ import { useHiring } from "@/lib/hooks/useHiring";
 type Props = {
   competitorId: string;
   competitorName: string;
+  organizationId?: string | null;
   sourceUrl?: string;
 };
 
@@ -20,8 +21,8 @@ function formatDate(value: string | null | undefined) {
   return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-export default function LinkedInSection({ competitorId, competitorName, sourceUrl }: Props) {
-  const { jobs, loading, error, reload } = useHiring(competitorId);
+export default function LinkedInSection({ competitorId, competitorName, organizationId, sourceUrl }: Props) {
+  const { jobs, loading, refreshing, realtimeConnected, error, reload } = useHiring(competitorId, organizationId);
   const [search, setSearch] = useState("");
   const linkedInJobs = useMemo(
     () => jobs.filter(job => String(job.sourceType ?? "").toLowerCase().includes("linkedin")),
