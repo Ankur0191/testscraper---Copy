@@ -114,11 +114,31 @@ export function matchesNormalizedOption(values: unknown[], selected: string): bo
   const target = normalizeSearchText(selected);
   if (!target) return false;
   const targetFamily = normalizeSignalType(selected);
+
+  // Source records frequently contain a specific country or service line while
+  // dashboard filters intentionally expose broader, user-friendly groupings.
+  const geographyAliases: Record<string, string[]> = {
+    "north america": ["north america", "north american", "united states", "u s", "usa", "canada", "mexico"],
+    europe: [
+      "europe", "european union", "united kingdom", "uk", "germany", "italy", "poland", "spain",
+      "france", "netherlands", "belgium", "switzerland", "sweden", "norway", "denmark", "finland",
+      "ireland", "portugal", "austria", "czech", "romania", "greece", "hungary",
+    ],
+    "middle east": ["middle east", "saudi arabia", "saudi", "united arab emirates", "uae", "qatar", "oman", "kuwait", "bahrain", "jordan"],
+    apac: ["apac", "asia pacific", "australia", "japan", "china", "india", "south korea", "korea", "singapore", "thailand", "malaysia", "indonesia", "vietnam", "new zealand", "taiwan", "hong kong", "philippines"],
+    "latin america": ["latin america", "brazil", "argentina", "chile", "colombia", "peru", "ecuador", "uruguay", "venezuela"],
+  };
+  const lineKeywords = new Set([
+    "testing", "inspection", "certification", "laboratory", "training", "assurance", "advisory", "digital",
+  ]);
+  const aliases = geographyAliases[target];
   return values.some((value) => {
     if (value === null || value === undefined || String(value).trim() === "") return false;
     const text = normalizeSearchText(value);
     const family = normalizeSignalType(value);
     if (text === target) return true;
+    if (aliases?.some((alias) => text.includes(normalizeSearchText(alias)))) return true;
+    if (lineKeywords.has(target) && text.includes(target === "laboratory" ? "laboratory" : target)) return true;
     if (target === "product service" && family === "Product") return true;
     if (family === targetFamily && targetFamily !== "Other") return true;
     return false;
