@@ -62,11 +62,26 @@ export async function resolveTenant(): Promise<TenantInfo | null> {
     };
 
     if (subdomain) {
-      const { data } = await (supabase
+      const { data: matchedTenant } = await (supabase
         .from("organizations")
         .select("id, name, slug, subdomain")
         .eq("subdomain", subdomain)
         .maybeSingle() as unknown as Promise<{ data: OrgRow | null; error: unknown }>);
+
+      // demo.rivalmap.ai is the shared demo hostname, not a tenant-specific
+      // subdomain. Resolve it to the explicitly configured demo tenant so
+      // client hooks receive an organizationId instead of silently disabling
+      // live Hiring/Technology/LinkedIn queries.
+      let data = matchedTenant;
+      if (!data && subdomain === "demo") {
+        const demoTenantSlug = process.env.NEXT_PUBLIC_DEMO_TENANT_SLUG ?? "bureau-veritas";
+        const { data: demoTenant } = await (supabase
+          .from("organizations")
+          .select("id, name, slug, subdomain")
+          .eq("slug", demoTenantSlug)
+          .maybeSingle() as unknown as Promise<{ data: OrgRow | null; error: unknown }>);
+        data = demoTenant;
+      }
 
       if (!data) return null;
       return { id: data.id, name: data.name, slug: data.slug, subdomain: data.subdomain ?? data.slug };
