@@ -142,10 +142,14 @@ function FilterDropdown({ label, options, activeValues, onChange }: FilterDropdo
 
 export default function IntelFilters({
   filters,
-  setFilters
+  setFilters,
+  resultCount,
+  totalCount,
 }: {
   filters: any;
   setFilters: (f: any) => void;
+  resultCount?: number;
+  totalCount?: number;
 }) {
   const activeFilterCount = [
     filters.competitor,
@@ -202,6 +206,11 @@ export default function IntelFilters({
           activeValues={filters.function}
           onChange={(val) => setFilters({ ...filters, function: val })}
         />
+        {resultCount !== undefined && totalCount !== undefined && (
+          <span className="ml-auto shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-extrabold tabular-nums text-slate-500" aria-live="polite">
+            {resultCount.toLocaleString()} of {totalCount.toLocaleString()} signals
+          </span>
+        )}
         {activeFilterCount > 0 && (
           <button
             type="button"
