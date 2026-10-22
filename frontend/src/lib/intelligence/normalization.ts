@@ -7,6 +7,7 @@ export function normalizeSearchText(value: unknown): string {
 }
 
 export function normalizeSignalType(...values: unknown[]): string {
+  let fallback = "";
   for (const value of values) {
     const raw = String(value ?? "").trim();
     if (!raw) continue;
@@ -24,9 +25,9 @@ export function normalizeSignalType(...values: unknown[]): string {
     if (/pricing|price increase|price change|cost change/.test(text)) return "Pricing";
     if (/technology|technolog|software|digital|cyber|artificial intelligence|\bai\b|automation|cloud stack/.test(text)) return "Technology";
     const words = raw.replace(/[_/]+/g, " ").split(/\s+/).filter(Boolean);
-    return words.map((word) => word.length <= 3 ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1).toLowerCase()).join(" ");
+    if (!fallback) fallback = words.map((word) => word.length <= 3 ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1).toLowerCase()).join(" ");
   }
-  return "Other";
+  return fallback || "Other";
 }
 
 export function normalizeThemeName(...values: unknown[]): string {
