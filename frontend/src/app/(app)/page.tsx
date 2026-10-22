@@ -338,15 +338,15 @@ export default function IntelPage() {
         totalCount={allSignals.length}
       />
 
-      <div className="flex-1 px-4 sm:px-6 py-6 lg:px-8">
-        <div className="space-y-3">
+      <div className="flex-1 bg-[#F7F9FC] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+        <div className="space-y-4">
           <CollapsibleSection
             id="brief"
             title="Executive Brief"
             subtitle="High-level metrics and active themes across the competitive set."
             isOpen={sectionVisibility.brief}
             onToggle={() => toggleSection("brief")}
-            themeClass="bg-[#A05AFF]/[0.02] border-[#A05AFF]/20"
+            themeClass="bg-white border-slate-200"
           >
             <ExecutiveBrief
               intelligence={filteredIntelligence}
@@ -362,13 +362,13 @@ export default function IntelPage() {
             isOpen={sectionVisibility.feed}
             onToggle={() => toggleSection("feed")}
             headerRight={
-              <div className="hidden sm:flex items-center gap-1.5 text-[10px] font-black text-[#4BCBEB] uppercase tracking-widest bg-[#4BCBEB]/10 px-2.5 py-1 rounded-full">
+              <div className="hidden sm:flex items-center gap-1.5 rounded-md bg-sky-50 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-[0.12em] text-sky-700 ring-1 ring-inset ring-sky-100">
                 <span>{filteredIntelligence.length}</span>
                 <span className="w-1 h-1 bg-[#4BCBEB] rounded-full mx-0.5" />
                 <span>{loading ? "Loading" : "Developments"}</span>
               </div>
             }
-            themeClass="bg-[#4BCBEB]/[0.02] border-[#4BCBEB]/20"
+            themeClass="bg-white border-slate-200"
           >
             <WhatChanged initialData={filteredIntelligence} />
           </CollapsibleSection>
@@ -380,13 +380,13 @@ export default function IntelPage() {
             isOpen={sectionVisibility.landscape}
             onToggle={() => toggleSection("landscape")}
             headerRight={
-              <div className="hidden sm:flex items-center gap-1.5 text-[10px] font-black text-[#1BCFB4] uppercase tracking-widest bg-[#1BCFB4]/10 px-2.5 py-1 rounded-full">
+              <div className="hidden sm:flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-[0.12em] text-emerald-700 ring-1 ring-inset ring-emerald-100">
                 <span>{trackedCompetitorCount}</span>
                 <span className="w-1 h-1 bg-[#1BCFB4] rounded-full mx-0.5" />
                 <span>Tracked Competitors</span>
               </div>
             }
-            themeClass="bg-[#1BCFB4]/[0.02] border-[#1BCFB4]/20"
+            themeClass="bg-white border-slate-200"
           >
             <CompetitiveLandscape intelligence={filteredIntelligence} filters={filters} />
           </CollapsibleSection>
