@@ -51,6 +51,15 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
   }, [normalizedQuery]);
 
   useEffect(() => {
+    const syncSearch = (event: Event) => {
+      const custom = event as CustomEvent<string>;
+      setSearchQuery(custom.detail ?? "");
+    };
+    window.addEventListener("rivalmap:global-search", syncSearch);
+    return () => window.removeEventListener("rivalmap:global-search", syncSearch);
+  }, []);
+
+  useEffect(() => {
     if (!searchOpen) return;
     const closeOnOutsideClick = (event: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(event.target as Node)) setSearchOpen(false);
