@@ -185,7 +185,7 @@ export default function IntelPage() {
       })) return false;
 
       if (filters.signal.length > 0 && !filters.signal.some((selected) =>
-        matchesNormalizedOption([item.type], selected)
+        matchesNormalizedOption([item.type, item.category, item.pillar], selected)
       )) return false;
 
       if (filters.geography.length > 0 && !filters.geography.some((selected) =>
@@ -289,7 +289,12 @@ export default function IntelPage() {
         onCollapseAll={() => setAllSections(false)}
         onExpandAll={() => setAllSections(true)}
       />
-      <IntelFilters filters={filters} setFilters={setFilters} />
+      <IntelFilters
+        filters={filters}
+        setFilters={setFilters}
+        resultCount={filteredIntelligence.length}
+        totalCount={allSignals.length}
+      />
 
       <div className="flex-1 px-4 sm:px-6 py-6 lg:px-8">
         <div className="space-y-3">
