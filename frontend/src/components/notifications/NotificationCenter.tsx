@@ -59,6 +59,12 @@ function useNotificationContext() {
   return value;
 }
 
+/** Small shared controls for other navigation surfaces (e.g. the sidebar). */
+export function useNotificationControls() {
+  const { unreadCount, isOpen, setIsOpen } = useNotificationContext();
+  return { unreadCount, isOpen, setIsOpen };
+}
+
 function formatTime(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Just now";
