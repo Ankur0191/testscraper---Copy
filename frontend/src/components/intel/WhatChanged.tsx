@@ -5,6 +5,7 @@ import IntelligenceItem from "./IntelligenceItem";
 import { FilterState, IntelligenceSignal } from "@/lib/types";
 import { SearchX } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { normalizeSignalType, parseSignalDate } from "@/lib/intelligence/normalization";
 
 const SIGNAL_PILLS = [
   "All",
@@ -25,16 +26,24 @@ export default function WhatChanged({ initialData }: { initialData: Intelligence
 
   const filteredData = useMemo(() => {
     let data = initialData.filter((item) => {
-      // Secondary local signal filter
-      if (secondarySignal !== "All" && item.type !== secondarySignal && item.category !== secondarySignal) return false;
+      // Match canonical families so values like REGULATORY_ACTION, Regulation
+      // and Regulatory all land in the same drill-down.
+      if (secondarySignal !== "All") {
+        const selected = normalizeSignalType(secondarySignal);
+        const itemTypes = [item.type, item.category, item.pillar].map((value) => normalizeSignalType(value));
+        if (!itemTypes.includes(selected) && item.type !== secondarySignal && item.category !== secondarySignal) return false;
+      }
       return true;
     });
 
-    // Simple sorting
+    // Sort a copy of the incoming data; "Most Recent" must actually put
+    // the newest dated developments first.
     data.sort((a, b) => {
       if (sortField === "company") return a.company.name.localeCompare(b.company.name);
       if (sortField === "signal") return a.type.localeCompare(b.type);
-      return 0; 
+      const aDate = parseSignalDate(a.date)?.getTime() ?? 0;
+      const bDate = parseSignalDate(b.date)?.getTime() ?? 0;
+      return bDate - aDate;
     });
 
     return data;
