@@ -182,7 +182,7 @@ export default function IntelHeader({
           {/* Title + action buttons inline */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="text-[30px] lg:text-[34px] font-extrabold tracking-tight text-gray-900 leading-none">
+              <h1 className="font-display text-[32px] font-bold tracking-[-0.045em] text-slate-950 leading-none lg:text-[38px]">
                 {title}
               </h1>
 
@@ -313,15 +313,15 @@ export default function IntelHeader({
                   onClick={() => onMetricClick?.(metricKey)}
                   aria-label={"Open " + m.label + " details"}
                   className={cn(
-                    "rounded-xl border p-3 bg-gradient-to-b flex flex-col gap-1 text-left hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A05AFF] transition-all cursor-pointer",
+                    "group relative overflow-hidden rounded-xl border p-3 bg-gradient-to-b flex flex-col gap-1.5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.035)] hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A05AFF] transition-all cursor-pointer",
                     m.bg, m.border
                   )}
                 >
-                  <Icon className="w-3.5 h-3.5 mb-0.5" style={{ color: m.color }} strokeWidth={2.5} />
-                  <span className="text-[24px] font-extrabold leading-none tracking-tight" style={{ color: m.color }}>
+                  <span className="flex w-full items-center justify-between"><Icon className="h-4 w-4" style={{ color: m.color }} strokeWidth={2.5} /><ArrowUpRight className="h-3 w-3 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></span>
+                  <span className="font-display text-[27px] font-bold leading-none tracking-[-0.045em] tabular-nums" style={{ color: m.color }}>
                     {m.value}
                   </span>
-                  <span className="text-[10px] font-bold text-gray-700 leading-tight">{m.label}</span>
+                  <span className="text-[10px] font-extrabold text-slate-800 leading-tight">{m.label}</span>
                   <span className="text-[10px] text-gray-400 leading-tight hidden sm:block">{m.sublabel}</span>
                 </button>
               );
