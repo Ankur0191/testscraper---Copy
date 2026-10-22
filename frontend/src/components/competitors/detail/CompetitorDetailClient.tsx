@@ -7,6 +7,7 @@ import { refreshCompetitorIntelligence } from "@/app/(app)/competitors/actions";
 import { exportCompetitorReportAsPDF, exportSectionAsPDF } from "@/lib/export/exportUtils";
 
 import CompetitorDetailHeader from "./CompetitorDetailHeader";
+import CompetitorDetailSectionBoundary from "./CompetitorDetailSectionBoundary";
 import DataSourceStatus from "./DataSourceStatus";
 import SectionNavbar from "./SectionNavbar";
 import SectionWrapper from "./SectionWrapper";
@@ -44,6 +45,11 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
   const [delegateDialog, setDelegateDialog] = useState<DialogState>({ open: false, section: "" });
   const [chatDrawer, setChatDrawer] = useState<DrawerState>({ open: false, section: "" });
   const [commentsDrawer, setCommentsDrawer] = useState<DrawerState>({ open: false, section: "" });
+
+  // Treat persisted JSON as untrusted input: a partial/legacy intelligence
+  // payload should never crash the whole competitor detail route.
+  const safeSignals: IntelligenceSignal[] = Array.isArray(intelligence.signals) ? intelligence.signals : [];
+  const safeNewsArticles = Array.isArray(intelligence.news?.articles) ? intelligence.news.articles : null;
 
   const toggleSection = (id: string) =>
     setOpenSections(prev => ({ ...prev, [id]: !prev[id] }));
@@ -93,32 +99,34 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
   });
 
   // Prefer the normalized news_events feed over mixing every competitive signal into News.
-  const newsSignals: IntelligenceSignal[] = intelligence.news?.articles.map(article => ({
-    id: article.id,
-    company: { name: competitor.name, slug: competitor.slug },
-    pillar: "News",
-    type: article.category || "News",
-    category: article.category || "News",
-    title: article.title,
-    summary: article.summary ?? "",
-    date: article.publishedAt
-      ? new Date(article.publishedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-      : "",
-    source: {
-      name: article.source.title,
-      url: article.url ?? article.source.url,
-      publishedAt: article.publishedAt,
-    },
-  })) ?? intelligence.signals.filter(s =>
-    s.pillar?.toLowerCase().includes("news") ||
-    s.type?.toLowerCase().includes("news") ||
-    s.category?.toLowerCase().includes("news")
-  );
+  const newsSignals: IntelligenceSignal[] = safeNewsArticles
+    ? safeNewsArticles.map(article => ({
+        id: article.id,
+        company: { name: competitor.name, slug: competitor.slug },
+        pillar: "News",
+        type: article.category || "News",
+        category: article.category || "News",
+        title: article.title,
+        summary: article.summary ?? "",
+        date: article.publishedAt
+          ? new Date(article.publishedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+          : "",
+        source: {
+          name: article.source?.title || "News source",
+          url: article.url ?? article.source?.url,
+          publishedAt: article.publishedAt,
+        },
+      }))
+    : safeSignals.filter(s =>
+        s.pillar?.toLowerCase().includes("news") ||
+        s.type?.toLowerCase().includes("news") ||
+        s.category?.toLowerCase().includes("news")
+      );
 
-  const maSignals = intelligence.signals.filter(s =>
+  const maSignals = safeSignals.filter(s =>
     s.pillar?.toLowerCase().includes("m&a") || s.type === "M&A" || s.type === "Acquisition"
   );
-  const expansionSignals = intelligence.signals.filter(s =>
+  const expansionSignals = safeSignals.filter(s =>
     s.pillar?.toLowerCase().includes("expan") ||
     s.pillar?.toLowerCase().includes("geo") ||
     s.type?.toLowerCase().includes("expansion")
@@ -127,22 +135,30 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
   return (
     <>
       {/* Header */}
-      <CompetitorDetailHeader
-        competitor={competitor}
-        intelligence={intelligence}
-        onRefreshSuccess={handleRefreshSuccess}
-        onExportReport={() => exportCompetitorReportAsPDF(competitor, intelligence)}
-      />
+      <CompetitorDetailSectionBoundary section="Competitor header">
+        <CompetitorDetailHeader
+          competitor={competitor}
+          intelligence={intelligence}
+          onRefreshSuccess={handleRefreshSuccess}
+          onExportReport={() => exportCompetitorReportAsPDF(competitor, intelligence)}
+        />
+      </CompetitorDetailSectionBoundary>
 
-      <DataSourceStatus competitor={competitor} intelligence={intelligence} />
+      <CompetitorDetailSectionBoundary section="Data source status">
+        <DataSourceStatus competitor={competitor} intelligence={intelligence} />
+      </CompetitorDetailSectionBoundary>
 
       {/* Section navigation */}
-      <SectionNavbar activeSection={activeSection} />
+      <CompetitorDetailSectionBoundary section="Section navigation">
+        <SectionNavbar activeSection={activeSection} />
+      </CompetitorDetailSectionBoundary>
 
       {/* Content */}
       <div className="flex-1 px-6 lg:px-10 py-6 space-y-4">
         <SectionWrapper {...sectionProps("overview", "Overview")}>
-          <OverviewSection intelligence={intelligence} competitor={competitor} />
+          <CompetitorDetailSectionBoundary section="Overview">
+            <OverviewSection intelligence={{ ...intelligence, signals: safeSignals }} competitor={competitor} />
+          </CompetitorDetailSectionBoundary>
         </SectionWrapper>
 
         <SectionWrapper
@@ -153,12 +169,14 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
           onExport={() => exportSectionAsPDF("governance", "Governance", intelligence.governance, competitor, intelligence.isMock)}
         >
           {intelligence.governance ? (
-            <GovernanceSection
-              governance={intelligence.governance}
-              competitorName={competitor.name}
-              isMock={intelligence.isMock}
-              onCommentItem={(itemId) => setCommentsDrawer({ open: true, section: "governance", itemId })}
-            />
+            <CompetitorDetailSectionBoundary section="Governance">
+              <GovernanceSection
+                governance={intelligence.governance}
+                competitorName={competitor.name}
+                isMock={intelligence.isMock}
+                onCommentItem={(itemId) => setCommentsDrawer({ open: true, section: "governance", itemId })}
+              />
+            </CompetitorDetailSectionBoundary>
           ) : (
             <GenericSection
               id="governance"
@@ -174,82 +192,98 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
 
         {/* News — live events joined with article titles, sources and URLs */}
         <SectionWrapper {...sectionProps("news", "News & Intelligence")}>
-          <GenericSection
-            id="news"
-            label="News & Intelligence"
-            signals={newsSignals}
-            pillarFilter="news"
-            configured={intelligence.sectionStatus.news !== "not_configured"}
-            isMock={intelligence.isMock && newsSignals.length > 0}
-            onConfigureSources={() => {}}
-          />
+          <CompetitorDetailSectionBoundary section="News & Intelligence">
+            <GenericSection
+              id="news"
+              label="News & Intelligence"
+              signals={newsSignals}
+              pillarFilter="news"
+              configured={intelligence.sectionStatus.news !== "not_configured"}
+              isMock={intelligence.isMock && newsSignals.length > 0}
+              onConfigureSources={() => {}}
+            />
+          </CompetitorDetailSectionBoundary>
         </SectionWrapper>
 
         <SectionWrapper {...sectionProps("ma", "M&A")}>
-          <GenericSection
-            id="ma"
-            label="M&A"
-            signals={maSignals}
-            pillarFilter="m&a"
-            configured={intelligence.signals.length > 0}
-            isMock={intelligence.isMock}
-            onConfigureSources={() => {}}
-          />
+          <CompetitorDetailSectionBoundary section="M&A">
+            <GenericSection
+              id="ma"
+              label="M&A"
+              signals={maSignals}
+              pillarFilter="m&a"
+              configured={safeSignals.length > 0}
+              isMock={intelligence.isMock}
+              onConfigureSources={() => {}}
+            />
+          </CompetitorDetailSectionBoundary>
         </SectionWrapper>
 
         <SectionWrapper {...sectionProps("linkedin", "LinkedIn Intelligence")}>
-          <LinkedInSection
-            competitorId={competitor.id}
-            competitorName={competitor.name}
-            sourceUrl={competitor.scrapingUrls?.linkedin?.jobsUrl ?? competitor.scrapingUrls?.linkedin?.companyUrl}
-          />
+          <CompetitorDetailSectionBoundary section="LinkedIn intelligence">
+            <LinkedInSection
+              competitorId={competitor.id}
+              competitorName={competitor.name}
+              sourceUrl={competitor.scrapingUrls?.linkedin?.jobsUrl ?? competitor.scrapingUrls?.linkedin?.companyUrl}
+            />
+          </CompetitorDetailSectionBoundary>
         </SectionWrapper>
 
         {/* Hiring — LIVE from hiring_jobs table */}
         <SectionWrapper {...sectionProps("hiring", "Hiring Intelligence")}>
-          <HiringSection
-            competitorId={competitor.id}
-            competitorName={competitor.name}
-          />
+          <CompetitorDetailSectionBoundary section="Hiring intelligence">
+            <HiringSection
+              competitorId={competitor.id}
+              competitorName={competitor.name}
+            />
+          </CompetitorDetailSectionBoundary>
         </SectionWrapper>
 
         {/* Technology — LIVE from technology_assets/detections */}
         <SectionWrapper {...sectionProps("technology", "Technology Stack")}>
-          <TechnologySection
-            competitorId={competitor.id}
-            competitorName={competitor.name}
-          />
+          <CompetitorDetailSectionBoundary section="Technology stack">
+            <TechnologySection
+              competitorId={competitor.id}
+              competitorName={competitor.name}
+            />
+          </CompetitorDetailSectionBoundary>
         </SectionWrapper>
 
         <SectionWrapper {...sectionProps("expansion", "Expansion")}>
-          <GenericSection
-            id="expansion"
-            label="Expansion"
-            signals={expansionSignals}
-            pillarFilter="expansion"
-            configured={intelligence.signals.length > 0}
-            isMock={intelligence.isMock}
-            onConfigureSources={() => {}}
-          />
+          <CompetitorDetailSectionBoundary section="Expansion">
+            <GenericSection
+              id="expansion"
+              label="Expansion"
+              signals={expansionSignals}
+              pillarFilter="expansion"
+              configured={safeSignals.length > 0}
+              isMock={intelligence.isMock}
+              onConfigureSources={() => {}}
+            />
+          </CompetitorDetailSectionBoundary>
         </SectionWrapper>
 
         <SectionWrapper {...sectionProps("financials", "Financials")}>
-          <FinancialsSection
-            competitorSlug={competitor.slug}
-            competitorName={competitor.name}
-          />
+          <CompetitorDetailSectionBoundary section="Financials">
+            <FinancialsSection
+              competitorSlug={competitor.slug}
+              competitorName={competitor.name}
+            />
+          </CompetitorDetailSectionBoundary>
         </SectionWrapper>
 
         <SectionWrapper {...sectionProps("reports", "Reports")}>
-          <GenericSection
-            id="reports"
-            label="Reports"
-            signals={[]}
-            pillarFilter="reports"
-            configured={false}
-            isMock={false}
-            onConfigureSources={() => {}}
-          />
+          <CompetitorDetailSectionBoundary section="Reports">
+            <GenericSection
+              id="reports"
+              label="Reports"
+              signals={[]}
+              pillarFilter="reports"
+              configured={false}
+              isMock={false}
+              onConfigureSources={() => {}}
+            />
+          </CompetitorDetailSectionBoundary>
         </SectionWrapper>
       </div>
 
