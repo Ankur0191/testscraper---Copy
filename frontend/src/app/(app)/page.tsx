@@ -284,7 +284,7 @@ export default function IntelPage() {
         onCustomStartDateChange={setCustomStartDate}
         onCustomEndDateChange={setCustomEndDate}
         onMetricClick={selectMetric}
-        onSelectCompetitor={(name) => selectCompetitor(name)}
+        onSelectCompetitor={(name, signalType) => selectCompetitor(name, signalType)}
         onSelectSignal={selectSignal}
         onCollapseAll={() => setAllSections(false)}
         onExpandAll={() => setAllSections(true)}
