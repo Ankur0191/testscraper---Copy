@@ -41,21 +41,24 @@ export type HiringSummary = {
 };
 
 function toDisplay(row: HiringJobRow): HiringJobDisplay {
+  // Normalize persisted rows at the query boundary so older ingestion payloads
+  // cannot crash a panel during search, sorting or role-keyword summaries.
+  const firstSeenAt = row.first_seen_at ?? row.created_at ?? new Date(0).toISOString();
   return {
-    id: row.id,
-    title: row.title,
-    location: row.location,
-    employmentType: row.employment_type,
-    workArrangement: row.work_arrangement,
-    postedAt: row.posted_at,
-    postedText: row.posted_text,
-    applicantCount: row.applicant_count,
-    canonicalUrl: row.canonical_url,
-    companyName: row.company_name,
-    sourceType: row.source_type,
-    isActive: row.is_active,
-    firstSeenAt: row.first_seen_at,
-    lastSeenAt: row.last_seen_at,
+    id: String(row.id),
+    title: typeof row.title === "string" && row.title.trim() ? row.title : "Untitled role",
+    location: row.location ?? null,
+    employmentType: row.employment_type ?? null,
+    workArrangement: row.work_arrangement ?? null,
+    postedAt: row.posted_at ?? null,
+    postedText: row.posted_text ?? null,
+    applicantCount: typeof row.applicant_count === "number" ? row.applicant_count : null,
+    canonicalUrl: row.canonical_url ?? null,
+    companyName: row.company_name ?? null,
+    sourceType: typeof row.source_type === "string" ? row.source_type : "unknown",
+    isActive: Boolean(row.is_active),
+    firstSeenAt,
+    lastSeenAt: row.last_seen_at ?? row.updated_at ?? firstSeenAt,
   };
 }
 

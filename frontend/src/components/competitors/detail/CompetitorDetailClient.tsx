@@ -32,9 +32,10 @@ type DrawerState = { open: boolean; section: string; itemId?: string };
 type Props = {
   competitor: Competitor;
   initialIntelligence: CompetitorIntelligence;
+  organizationId: string | null;
 };
 
-export default function CompetitorDetailClient({ competitor, initialIntelligence }: Props) {
+export default function CompetitorDetailClient({ competitor, initialIntelligence, organizationId }: Props) {
   const [intelligence, setIntelligence] = useState<CompetitorIntelligence>(initialIntelligence);
   const [activeSection, setActiveSection] = useState("overview");
 
@@ -224,6 +225,7 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
             <LinkedInSection
               competitorId={competitor.id}
               competitorName={competitor.name}
+              organizationId={organizationId}
               sourceUrl={competitor.scrapingUrls?.linkedin?.jobsUrl ?? competitor.scrapingUrls?.linkedin?.companyUrl}
             />
           </CompetitorDetailSectionBoundary>
@@ -235,6 +237,7 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
             <HiringSection
               competitorId={competitor.id}
               competitorName={competitor.name}
+              organizationId={organizationId}
             />
           </CompetitorDetailSectionBoundary>
         </SectionWrapper>
@@ -245,6 +248,7 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
             <TechnologySection
               competitorId={competitor.id}
               competitorName={competitor.name}
+              organizationId={organizationId}
             />
           </CompetitorDetailSectionBoundary>
         </SectionWrapper>

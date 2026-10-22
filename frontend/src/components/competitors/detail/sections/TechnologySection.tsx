@@ -1,12 +1,14 @@
 "use client";
 
 import { useTechnology } from "@/lib/hooks/useTechnology";
-import { Shield, Zap, Globe, Server, Code, Database, Cpu, ShoppingCart, BarChart3, Inbox, RefreshCw, TrendingUp, TrendingDown } from "lucide-react";
+import IntelligenceLoadingPanel from "@/components/ui/IntelligenceLoadingPanel";
+import { Activity, Shield, Zap, Globe, Server, Code, Database, Cpu, ShoppingCart, BarChart3, Inbox, RefreshCw, TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Props = {
   competitorId: string;
   competitorName: string;
+  organizationId?: string | null;
 };
 
 const CATEGORY_CONFIG: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
@@ -40,21 +42,20 @@ function ConfidencePip({ score }: { score: number }) {
   );
 }
 
-export default function TechnologySection({ competitorId, competitorName }: Props) {
-  const { techSummary, loading, error, reload } = useTechnology(competitorId);
+export default function TechnologySection({ competitorId, competitorName, organizationId }: Props) {
+  const { techSummary, loading, refreshing, realtimeConnected, error, reload } = useTechnology(competitorId, organizationId);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <div className="flex flex-col items-center gap-2">
-          <div className="w-6 h-6 border-2 border-[#A05AFF] border-t-transparent rounded-full animate-spin" />
-          <p className="text-[12px] font-semibold text-gray-400">Loading technology data…</p>
-        </div>
-      </div>
+      <IntelligenceLoadingPanel
+        title={`Mapping the technology surface for ${competitorName}`}
+        subtitle="Reading monitored assets, latest observations and detected technologies."
+        accent="teal"
+      />
     );
   }
 
-  if (error) {
+  if (error && !techSummary) {
     return (
       <div className="flex flex-col items-center justify-center py-10 text-center px-6">
         <p className="text-[13px] font-extrabold text-gray-700 mb-1">Error loading technology data</p>
@@ -98,6 +99,20 @@ export default function TechnologySection({ competitorId, competitorName }: Prop
 
   return (
     <div className="space-y-5">
+      {(refreshing || error || realtimeConnected) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-white px-3 py-2">
+          <span className="inline-flex items-center gap-2 text-[10px] font-semibold text-slate-500">
+            <span className={`h-1.5 w-1.5 rounded-full ${realtimeConnected ? "bg-emerald-500" : "bg-amber-400"}`} />
+            {realtimeConnected ? "Technology changes syncing live" : refreshing ? "Refreshing cached technology data…" : "Live sync reconnecting"}
+          </span>
+          {error && (
+            <span role="status" className="text-[10px] font-semibold text-amber-700">
+              Showing last available scan. <button type="button" onClick={() => void reload()} className="underline underline-offset-2">Retry refresh</button>
+            </span>
+          )}
+          {refreshing && !error && <Activity className="h-3.5 w-3.5 animate-pulse text-teal-600" />}
+        </div>
+      )}
       {/* Stats row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-3">
