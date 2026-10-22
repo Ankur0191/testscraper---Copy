@@ -33,6 +33,7 @@ const SIGNAL_CONFIG: Record<string, { text: string; bg: string; bar: string; bor
   "Expansion":    { text: "text-[#9E58FF]", bg: "bg-[#9E58FF]/10", bar: "bg-[#9E58FF]",  border: "border-[#9E58FF]/20", dot: "#9E58FF" },
   "Sustainability":{ text: "text-[#A05AFF]",bg: "bg-[#A05AFF]/10", bar: "bg-[#A05AFF]",  border: "border-[#A05AFF]/20", dot: "#A05AFF" },
   "Regulation":   { text: "text-[#FE9496]", bg: "bg-[#FE9496]/10", bar: "bg-[#FE9496]",  border: "border-[#FE9496]/20", dot: "#FE9496" },
+  "Regulatory":   { text: "text-[#FE9496]", bg: "bg-[#FE9496]/10", bar: "bg-[#FE9496]",  border: "border-[#FE9496]/20", dot: "#FE9496" },
   "Contract":     { text: "text-[#4BCBEB]", bg: "bg-[#4BCBEB]/10", bar: "bg-[#4BCBEB]",  border: "border-[#4BCBEB]/20", dot: "#4BCBEB" },
   "Partnership":  { text: "text-[#1BCFB4]", bg: "bg-[#1BCFB4]/10", bar: "bg-[#1BCFB4]",  border: "border-[#1BCFB4]/20", dot: "#1BCFB4" },
 };
@@ -44,13 +45,13 @@ type Metric = { label: string; value: number; change: string; positive: boolean;
 export default function ExecutiveBrief({ intelligence }: { intelligence: IntelligenceSignal[] }) {
   // ── Metrics ─────────────────────────────────────────────────────────────────
   const metrics: Metric[] = [
-    { label: "Developments", value: intelligence.length,                                            change: "+3", positive: true,  type: "Expansion"  },
-    { label: "M&A",          value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "M&A").length,              change: "+1", positive: true,  type: "M&A"        },
-    { label: "Leadership",   value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Leadership").length,       change: "→",  positive: false, neutral: true, type: "Leadership" },
-    { label: "Expansion",    value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Expansion").length,        change: "+2", positive: true,  type: "Expansion"  },
-    { label: "Product",      value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Product").length,          change: "+1", positive: true,  type: "Product"    },
-    { label: "Financial",    value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Financial").length,        change: "→",  positive: false, neutral: true, type: "Financial" },
-    { label: "Sustain.",     value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Sustainability").length,   change: "+1", positive: true,  type: "Sustainability" },
+    { label: "Developments", value: intelligence.length,                                            change: "",   positive: false, neutral: true, type: "Expansion"  },
+    { label: "M&A",          value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "M&A").length,              change: "",   positive: false, neutral: true, type: "M&A"        },
+    { label: "Leadership",   value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Leadership").length,       change: "",   positive: false, neutral: true, type: "Leadership" },
+    { label: "Expansion",    value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Expansion").length,        change: "",   positive: false, neutral: true, type: "Expansion"  },
+    { label: "Product",      value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Product").length,          change: "",   positive: false, neutral: true, type: "Product"    },
+    { label: "Financial",    value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Financial").length,        change: "",   positive: false, neutral: true, type: "Financial" },
+    { label: "Sustain.",     value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Sustainability").length,   change: "",   positive: false, neutral: true, type: "Sustainability" },
   ];
 
   // ── Signal Matrix ────────────────────────────────────────────────────────────
@@ -109,13 +110,15 @@ export default function ExecutiveBrief({ intelligence }: { intelligence: Intelli
               </span>
               <div className="flex items-baseline gap-1">
                 <span className={cn("text-[22px] font-black leading-none", c.text)}>{m.value}</span>
-                <span className={cn(
-                  "text-[10px] font-bold flex items-center gap-0.5",
-                  m.neutral ? "text-gray-400" : m.positive ? "text-[#1BCFB4]" : "text-[#FE9496]"
-                )}>
-                  <TrendIcon className="w-2.5 h-2.5" strokeWidth={2.5} />
-                  {m.change}
-                </span>
+                {m.change && (
+                  <span className={cn(
+                    "text-[10px] font-bold flex items-center gap-0.5",
+                    m.neutral ? "text-gray-400" : m.positive ? "text-[#1BCFB4]" : "text-[#FE9496]"
+                  )}>
+                    <TrendIcon className="w-2.5 h-2.5" strokeWidth={2.5} />
+                    {m.change}
+                  </span>
+                )}
               </div>
             </motion.div>
           );
