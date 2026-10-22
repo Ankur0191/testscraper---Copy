@@ -127,6 +127,7 @@ export default function IntelPage() {
   });
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
+  const [globalSearchQuery, setGlobalSearchQuery] = useState("");
 
   const [sectionVisibility, setSectionVisibility] = useState({
     brief: true,
@@ -175,9 +176,29 @@ export default function IntelPage() {
     return () => { active = false; };
   }, [organizationId]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setGlobalSearchQuery(params.get("search") ?? "");
+    const handleGlobalSearch = (event: Event) => {
+      const custom = event as CustomEvent<string>;
+      setGlobalSearchQuery(custom.detail ?? "");
+    };
+    window.addEventListener("rivalmap:global-search", handleGlobalSearch);
+    return () => window.removeEventListener("rivalmap:global-search", handleGlobalSearch);
+  }, []);
+
   const filteredIntelligence = useMemo(() => {
     return allSignals.filter((item) => {
       if (!isWithinTimeFilter(item.date, filters.time, customStartDate, customEndDate)) return false;
+
+      const query = normalizeSearchText(globalSearchQuery);
+      if (query) {
+        const searchable = normalizeSearchText([
+          item.title, item.summary, item.company.name, item.type, item.category,
+          item.pillar, item.geography, item.businessLine, item.source?.name,
+        ].filter(Boolean).join(" "));
+        if (!searchable.includes(query)) return false;
+      }
 
       if (filters.competitor.length > 0 && !filters.competitor.some((selected) => {
         return normalizeSearchText(selected) === normalizeSearchText(item.company.name) ||
@@ -202,7 +223,7 @@ export default function IntelPage() {
 
       return true;
     });
-  }, [allSignals, filters, customStartDate, customEndDate]);
+  }, [allSignals, filters, customStartDate, customEndDate, globalSearchQuery]);
 
   const trackedCompetitorCount = trackedCompetitors.filter((competitor) =>
     competitor.isTracked && !competitor.isPrimary
@@ -289,6 +310,25 @@ export default function IntelPage() {
         onCollapseAll={() => setAllSections(false)}
         onExpandAll={() => setAllSections(true)}
       />
+      {globalSearchQuery && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 bg-violet-50/70 px-5 py-2.5">
+          <p className="text-xs font-semibold text-violet-900">
+            Search results for <span className="font-extrabold">“{globalSearchQuery}”</span>
+            <span className="ml-2 text-violet-600">· {filteredIntelligence.length} matching signals in the active date range</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setGlobalSearchQuery("");
+              window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+              window.dispatchEvent(new CustomEvent("rivalmap:global-search", { detail: "" }));
+            }}
+            className="rounded-lg border border-violet-200 bg-white px-3 py-1.5 text-[11px] font-bold text-violet-700 hover:bg-violet-100"
+          >
+            Clear search
+          </button>
+        </div>
+      )}
       <IntelFilters
         filters={filters}
         setFilters={setFilters}
