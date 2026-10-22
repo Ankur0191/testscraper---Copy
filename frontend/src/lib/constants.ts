@@ -24,9 +24,13 @@ export const SIGNALS = [
   "Partnership",
   "Contract",
   "Regulation",
+  "Sustainability",
+  "Technology",
+  "Pricing",
 ] as const;
 
 export const GEOGRAPHIES = [
+  "All Geographies",
   "Global",
   "North America",
   "Europe",
@@ -37,6 +41,7 @@ export const GEOGRAPHIES = [
 ] as const;
 
 export const BUSINESS_LINES = [
+  "All Business Lines",
   "Testing",
   "Inspection",
   "Certification",
@@ -48,6 +53,7 @@ export const BUSINESS_LINES = [
 ] as const;
 
 export const FUNCTIONS = [
+  "All Functions",
   "Executive",
   "Finance",
   "Strategy",

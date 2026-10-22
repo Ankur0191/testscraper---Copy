@@ -5,40 +5,27 @@ import { Search, Save, Download, TrendingUp, Users, Layers, X } from "lucide-rea
 import { cn } from "@/lib/utils";
 import { TIME_FILTERS } from "@/lib/constants";
 import dynamic from "next/dynamic";
+import type { IntelligenceSignal } from "@/lib/types";
 import { MOCK_INTELLIGENCE } from "@/data/mockIntelligence";
 import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
+import type { PulseCompetitor } from "./CompetitivePulse";
+import { normalizeThemeName } from "@/lib/intelligence/normalization";
 
 const CompetitivePulse = dynamic(
   () => import("@/components/intel/CompetitivePulse"),
   { ssr: false }
 );
 
-function getDateThreshold(timeFilter: string): Date {
-  const now = new Date();
-  const d = new Date(now);
-  if (timeFilter === "Last 7 Days") d.setDate(now.getDate() - 7);
-  else if (timeFilter === "Last 30 Days") d.setDate(now.getDate() - 30);
-  else if (timeFilter === "Last 90 Days") d.setDate(now.getDate() - 90);
-  else d.setFullYear(2000);
-  return d;
-}
-
-const MONTH_MAP: Record<string, number> = {
-  Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5,
-  Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11,
-};
-function parseSignalDate(dateStr: string): Date {
-  const parts = dateStr.trim().split(" ");
-  if (parts.length === 3) {
-    const day = parseInt(parts[0], 10);
-    const month = MONTH_MAP[parts[1]];
-    const year = parseInt(parts[2], 10);
-    if (!isNaN(day) && month !== undefined && !isNaN(year)) {
-      return new Date(year, month, day);
-    }
-  }
-  return new Date(dateStr);
-}
+const DEFAULT_HEADER_COMPETITORS: PulseCompetitor[] = MOCK_COMPETITORS.map((competitor) => ({
+  id: competitor.id,
+  slug: competitor.slug,
+  name: competitor.name,
+  domain: competitor.domain ?? null,
+  logoUrl: (competitor as typeof competitor & { logoUrl?: string; logo_url?: string }).logoUrl ??
+    (competitor as typeof competitor & { logo_url?: string }).logo_url ?? null,
+  isPrimary: Boolean(competitor.isPrimary),
+  isTracked: Boolean(competitor.isTracked),
+}));
 
 export default function IntelHeader({
   onCollapseAll,
@@ -47,6 +34,17 @@ export default function IntelHeader({
   setTimeFilter,
   title = "Intel",
   subtitle = "The latest developments across Bureau Veritas and its competitive landscape.",
+  intelligence = MOCK_INTELLIGENCE,
+  competitors = DEFAULT_HEADER_COMPETITORS,
+  trackedCompetitorCount,
+  loading = false,
+  customStartDate = "",
+  customEndDate = "",
+  onCustomStartDateChange,
+  onCustomEndDateChange,
+  onMetricClick,
+  onSelectCompetitor,
+  onSelectSignal,
 }: {
   onCollapseAll?: () => void;
   onExpandAll?: () => void;
@@ -54,10 +52,22 @@ export default function IntelHeader({
   setTimeFilter?: (t: string) => void;
   title?: string;
   subtitle?: string;
+  intelligence?: IntelligenceSignal[];
+  competitors?: PulseCompetitor[];
+  trackedCompetitorCount?: number;
+  loading?: boolean;
+  customStartDate?: string;
+  customEndDate?: string;
+  onCustomStartDateChange?: (value: string) => void;
+  onCustomEndDateChange?: (value: string) => void;
+  onMetricClick?: (metric: "signals" | "competitors" | "themes") => void;
+  onSelectCompetitor?: (name: string) => void;
+  onSelectSignal?: (type: string) => void;
 }) {
   const [activeTimeFilter, setActiveTimeFilter] = useState(timeFilter || "Last 90 Days");
   const currentFilter = timeFilter || activeTimeFilter;
   const setFilter = setTimeFilter || setActiveTimeFilter;
+  const [savedViewMessage, setSavedViewMessage] = useState("");
 
   // Search state
   const [searchOpen, setSearchOpen] = useState(false);
@@ -82,29 +92,24 @@ export default function IntelHeader({
     if (searchOpen) setTimeout(() => inputRef.current?.focus(), 50);
   }, [searchOpen]);
 
-  // Filtered search results
-  const threshold = getDateThreshold(currentFilter);
-  const filteredSignals = MOCK_INTELLIGENCE.filter(
-    (s) => parseSignalDate(s.date) >= threshold
-  );
+  // All hero metrics, search, export, and the visualization share the same
+  // normalized dataset as the dashboard below.
   const searchResults = searchQuery.trim().length > 1
-    ? MOCK_INTELLIGENCE.filter(s =>
-        s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.company.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.type.toLowerCase().includes(searchQuery.toLowerCase())
+    ? intelligence.filter((signal) =>
+        [signal.title, signal.company.name, signal.type, signal.category, signal.summary]
+          .some((value) => String(value ?? "").toLowerCase().includes(searchQuery.toLowerCase()))
       ).slice(0, 5)
     : [];
 
-  const trackedCompetitors = MOCK_COMPETITORS.filter((c) => !c.isPrimary && c.isTracked);
-  const activeSignals = filteredSignals.length;
-  const competitorsCt = trackedCompetitors.length;
-  const keyThemes = [...new Set(filteredSignals.map((s) => s.type))].length;
+  const activeSignals = intelligence.length;
+  const competitorsCt = trackedCompetitorCount ?? competitors.filter((competitor) => !competitor.isPrimary && competitor.isTracked).length;
+  const keyThemes = new Set(intelligence.map((signal) => normalizeThemeName(signal.category, signal.type))).size;
 
   // Export handler
   const handleExport = () => {
     const rows = [
       ["Date", "Company", "Type", "Title"],
-      ...MOCK_INTELLIGENCE.map(s => [s.date, s.company.name, s.type, s.title]),
+      ...intelligence.map(s => [s.date, s.company.name, s.type, s.title]),
     ];
     const csv = rows.map(r => r.map(c => `"${c}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
@@ -117,7 +122,7 @@ export default function IntelHeader({
   };
 
   const heroMetrics = [
-    { value: activeSignals, label: "Active Signals", sublabel: "intelligence items", color: "#A05AFF", bg: "from-[#A05AFF]/10 to-[#A05AFF]/5", border: "border-[#A05AFF]/15", icon: TrendingUp },
+    { value: activeSignals, label: "Active Signals", sublabel: loading ? "loading intelligence" : "matching items", color: "#A05AFF", bg: "from-[#A05AFF]/10 to-[#A05AFF]/5", border: "border-[#A05AFF]/15", icon: TrendingUp },
     { value: competitorsCt, label: "Competitors", sublabel: "actively tracked", color: "#1BCFB4", bg: "from-[#1BCFB4]/10 to-[#1BCFB4]/5", border: "border-[#1BCFB4]/15", icon: Users },
     { value: keyThemes, label: "Key Themes", sublabel: "signal categories", color: "#4BCBEB", bg: "from-[#4BCBEB]/10 to-[#4BCBEB]/5", border: "border-[#4BCBEB]/15", icon: Layers },
   ];
@@ -184,13 +189,21 @@ export default function IntelHeader({
                       {searchResults.length > 0 ? (
                         <div className="divide-y divide-gray-50">
                           {searchResults.map(r => (
-                            <div key={r.id} className="px-4 py-2.5 hover:bg-gray-50 cursor-pointer transition-colors">
+                            <button
+                              type="button"
+                              key={r.id}
+                              onClick={() => {
+                                onSelectCompetitor?.(r.company.name);
+                                setSearchOpen(false);
+                                setSearchQuery("");
+                              }}
+                              className="w-full text-left px-4 py-2.5 hover:bg-gray-50 cursor-pointer transition-colors">
                               <div className="flex items-center gap-2 mb-0.5">
                                 <span className="text-[11px] font-black text-[#A05AFF] bg-[#A05AFF]/10 px-1.5 py-0.5 rounded uppercase tracking-wide">{r.type}</span>
                                 <span className="text-[11px] font-semibold text-gray-500">{r.company.name}</span>
                               </div>
                               <p className="text-[12px] font-semibold text-gray-800 line-clamp-1">{r.title}</p>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       ) : searchQuery.length > 1 ? (
@@ -202,9 +215,25 @@ export default function IntelHeader({
                   )}
                 </div>
 
-                <button className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[12px] font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-all">
+                <button
+                  onClick={() => {
+                    try {
+                      localStorage.setItem("rivalmap.intel.savedView", JSON.stringify({
+                        timeFilter: currentFilter,
+                        customStartDate,
+                        customEndDate,
+                        savedAt: new Date().toISOString(),
+                      }));
+                      setSavedViewMessage("View saved in this browser");
+                    } catch {
+                      setSavedViewMessage("This browser blocked local storage");
+                    }
+                  }}
+                  title={savedViewMessage || "Save this date-range view on this browser"}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[12px] font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-all"
+                >
                   <Save className="w-3 h-3" />
-                  <span className="hidden sm:inline">Save View</span>
+                  <span className="hidden sm:inline">{savedViewMessage.startsWith("View saved") ? "Saved" : "Save View"}</span>
                 </button>
 
                 <button
@@ -226,11 +255,15 @@ export default function IntelHeader({
           <div className="grid grid-cols-3 gap-2">
             {heroMetrics.map((m) => {
               const Icon = m.icon;
+              const metricKey = m.label === "Active Signals" ? "signals" : m.label === "Competitors" ? "competitors" : "themes";
               return (
-                <div
+                <button
+                  type="button"
                   key={m.label}
+                  onClick={() => onMetricClick?.(metricKey)}
+                  aria-label={"Open " + m.label + " details"}
                   className={cn(
-                    "rounded-xl border p-3 bg-gradient-to-b flex flex-col gap-1",
+                    "rounded-xl border p-3 bg-gradient-to-b flex flex-col gap-1 text-left hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A05AFF] transition-all cursor-pointer",
                     m.bg, m.border
                   )}
                 >
@@ -240,7 +273,7 @@ export default function IntelHeader({
                   </span>
                   <span className="text-[10px] font-bold text-gray-700 leading-tight">{m.label}</span>
                   <span className="text-[10px] text-gray-400 leading-tight hidden sm:block">{m.sublabel}</span>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -252,7 +285,13 @@ export default function IntelHeader({
             className="absolute inset-0 opacity-[0.015]"
             style={{ backgroundImage: "radial-gradient(circle at 1px 1px, #000 1px, transparent 0)", backgroundSize: "28px 28px" }}
           />
-          <CompetitivePulse timeFilter={currentFilter} />
+          <CompetitivePulse
+            timeFilter={currentFilter}
+            intelligence={intelligence}
+            competitors={competitors}
+            onSelectCompetitor={onSelectCompetitor}
+            onSelectSignal={onSelectSignal}
+          />
         </div>
       </div>
 
@@ -287,6 +326,32 @@ export default function IntelHeader({
           </div>
         )}
       </div>
+      {currentFilter === "Custom" && (
+        <div className="flex flex-wrap items-end gap-3 border-t border-gray-100 bg-white px-4 lg:px-8 py-3">
+          <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">
+            From
+            <input
+              type="date"
+              value={customStartDate}
+              max={customEndDate || undefined}
+              onChange={(event) => onCustomStartDateChange?.(event.target.value)}
+              className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-[12px] font-semibold normal-case tracking-normal text-gray-700 outline-none focus:border-[#A05AFF]"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">
+            To
+            <input
+              type="date"
+              value={customEndDate}
+              min={customStartDate || undefined}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(event) => onCustomEndDateChange?.(event.target.value)}
+              className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-[12px] font-semibold normal-case tracking-normal text-gray-700 outline-none focus:border-[#A05AFF]"
+            />
+          </label>
+          <span className="pb-2 text-[11px] text-gray-400">Select either date or both. Clear both to show all available history.</span>
+        </div>
+      )}
     </div>
   );
 }
