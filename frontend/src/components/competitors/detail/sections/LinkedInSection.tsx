@@ -24,7 +24,7 @@ export default function LinkedInSection({ competitorId, competitorName, sourceUr
   const { jobs, loading, error, reload } = useHiring(competitorId);
   const [search, setSearch] = useState("");
   const linkedInJobs = useMemo(
-    () => jobs.filter(job => job.sourceType.toLowerCase().includes("linkedin")),
+    () => jobs.filter(job => String(job.sourceType ?? "").toLowerCase().includes("linkedin")),
     [jobs],
   );
   const filteredJobs = useMemo(() => {
