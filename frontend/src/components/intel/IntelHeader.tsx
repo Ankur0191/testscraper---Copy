@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { TIME_FILTERS } from "@/lib/constants";
 import dynamic from "next/dynamic";
 import type { IntelligenceSignal } from "@/lib/types";
+import { MOCK_INTELLIGENCE } from "@/data/mockIntelligence";
+import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
 import type { PulseCompetitor } from "./CompetitivePulse";
 import { normalizeThemeName } from "@/lib/intelligence/normalization";
 
@@ -14,6 +16,17 @@ const CompetitivePulse = dynamic(
   { ssr: false }
 );
 
+const DEFAULT_HEADER_COMPETITORS: PulseCompetitor[] = MOCK_COMPETITORS.map((competitor) => ({
+  id: competitor.id,
+  slug: competitor.slug,
+  name: competitor.name,
+  domain: competitor.domain ?? null,
+  logoUrl: (competitor as typeof competitor & { logoUrl?: string; logo_url?: string }).logoUrl ??
+    (competitor as typeof competitor & { logo_url?: string }).logo_url ?? null,
+  isPrimary: Boolean(competitor.isPrimary),
+  isTracked: Boolean(competitor.isTracked),
+}));
+
 export default function IntelHeader({
   onCollapseAll,
   onExpandAll,
@@ -21,8 +34,8 @@ export default function IntelHeader({
   setTimeFilter,
   title = "Intel",
   subtitle = "The latest developments across Bureau Veritas and its competitive landscape.",
-  intelligence,
-  competitors,
+  intelligence = MOCK_INTELLIGENCE,
+  competitors = DEFAULT_HEADER_COMPETITORS,
   trackedCompetitorCount,
   loading = false,
   customStartDate = "",
@@ -39,8 +52,8 @@ export default function IntelHeader({
   setTimeFilter?: (t: string) => void;
   title?: string;
   subtitle?: string;
-  intelligence: IntelligenceSignal[];
-  competitors: PulseCompetitor[];
+  intelligence?: IntelligenceSignal[];
+  competitors?: PulseCompetitor[];
   trackedCompetitorCount?: number;
   loading?: boolean;
   customStartDate?: string;
