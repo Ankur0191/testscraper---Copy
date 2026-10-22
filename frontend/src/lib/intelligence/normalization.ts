@@ -3,7 +3,7 @@
  * Source feeds use different vocabularies (e.g. acquisition vs M&A).
  */
 export function normalizeSearchText(value: unknown): string {
-  return String(value ?? "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 export function normalizeSignalType(...values: unknown[]): string {
@@ -11,9 +11,9 @@ export function normalizeSignalType(...values: unknown[]): string {
     const raw = String(value ?? "").trim();
     if (!raw) continue;
     const text = normalizeSearchText(raw);
-    if (/\\b(m a|merger|mergers|acquisition|acquisitions|buyout|divestiture)\\b/.test(text)) return "M&A";
-    if (/sustainab|\\besg\\b|carbon|climate|decarbon/.test(text)) return "Sustainability";
-    if (/leadership|executive|appointment|appointed|board member|chief executive|\\bceo\\b|\\bcfo\\b|management change|director appointed/.test(text)) return "Leadership";
+    if (/\b(m a|merger|mergers|acquisition|acquisitions|buyout|divestiture)\b/.test(text)) return "M&A";
+    if (/sustainab|\besg\b|carbon|climate|decarbon/.test(text)) return "Sustainability";
+    if (/leadership|executive|appointment|appointed|board member|chief executive|\bceo\b|\bcfo\b|management change|director appointed/.test(text)) return "Leadership";
     if (/financial|finance|earnings|revenue|profit|margin|funding|cash flow|quarterly result|half year result|fiscal/.test(text)) return "Financial";
     if (/hiring|job posting|job openings|recruit|talent|workforce|headcount|vacanc/.test(text)) return "Hiring";
     if (/product|service offering|new service|launched|launch|new offering|portfolio|capabilit|certification scheme/.test(text)) return "Product";
@@ -22,8 +22,8 @@ export function normalizeSignalType(...values: unknown[]): string {
     if (/contract|tender|awarded|award|customer win|client win|service agreement/.test(text)) return "Contract";
     if (/regulat|compliance|legislation|directive|legal action|patent|standard update/.test(text)) return "Regulation";
     if (/pricing|price increase|price change|cost change/.test(text)) return "Pricing";
-    if (/technology|technolog|software|digital|cyber|artificial intelligence|\\bai\\b|automation|cloud stack/.test(text)) return "Technology";
-    const words = raw.replace(/[_/]+/g, " ").split(/\\s+/).filter(Boolean);
+    if (/technology|technolog|software|digital|cyber|artificial intelligence|\bai\b|automation|cloud stack/.test(text)) return "Technology";
+    const words = raw.replace(/[_/]+/g, " ").split(/\s+/).filter(Boolean);
     return words.map((word) => word.length <= 3 ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1).toLowerCase()).join(" ");
   }
   return "Other";
@@ -46,7 +46,7 @@ export function parseSignalDate(value: unknown): Date | null {
   if (!value) return null;
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   const raw = String(value).trim();
-  const match = raw.match(/^(\\d{1,2})\\s+([A-Za-z]{3,})\\s+(\\d{4})$/);
+  const match = raw.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})$/);
   if (match) {
     const months: Record<string, number> = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
     const month = months[match[2].slice(0, 3).toLowerCase()];
@@ -100,7 +100,7 @@ export function inferSignalFunction(signal: {
   if (/financial|finance|earnings|revenue|profit|margin|cash flow/.test(text)) return "Finance";
   if (/regulat|compliance|legislation|directive|patent|legal/.test(text)) return "Legal";
   if (/hiring|recruit|talent|employee|workforce|job posting/.test(text)) return "HR";
-  if (/leadership|executive|appointment|chief executive|\\bceo\\b|\\bcfo\\b|board member|director appointed/.test(text)) return "Executive";
+  if (/leadership|executive|appointment|chief executive|\bceo\b|\bcfo\b|board member|director appointed/.test(text)) return "Executive";
   if (/contract|tender|customer win|client win|sales agreement|awarded/.test(text)) return "Sales";
   if (/technology|software|digital|cyber|artificial intelligence|automation|cloud/.test(text)) return "Technology";
   if (/facility|facilities|plant|production|operations|inspection|testing|laboratory|capacity/.test(text)) return "Operations";
