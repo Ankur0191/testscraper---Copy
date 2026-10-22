@@ -5,7 +5,7 @@ import { Search, Save, Download, TrendingUp, Users, Layers, X } from "lucide-rea
 import { cn } from "@/lib/utils";
 import { TIME_FILTERS } from "@/lib/constants";
 import dynamic from "next/dynamic";
-import type { IntelligenceSignal } from "@/lib/types";
+import type { FilterState, IntelligenceSignal } from "@/lib/types";
 import { MOCK_INTELLIGENCE } from "@/data/mockIntelligence";
 import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
 import type { PulseCompetitor } from "./CompetitivePulse";
@@ -45,6 +45,8 @@ export default function IntelHeader({
   onMetricClick,
   onSelectCompetitor,
   onSelectSignal,
+  filters,
+  onRestoreFilters,
 }: {
   onCollapseAll?: () => void;
   onExpandAll?: () => void;
@@ -63,11 +65,46 @@ export default function IntelHeader({
   onMetricClick?: (metric: "signals" | "competitors" | "themes") => void;
   onSelectCompetitor?: (name: string, signalType?: string) => void;
   onSelectSignal?: (type: string) => void;
+  filters?: FilterState;
+  onRestoreFilters?: (filters: FilterState) => void;
 }) {
   const [activeTimeFilter, setActiveTimeFilter] = useState(timeFilter || "Last 90 Days");
   const currentFilter = timeFilter || activeTimeFilter;
   const setFilter = setTimeFilter || setActiveTimeFilter;
   const [savedViewMessage, setSavedViewMessage] = useState("");
+  const [hasSavedView, setHasSavedView] = useState(false);
+
+  useEffect(() => {
+    try {
+      setHasSavedView(Boolean(localStorage.getItem("rivalmap.intel.savedView")));
+    } catch {
+      setHasSavedView(false);
+    }
+  }, []);
+
+  const loadSavedView = () => {
+    try {
+      const raw = localStorage.getItem("rivalmap.intel.savedView");
+      if (!raw) {
+        setHasSavedView(false);
+        setSavedViewMessage("No saved view found in this browser");
+        return;
+      }
+      const saved = JSON.parse(raw) as {
+        timeFilter?: string;
+        customStartDate?: string;
+        customEndDate?: string;
+        filters?: FilterState;
+      };
+      if (saved.timeFilter) setFilter(saved.timeFilter);
+      onCustomStartDateChange?.(saved.customStartDate ?? "");
+      onCustomEndDateChange?.(saved.customEndDate ?? "");
+      if (saved.filters) onRestoreFilters?.(saved.filters);
+      setSavedViewMessage("Saved view loaded in this browser");
+    } catch {
+      setSavedViewMessage("Could not load the saved view");
+    }
+  };
 
   // Search state
   const [searchOpen, setSearchOpen] = useState(false);
@@ -222,8 +259,10 @@ export default function IntelHeader({
                         timeFilter: currentFilter,
                         customStartDate,
                         customEndDate,
+                        filters,
                         savedAt: new Date().toISOString(),
                       }));
+                      setHasSavedView(true);
                       setSavedViewMessage("View saved in this browser");
                     } catch {
                       setSavedViewMessage("This browser blocked local storage");
@@ -235,6 +274,17 @@ export default function IntelHeader({
                   <Save className="w-3 h-3" />
                   <span className="hidden sm:inline">{savedViewMessage.startsWith("View saved") ? "Saved" : "Save View"}</span>
                 </button>
+                {hasSavedView && (
+                  <button
+                    type="button"
+                    onClick={loadSavedView}
+                    title="Restore the last saved date range and dashboard filters"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-violet-200 rounded-lg text-[12px] font-semibold text-violet-700 hover:bg-violet-50 transition-all"
+                  >
+                    <ArrowUpRight className="w-3 h-3" />
+                    <span className="hidden sm:inline">Load View</span>
+                  </button>
+                )}
 
                 <button
                   onClick={handleExport}
