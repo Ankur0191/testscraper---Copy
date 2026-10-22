@@ -242,10 +242,18 @@ export async function getCompetitorIntelligence(competitorIdOrSlug: string): Pro
     liveLinkedInCount = jobs.filter(job => String(job.source_type ?? "").toLowerCase() === "linkedin").length;
     liveDevelopmentsCount = developmentRows.length;
 
-    const latestTimestamps = [
-      ...boardRows, ...executiveRows, ...shareholderRows, ...developmentRows, ...newsEvents, ...jobs,
-    ].map(row => String(row.updated_at ?? row.created_at ?? row.published_at ?? row.last_seen_at ?? ""))
-      .filter(Boolean).sort();
+    const timestampRows: AnyRow[] = [
+      ...boardRows,
+      ...executiveRows,
+      ...shareholderRows,
+      ...(developmentRows as AnyRow[]),
+      ...newsEvents,
+      ...jobs,
+    ];
+    const latestTimestamps = timestampRows
+      .map(row => String(row.updated_at ?? row.created_at ?? row.published_at ?? row.last_seen_at ?? ""))
+      .filter(Boolean)
+      .sort();
     latestLiveTimestamp = latestTimestamps.at(-1);
 
     const sourceIds = [...new Set([
