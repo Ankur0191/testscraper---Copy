@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 type Props = {
   competitorId: string;
   competitorName: string;
+  organizationId?: string | null;
 };
 
 const WORK_ARRANGEMENT_COLOR: Record<string, string> = {
@@ -63,8 +64,8 @@ function StatCard({ icon: Icon, label, value, accent }: {
   );
 }
 
-export default function HiringSection({ competitorId, competitorName }: Props) {
-  const { jobs, summary, loading, error, reload } = useHiring(competitorId);
+export default function HiringSection({ competitorId, competitorName, organizationId }: Props) {
+  const { jobs, summary, loading, refreshing, realtimeConnected, error, reload } = useHiring(competitorId, organizationId);
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
 
