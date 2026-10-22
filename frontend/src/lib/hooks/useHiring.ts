@@ -35,6 +35,7 @@ export function useHiring(
   const [loading, setLoading] = useState(() => !cachedAtMount);
   const [refreshing, setRefreshing] = useState(() => Boolean(cachedAtMount));
   const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const realtimeConnectedRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
@@ -114,7 +115,9 @@ export function useHiring(
         filter: `organization_id=eq.${organizationId}`,
       }, scheduleRefresh)
       .subscribe((status) => {
-        setRealtimeConnected(status === "SUBSCRIBED");
+        const connected = status === "SUBSCRIBED";
+        realtimeConnectedRef.current = connected;
+        setRealtimeConnected(connected);
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           console.warn("[useHiring] Realtime subscription status:", status);
         }
@@ -126,7 +129,7 @@ export function useHiring(
       if (document.visibilityState === "visible") void load();
     };
     const fallbackTimer = setInterval(() => {
-      if (document.visibilityState === "visible" && !realtimeConnected) void load();
+      if (document.visibilityState === "visible" && !realtimeConnectedRef.current) void load();
     }, 120_000);
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
@@ -138,7 +141,7 @@ export function useHiring(
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       void supabase.removeChannel(channel);
     };
-  }, [organizationId, competitorId, load, realtimeConnected]);
+  }, [organizationId, competitorId, load]);
 
   const summary: HiringSummary | null = jobs.length > 0
     ? buildHiringSummary(competitorId ?? "", jobs, [])
