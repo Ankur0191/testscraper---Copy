@@ -27,7 +27,61 @@ const FALLBACK_THEME = { accent: "bg-gray-400", wash: "bg-gray-50 group-hover:bg
 
 export default function IntelligenceItem({ item }: { item: IntelligenceSignal }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isDiscussionOpen, setIsDiscussionOpen] = useState(false);
+  const [discussionNote, setDiscussionNote] = useState("");
+  const [actionFeedback, setActionFeedback] = useState("");
   const theme = SIGNAL_THEMES[item.type] || FALLBACK_THEME;
+
+  const buildShareText = () => {
+    const profileUrl = typeof window !== "undefined"
+      ? `${window.location.origin}/competitors/${item.company.slug}`
+      : `/competitors/${item.company.slug}`;
+    return [
+      `${item.company.name} · ${item.type}`,
+      item.title,
+      item.summary,
+      item.whyItMatters ? `Why it matters: ${item.whyItMatters}` : "",
+      `Published: ${item.date}`,
+      `RivalMap: ${profileUrl}`,
+      item.source?.url ? `Source: ${item.source.url}` : "",
+    ].filter(Boolean).join("\n\n");
+  };
+
+  const handleSend = async () => {
+    const shareData = {
+      title: `${item.company.name}: ${item.title}`,
+      text: [item.summary, item.whyItMatters].filter(Boolean).join("\n\n"),
+      url: `${window.location.origin}/competitors/${item.company.slug}`,
+    };
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share(shareData);
+        setActionFeedback("Share sheet opened.");
+        return;
+      }
+      await navigator.clipboard.writeText(buildShareText());
+      setActionFeedback("Brief copied. Paste it into your message.");
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(buildShareText());
+        setActionFeedback("Brief copied. Paste it into your message.");
+      } catch {
+        setActionFeedback("Sharing isn’t available in this browser. Use the source or company profile link above.");
+      }
+    }
+  };
+
+  const handleCopyDiscussion = async () => {
+    const note = discussionNote.trim();
+    const text = [buildShareText(), note ? `Discussion note: ${note}` : ""].filter(Boolean).join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setActionFeedback("Discussion brief copied to clipboard.");
+    } catch {
+      setActionFeedback("Clipboard access was blocked. You can select and copy the brief text.");
+    }
+  };
 
   // Derive slug-safe pillar for URL
   const pillarSlug = item.pillar.toLowerCase().replace(/[^a-z0-9]/g, "-");
@@ -154,15 +208,50 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
 
                   <div className="flex-1 min-w-[20px]" />
 
-                  <button className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-bold text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => { setIsDiscussionOpen((open) => !open); setActionFeedback(""); }}
+                    aria-expanded={isDiscussionOpen}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-bold text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors"
+                  >
                     <MessageSquare className="w-3.5 h-3.5" />
-                    Discuss
+                    {isDiscussionOpen ? "Close discussion" : "Discuss"}
                   </button>
-                  <button className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-bold text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => void handleSend()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-bold text-gray-500 hover:text-gray-900 hover:bg-gray-50 rounded-md transition-colors"
+                  >
                     <Send className="w-3.5 h-3.5" />
-                    Send
+                    Send / Share
                   </button>
                 </div>
+
+                {isDiscussionOpen && (
+                  <div className="mt-4 rounded-xl border border-violet-100 bg-violet-50/50 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-[12px] font-extrabold text-slate-900">Discussion brief</h4>
+                        <p className="mt-0.5 text-[11px] text-slate-500">Add a question or a takeaway, then copy the full intelligence context to discuss with your team.</p>
+                      </div>
+                      <span className="rounded-full bg-white px-2 py-1 text-[10px] font-bold text-violet-600">Draft only</span>
+                    </div>
+                    <textarea
+                      value={discussionNote}
+                      onChange={(event) => setDiscussionNote(event.target.value)}
+                      placeholder="What should the team investigate or decide next?"
+                      rows={3}
+                      className="mt-3 w-full resize-y rounded-lg border border-violet-100 bg-white px-3 py-2 text-[12px] text-slate-700 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                    />
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[10px] text-slate-500">Includes title, summary, date, source and profile link.</p>
+                      <button type="button" onClick={() => void handleCopyDiscussion()} className="rounded-lg bg-violet-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-violet-700">
+                        Copy discussion brief
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {actionFeedback && <p role="status" className="mt-3 text-[11px] font-semibold text-emerald-700">{actionFeedback}</p>}
               </div>
             </div>
           </motion.div>
