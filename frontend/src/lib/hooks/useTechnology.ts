@@ -34,14 +34,22 @@ export function useTechnology(competitorId: string | null): UseTechResult {
     setLoading(true);
     setError(null);
 
-    const { data, error: err } = await getTechStackForCompetitor(
-      supabaseRef.current,
-      organizationId,
-      competitorId
-    );
-    setTechSummary(data);
-    setError(err);
-    setLoading(false);
+    try {
+      const { data, error: err } = await getTechStackForCompetitor(
+        supabaseRef.current,
+        organizationId,
+        competitorId
+      );
+      setTechSummary(data);
+      setError(err);
+    } catch (caught) {
+      // Unexpected request failures should be shown in this panel, not bubble
+      // into the page-level error boundary.
+      setTechSummary(null);
+      setError(caught instanceof Error ? caught.message : "Unable to load technology records.");
+    } finally {
+      setLoading(false);
+    }
   }, [organizationId, competitorId]);
 
   useEffect(() => { load(); }, [load]);
