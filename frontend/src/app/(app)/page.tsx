@@ -298,6 +298,8 @@ export default function IntelPage() {
         competitors={trackedCompetitors}
         trackedCompetitorCount={trackedCompetitorCount}
         loading={loading}
+        filters={filters}
+        onRestoreFilters={setFilters}
         timeFilter={filters.time ?? "Last 90 Days"}
         setTimeFilter={(time) => setFilters((previous) => ({ ...previous, time }))}
         customStartDate={customStartDate}
