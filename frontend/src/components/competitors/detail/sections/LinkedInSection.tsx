@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import {
-  Briefcase, Calendar, ExternalLink, MapPin, RefreshCw, Search,
+  Activity, Briefcase, Calendar, ExternalLink, MapPin, RefreshCw, Search,
   Sparkles, Users, ArrowUpRight,
 } from "lucide-react";
 import { useHiring } from "@/lib/hooks/useHiring";
+import IntelligenceLoadingPanel from "@/components/ui/IntelligenceLoadingPanel";
 
 type Props = {
   competitorId: string;
@@ -52,19 +53,26 @@ export default function LinkedInSection({ competitorId, competitorName, organiza
 
   if (loading) {
     return (
-      <div className="flex min-h-48 items-center justify-center">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0A66C2] border-t-transparent" />
-          <p className="text-sm font-semibold text-slate-600">Loading LinkedIn signals for {competitorName}…</p>
-          <p className="text-xs text-slate-400">Connecting to workspace hiring data</p>
-        </div>
-      </div>
+      <IntelligenceLoadingPanel
+        title={`Synchronizing LinkedIn signals for ${competitorName}`}
+        subtitle="Loading indexed roles, job locations and hiring movement."
+        accent="blue"
+      />
     );
   }
 
   return (
     <div className="space-y-5">
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {(refreshing || realtimeConnected) && (
+          <div className="flex items-center justify-between gap-3 border-b border-blue-100 bg-blue-50/70 px-4 py-2">
+            <span className="inline-flex items-center gap-2 text-[10px] font-semibold text-blue-800">
+              <span className={`h-1.5 w-1.5 rounded-full ${realtimeConnected ? "bg-emerald-500" : "bg-blue-400"}`} />
+              {realtimeConnected ? "LinkedIn hiring feed is live" : "Refreshing cached roles…"}
+            </span>
+            {refreshing && <Activity className="h-3.5 w-3.5 animate-pulse text-blue-600" />}
+          </div>
+        )}
         <div className="relative overflow-hidden bg-gradient-to-br from-[#083B70] via-[#0A66C2] to-[#2189EA] p-5 text-white sm:p-6">
           <div className="absolute -right-10 -top-12 h-44 w-44 rounded-full border border-white/15" />
           <div className="absolute -right-2 -top-4 h-28 w-28 rounded-full border border-white/15" />
