@@ -97,6 +97,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [connectionOrganizationId, setConnectionOrganizationId] = useState<string | null>(null);
   const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundPreferenceLoaded, setSoundPreferenceLoaded] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [latestIncoming, setLatestIncoming] = useState<IntelligenceNotificationRow | null>(null);
   const [latestIncomingOrganizationId, setLatestIncomingOrganizationId] = useState<string | null>(null);
@@ -131,7 +132,49 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let saved = false;
+    try {
+      saved = window.localStorage.getItem("rivalmap.notificationSoundEnabled") === "true";
+    } catch {
+      // Storage can be unavailable in private browsing; keep the session usable.
+    }
+    soundEnabledRef.current = saved;
+    setSoundEnabled(saved);
+    setSoundPreferenceLoaded(true);
+  }, []);
+
+  useEffect(() => {
     soundEnabledRef.current = soundEnabled;
+    if (!soundPreferenceLoaded) return;
+    try {
+      window.localStorage.setItem("rivalmap.notificationSoundEnabled", String(soundEnabled));
+    } catch {
+      // The toggle still works for this page session if storage is blocked.
+    }
+  }, [soundEnabled, soundPreferenceLoaded]);
+
+  // Browsers may suspend Web Audio after a full page reload. A real user gesture
+  // resumes the already-enabled context; it does not require toggling sound off/on.
+  useEffect(() => {
+    if (!soundEnabled || typeof window === "undefined" || !window.AudioContext) return;
+    const unlock = () => {
+      try {
+        const AudioContextConstructor = window.AudioContext;
+        const context = audioContextRef.current ?? new AudioContextConstructor();
+        audioContextRef.current = context;
+        if (context.state === "suspended") void context.resume();
+      } catch {
+        // A later user gesture can retry if the browser blocks audio.
+      }
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+    };
+    window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("keydown", unlock, true);
+    return () => {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+    };
   }, [soundEnabled]);
 
   useEffect(() => {
