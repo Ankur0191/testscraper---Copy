@@ -631,7 +631,23 @@ export default function CompetitivePulse({
           const bv = nodeMap[primaryCompetitor.slug];
           if (!bv) return null;
           return (
-            <g style={{ cursor: "default" }}>
+            <g
+              style={{ cursor: "pointer", outline: "none" }}
+              role="button"
+              tabIndex={0}
+              aria-label={"Show " + bv.name + " intelligence"}
+              onClick={() => {
+                setSelectedNodeId(bv.id);
+                onSelectCompetitor?.(bv.name);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setSelectedNodeId(bv.id);
+                  onSelectCompetitor?.(bv.name);
+                }
+              }}
+            >
               <circle cx={bv.x} cy={bv.y} r={bv.radius + 18} fill="rgba(160,90,255,0.05)" />
               <circle cx={bv.x} cy={bv.y} r={bv.radius + 10} fill="rgba(160,90,255,0.09)" />
               <circle
