@@ -44,6 +44,7 @@ export default function IntelHeader({
   onCustomEndDateChange,
   onMetricClick,
   onSelectCompetitor,
+  onOpenCompetitor,
   onSelectSignal,
 }: {
   onCollapseAll?: () => void;
@@ -62,6 +63,7 @@ export default function IntelHeader({
   onCustomEndDateChange?: (value: string) => void;
   onMetricClick?: (metric: "signals" | "competitors" | "themes") => void;
   onSelectCompetitor?: (name: string) => void;
+  onOpenCompetitor?: (slug: string) => void;
   onSelectSignal?: (type: string) => void;
 }) {
   const [activeTimeFilter, setActiveTimeFilter] = useState(timeFilter || "Last 90 Days");
@@ -290,6 +292,7 @@ export default function IntelHeader({
             intelligence={intelligence}
             competitors={competitors}
             onSelectCompetitor={onSelectCompetitor}
+            onOpenCompetitor={onOpenCompetitor}
             onSelectSignal={onSelectSignal}
           />
         </div>

@@ -23,6 +23,7 @@ export type HiringJobDisplay = {
   applicantCount: number | null;
   canonicalUrl: string | null;
   companyName: string | null;
+  sourceType: string;
   isActive: boolean;
   firstSeenAt: string;
   lastSeenAt: string;
@@ -51,6 +52,7 @@ function toDisplay(row: HiringJobRow): HiringJobDisplay {
     applicantCount: row.applicant_count,
     canonicalUrl: row.canonical_url,
     companyName: row.company_name,
+    sourceType: row.source_type,
     isActive: row.is_active,
     firstSeenAt: row.first_seen_at,
     lastSeenAt: row.last_seen_at,
