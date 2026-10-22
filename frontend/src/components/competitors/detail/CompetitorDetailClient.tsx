@@ -16,6 +16,8 @@ import GenericSection from "./sections/GenericSection";
 import FinancialsSection from "./sections/FinancialsSection";
 import HiringSection from "./sections/HiringSection";
 import TechnologySection from "./sections/TechnologySection";
+import LinkedInSection from "./sections/LinkedInSection";
+import type { IntelligenceSignal } from "@/lib/types";
 
 import DelegateDialog from "./collaboration/DelegateDialog";
 import ChatDrawer from "./collaboration/ChatDrawer";
@@ -90,17 +92,31 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
     sectionType: id,
   });
 
-  // Filter signals by pillar for sections that still use GenericSection
-  const newsSignals = intelligence.signals.filter(s =>
+  // Prefer the normalized news_events feed over mixing every competitive signal into News.
+  const newsSignals: IntelligenceSignal[] = intelligence.news?.articles.map(article => ({
+    id: article.id,
+    company: { name: competitor.name, slug: competitor.slug },
+    pillar: "News",
+    type: article.category || "News",
+    category: article.category || "News",
+    title: article.title,
+    summary: article.summary ?? "",
+    date: article.publishedAt
+      ? new Date(article.publishedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+      : "",
+    source: {
+      name: article.source.title,
+      url: article.url ?? article.source.url,
+      publishedAt: article.publishedAt,
+    },
+  })) ?? intelligence.signals.filter(s =>
     s.pillar?.toLowerCase().includes("news") ||
     s.type?.toLowerCase().includes("news") ||
     s.category?.toLowerCase().includes("news")
   );
+
   const maSignals = intelligence.signals.filter(s =>
     s.pillar?.toLowerCase().includes("m&a") || s.type === "M&A" || s.type === "Acquisition"
-  );
-  const linkedinSignals = intelligence.signals.filter(s =>
-    s.pillar?.toLowerCase().includes("linkedin") || s.type?.toLowerCase().includes("linkedin")
   );
   const expansionSignals = intelligence.signals.filter(s =>
     s.pillar?.toLowerCase().includes("expan") ||
@@ -118,7 +134,7 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
         onExportReport={() => exportCompetitorReportAsPDF(competitor, intelligence)}
       />
 
-      <DataSourceStatus competitor={competitor} />
+      <DataSourceStatus competitor={competitor} intelligence={intelligence} />
 
       {/* Section navigation */}
       <SectionNavbar activeSection={activeSection} />
@@ -156,15 +172,15 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
           )}
         </SectionWrapper>
 
-        {/* News — from developments/news_items via intelligence.signals */}
+        {/* News — live events joined with article titles, sources and URLs */}
         <SectionWrapper {...sectionProps("news", "News & Intelligence")}>
           <GenericSection
             id="news"
             label="News & Intelligence"
-            signals={intelligence.signals.length > 0 ? intelligence.signals : newsSignals}
+            signals={newsSignals}
             pillarFilter="news"
-            configured={intelligence.signals.length > 0}
-            isMock={intelligence.isMock}
+            configured={intelligence.sectionStatus.news !== "not_configured"}
+            isMock={intelligence.isMock && newsSignals.length > 0}
             onConfigureSources={() => {}}
           />
         </SectionWrapper>
@@ -181,15 +197,11 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
           />
         </SectionWrapper>
 
-        <SectionWrapper {...sectionProps("linkedin", "LinkedIn")}>
-          <GenericSection
-            id="linkedin"
-            label="LinkedIn"
-            signals={linkedinSignals}
-            pillarFilter="linkedin"
-            configured={intelligence.sectionStatus.linkedin !== "not_configured"}
-            isMock={intelligence.isMock}
-            onConfigureSources={() => {}}
+        <SectionWrapper {...sectionProps("linkedin", "LinkedIn Intelligence")}>
+          <LinkedInSection
+            competitorId={competitor.id}
+            competitorName={competitor.name}
+            sourceUrl={competitor.scrapingUrls?.linkedin?.jobsUrl ?? competitor.scrapingUrls?.linkedin?.companyUrl}
           />
         </SectionWrapper>
 
