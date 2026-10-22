@@ -1,9 +1,19 @@
 "use client";
 
 import { useMemo, useRef, useEffect, useState, useCallback } from "react";
-import { MOCK_COMPETITORS, COMPETITOR_SLUG_MAP } from "@/data/mockCompetitors";
-import { MOCK_INTELLIGENCE } from "@/data/mockIntelligence";
 import CompanyLogo from "@/components/ui/CompanyLogo";
+import type { IntelligenceSignal } from "@/lib/types";
+import { normalizeSignalType } from "@/lib/intelligence/normalization";
+
+export type PulseCompetitor = {
+  id: string;
+  slug: string;
+  name: string;
+  domain?: string | null;
+  logoUrl?: string | null;
+  isPrimary: boolean;
+  isTracked: boolean;
+};
 
 // ── Signal category config ───────────────────────────────────────────────────
 const SIGNAL_CATEGORIES = [
@@ -24,37 +34,6 @@ function getCategoryConfig(type: string) {
     SIGNAL_CATEGORIES.find((c) => c.key === type) ??
     { key: type, color: "#A05AFF", glow: "rgba(160,90,255,0.35)", bg: "rgba(160,90,255,0.08)" }
   );
-}
-
-// ── Date filtering helpers ───────────────────────────────────────────────────
-// Mock dates arrive as "18 Aug 2026" — parse explicitly to avoid browser inconsistencies
-const MONTH_MAP: Record<string, number> = {
-  Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5,
-  Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11,
-};
-function parseSignalDate(dateStr: string): Date {
-  // Handle "DD Mon YYYY" format
-  const parts = dateStr.trim().split(" ");
-  if (parts.length === 3) {
-    const day = parseInt(parts[0], 10);
-    const month = MONTH_MAP[parts[1]];
-    const year = parseInt(parts[2], 10);
-    if (!isNaN(day) && month !== undefined && !isNaN(year)) {
-      return new Date(year, month, day);
-    }
-  }
-  // Fallback to native (handles ISO strings from real API)
-  return new Date(dateStr);
-}
-
-function getDateThreshold(timeFilter: string): Date {
-  const now = new Date();
-  const d = new Date(now);
-  if (timeFilter === "Last 7 Days") d.setDate(now.getDate() - 7);
-  else if (timeFilter === "Last 30 Days") d.setDate(now.getDate() - 30);
-  else if (timeFilter === "Last 90 Days") d.setDate(now.getDate() - 90);
-  else d.setFullYear(2000); // Custom / All — show everything
-  return d;
 }
 
 // ── Spinning Globe ───────────────────────────────────────────────────────────
@@ -180,6 +159,8 @@ type NodeData = {
   isPrimary: boolean;
   signalCount: number;
   topSignalType: string;
+  domain?: string | null;
+  logoUrl?: string | null;
 };
 
 type EdgeData = {
@@ -221,13 +202,24 @@ const PILL_POSITIONS = [
 // ── Main Component ───────────────────────────────────────────────────────────
 interface CompetitivePulseProps {
   timeFilter: string;
+  intelligence: IntelligenceSignal[];
+  competitors: PulseCompetitor[];
+  onSelectCompetitor?: (name: string) => void;
+  onSelectSignal?: (type: string) => void;
 }
 
-export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) {
+export default function CompetitivePulse({
+  timeFilter,
+  intelligence,
+  competitors: allCompetitors,
+  onSelectCompetitor,
+  onSelectSignal,
+}: CompetitivePulseProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dims, setDims] = useState({ w: 620, h: 340 });
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
   const [hoveredCat, setHoveredCat] = useState<string | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [particles, setParticles] = useState<Particle[]>([]);
   const rafRef = useRef<number>(0);
 
@@ -242,17 +234,19 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
     return () => ro.disconnect();
   }, []);
 
-  const threshold = useMemo(() => getDateThreshold(timeFilter), [timeFilter]);
-
-  const filteredSignals = useMemo(
-    () => MOCK_INTELLIGENCE.filter((s) => parseSignalDate(s.date) >= threshold),
-    [threshold]
-  );
-
-  const competitors = useMemo(
-    () => MOCK_COMPETITORS.filter((c) => !c.isPrimary && c.isTracked),
-    []
-  );
+  // The parent owns loading and filtering, so every dashboard surface sees
+  // the exact same live rows (including custom date ranges and active filters).
+  const filteredSignals = intelligence;
+  const primaryCompetitor = allCompetitors.find((competitor) => competitor.isPrimary) ?? {
+    id: "bureau-veritas",
+    slug: "bureau-veritas",
+    name: "Bureau Veritas",
+    domain: "bureauveritas.com",
+    logoUrl: null,
+    isPrimary: true,
+    isTracked: true,
+  };
+  const competitors = allCompetitors.filter((competitor) => !competitor.isPrimary && competitor.isTracked);
 
   const signalMap = useMemo(() => {
     const map: Record<string, { count: number; topType: string }> = {};
@@ -267,7 +261,8 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
   const categoryMap = useMemo(() => {
     const map: Record<string, number> = {};
     for (const sig of filteredSignals) {
-      map[sig.type] = (map[sig.type] ?? 0) + 1;
+      const family = normalizeSignalType(sig.type, sig.category);
+      map[family] = (map[family] ?? 0) + 1;
     }
     return map;
   }, [filteredSignals]);
@@ -278,9 +273,12 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
 
   const nodes = useMemo<NodeData[]>(() => {
     const list: NodeData[] = [{
-      id: "bureau-veritas", name: "Bureau Veritas",
+      id: primaryCompetitor.slug,
+      name: primaryCompetitor.name,
       x: cx, y: cy, radius: 36,
       isPrimary: true, signalCount: 0, topSignalType: "",
+      domain: primaryCompetitor.domain,
+      logoUrl: primaryCompetitor.logoUrl,
     }];
     competitors.slice(0, 10).forEach((comp, i) => {
       const pos = COMPETITOR_POSITIONS[i % COMPETITOR_POSITIONS.length];
@@ -295,10 +293,12 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
         isPrimary: false,
         signalCount: sig?.count ?? 0,
         topSignalType: sig?.topType ?? "",
+        domain: comp.domain,
+        logoUrl: comp.logoUrl,
       });
     });
     return list;
-  }, [cx, cy, w, h, competitors, signalMap]);
+  }, [cx, cy, w, h, competitors, signalMap, primaryCompetitor]);
 
   const nodeMap = useMemo(
     () => Object.fromEntries(nodes.map((n) => [n.id, n])),
@@ -306,19 +306,19 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
   );
 
   const edges = useMemo<EdgeData[]>(() => {
-    if (!nodeMap["bureau-veritas"]) return [];
+    if (!nodeMap[primaryCompetitor.slug]) return [];
     return nodes
       .filter((n) => !n.isPrimary && n.signalCount > 0)
       .map((n) => {
         const sig = filteredSignals.find((s) => s.company.slug === n.id);
         const cat = getCategoryConfig(sig?.type ?? "");
         return {
-          fromId: "bureau-veritas", toId: n.id,
-          signalType: sig?.type ?? "",
+          fromId: primaryCompetitor.slug, toId: n.id,
+          signalType: normalizeSignalType(sig?.type, sig?.category),
           color: cat.color, glow: cat.glow,
         };
       });
-  }, [nodeMap, nodes, filteredSignals]);
+  }, [nodeMap, nodes, filteredSignals, primaryCompetitor.slug]);
 
   // Init / reinit particles when edge count changes
   useEffect(() => {
@@ -360,10 +360,10 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
 
   const isNodeHighlighted = (nodeId: string) => {
     if (!hoveredNode && !hoveredCat) return true;
-    if (hoveredNode) return nodeId === "bureau-veritas" || nodeId === hoveredNode;
+    if (hoveredNode) return nodeId === primaryCompetitor.slug || nodeId === hoveredNode;
     if (hoveredCat) {
-      if (nodeId === "bureau-veritas") return true;
-      return !!filteredSignals.find((s) => s.company.slug === nodeId && s.type === hoveredCat);
+      if (nodeId === primaryCompetitor.slug) return true;
+      return !!filteredSignals.find((s) => s.company.slug === nodeId && normalizeSignalType(s.type, s.category) === hoveredCat);
     }
     return true;
   };
@@ -378,13 +378,37 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
   const hasDimming = !!hoveredNode || !!hoveredCat;
   const globeSize = Math.min(w, h) * 0.88;
   const topCategories = SIGNAL_CATEGORIES.filter((c) => (categoryMap[c.key] ?? 0) > 0);
+  const selectedNode = selectedNodeId ? nodes.find((node) => node.id === selectedNodeId) : null;
 
   return (
     <div
       ref={containerRef}
       className="relative w-full h-full overflow-hidden select-none"
+      data-time-filter={timeFilter}
       style={{ minHeight: 280 }}
     >
+      {selectedNode && (
+        <div className="absolute left-3 top-3 z-30 w-[min(260px,calc(100%-24px))] rounded-xl border border-violet-100 bg-white/95 p-3 shadow-lg backdrop-blur">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] font-extrabold text-gray-900">{selectedNode.name}</p>
+              <p className="mt-1 text-[10px] text-gray-500">
+                {selectedNode.signalCount} matching signal{selectedNode.signalCount === 1 ? "" : "s"}
+                {selectedNode.topSignalType ? " · " + selectedNode.topSignalType : ""}
+              </p>
+            </div>
+            <button type="button" onClick={() => setSelectedNodeId(null)} aria-label="Close company details" className="rounded-md px-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700">×</button>
+          </div>
+          <button
+            type="button"
+            onClick={() => onSelectCompetitor?.(selectedNode.name)}
+            className="mt-2 w-full rounded-lg bg-violet-600 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-violet-700"
+          >
+            Show this competitor’s intelligence
+          </button>
+        </div>
+      )}
+
       {/* Atmospheric glow */}
       <div
         className="absolute inset-0 pointer-events-none"
@@ -537,7 +561,21 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
               key={node.id}
               onMouseEnter={() => setHoveredNode(node.id)}
               onMouseLeave={() => setHoveredNode(null)}
-              style={{ cursor: "pointer" }}
+              onClick={() => {
+                setSelectedNodeId(node.id);
+                onSelectCompetitor?.(node.name);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setSelectedNodeId(node.id);
+                  onSelectCompetitor?.(node.name);
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={"Filter intelligence to " + node.name}
+              style={{ cursor: "pointer", outline: "none" }}
             >
               <circle
                 cx={node.x} cy={node.y} r={node.radius + 10}
@@ -564,14 +602,8 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
                 <div className="w-full h-full flex items-center justify-center p-[1px]">
                   <CompanyLogo
                     name={node.name}
-                    domain={(() => {
-                      const c = COMPETITOR_SLUG_MAP.get(node.id);
-                      return c && 'domain' in c ? (c as any).domain : undefined;
-                    })()}
-                    logoUrl={(() => {
-                      const c = COMPETITOR_SLUG_MAP.get(node.id);
-                      return c && 'logo_url' in c ? (c as any).logo_url : undefined;
-                    })()}
+                    domain={node.domain ?? undefined}
+                    logoUrl={node.logoUrl ?? undefined}
                     size={node.radius * 2 - 2}
                     compact
                     className="!rounded-full !bg-white !shadow-none !border-0"
@@ -617,10 +649,8 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
                 <div className="w-full h-full flex items-center justify-center p-[2px]">
                   <CompanyLogo
                     name={bv.name}
-                    domain={(() => {
-                      const c = COMPETITOR_SLUG_MAP.get(bv.id);
-                      return c && 'domain' in c ? (c as any).domain : undefined;
-                    })()}
+                    domain={bv.domain ?? undefined}
+                    logoUrl={bv.logoUrl ?? undefined}
                     size={bv.radius * 2 - 4}
                     compact
                     className="!rounded-full !bg-white !shadow-none !border-0"
@@ -656,6 +686,19 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
             }}
             onMouseEnter={() => setHoveredCat(pill.cat)}
             onMouseLeave={() => setHoveredCat(null)}
+            onClick={() => {
+              setHoveredCat(pill.cat);
+              onSelectSignal?.(pill.cat);
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label={"Filter by " + pill.cat + " signals"}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onSelectSignal?.(pill.cat);
+              }
+            }}
           >
             <span
               style={{
@@ -701,6 +744,16 @@ export default function CompetitivePulse({ timeFilter }: CompetitivePulseProps) 
                   }}
                   onMouseEnter={() => setHoveredCat(cat.key)}
                   onMouseLeave={() => setHoveredCat(null)}
+                  onClick={() => onSelectSignal?.(cat.key)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={"Filter by " + cat.key + " signals"}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onSelectSignal?.(cat.key);
+                    }
+                  }}
                 >
                   <div className="flex items-center gap-1.5">
                     <span
