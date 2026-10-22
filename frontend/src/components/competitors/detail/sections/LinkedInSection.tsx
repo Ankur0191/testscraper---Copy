@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  BriefcaseBusiness, CalendarDays, ExternalLink, MapPin, RefreshCw, Search,
+  Briefcase, Calendar, ExternalLink, MapPin, RefreshCw, Search,
   Sparkles, Users, ArrowUpRight,
 } from "lucide-react";
 import { useHiring } from "@/lib/hooks/useHiring";
@@ -70,7 +70,7 @@ export default function LinkedInSection({ competitorId, competitorName, sourceUr
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
-                <BriefcaseBusiness className="h-6 w-6" />
+                <Briefcase className="h-6 w-6" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -116,7 +116,7 @@ export default function LinkedInSection({ competitorId, competitorName, sourceUr
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-center justify-between text-slate-400">
               <span className="text-[10px] font-extrabold uppercase tracking-[0.14em]">Indexed roles</span>
-              <BriefcaseBusiness className="h-4 w-4 text-[#0A66C2]" />
+              <Briefcase className="h-4 w-4 text-[#0A66C2]" />
             </div>
             <p className="mt-2 text-2xl font-black tabular-nums text-slate-900">{linkedInJobs.length}</p>
             <p className="mt-1 text-xs text-slate-500">LinkedIn-sourced job records</p>
@@ -132,7 +132,7 @@ export default function LinkedInSection({ competitorId, competitorName, sourceUr
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-center justify-between text-slate-400">
               <span className="text-[10px] font-extrabold uppercase tracking-[0.14em]">Last observed</span>
-              <CalendarDays className="h-4 w-4 text-teal-600" />
+              <Calendar className="h-4 w-4 text-teal-600" />
             </div>
             <p className="mt-2 text-lg font-black text-slate-900">{formatDate(latestSeen)}</p>
             <p className="mt-1 text-xs text-slate-500">Latest recorded crawl timestamp</p>
@@ -175,7 +175,7 @@ export default function LinkedInSection({ competitorId, competitorName, sourceUr
             <article key={job.id} className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md">
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0A66C2]">
-                  <BriefcaseBusiness className="h-4 w-4" />
+                  <Briefcase className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-start justify-between gap-2">
