@@ -40,15 +40,23 @@ export function useHiring(competitorId: string | null): UseHiringResult {
     setLoading(true);
     setError(null);
 
-    const { data, error: err } = await getHiringJobsForCompetitor(
-      supabaseRef.current,
-      organizationId,
-      competitorId,
-      { limit: 300 }
-    );
-    setJobs(data);
-    setError(err);
-    setLoading(false);
+    try {
+      const { data, error: err } = await getHiringJobsForCompetitor(
+        supabaseRef.current,
+        organizationId,
+        competitorId,
+        { limit: 300 }
+      );
+      setJobs(data);
+      setError(err);
+    } catch (caught) {
+      // A transient browser/network exception must not take down the entire
+      // competitor page; keep the failure local to the hiring panel.
+      setJobs([]);
+      setError(caught instanceof Error ? caught.message : "Unable to load hiring records.");
+    } finally {
+      setLoading(false);
+    }
   }, [organizationId, competitorId]);
 
   useEffect(() => { load(); }, [load]);
