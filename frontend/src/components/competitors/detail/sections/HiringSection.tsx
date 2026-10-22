@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useHiring } from "@/lib/hooks/useHiring";
 import {
-  MapPin, Briefcase, Clock, Users, ExternalLink,
+  Activity, MapPin, Briefcase, Clock, Users, ExternalLink,
   TrendingUp, Inbox, RefreshCw,
 } from "lucide-react";
+import IntelligenceLoadingPanel from "@/components/ui/IntelligenceLoadingPanel";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -71,16 +72,15 @@ export default function HiringSection({ competitorId, competitorName, organizati
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <div className="flex flex-col items-center gap-2">
-          <div className="w-6 h-6 border-2 border-[#A05AFF] border-t-transparent rounded-full animate-spin" />
-          <p className="text-[12px] font-semibold text-gray-400">Loading hiring data…</p>
-        </div>
-      </div>
+      <IntelligenceLoadingPanel
+        title={`Mapping hiring signals for ${competitorName}`}
+        subtitle="Checking active listings, locations and role changes."
+        accent="violet"
+      />
     );
   }
 
-  if (error) {
+  if (error && jobs.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-10 text-center px-6">
         <p className="text-[13px] font-extrabold text-gray-700 mb-1">Error loading hiring data</p>
@@ -117,6 +117,20 @@ export default function HiringSection({ competitorId, competitorName, organizati
 
   return (
     <div className="space-y-5">
+      {(refreshing || error || realtimeConnected) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-white px-3 py-2">
+          <span className="inline-flex items-center gap-2 text-[10px] font-semibold text-slate-500">
+            <span className={`h-1.5 w-1.5 rounded-full ${realtimeConnected ? "bg-emerald-500" : "bg-amber-400"}`} />
+            {realtimeConnected ? "Live updates connected" : refreshing ? "Refreshing cached intelligence…" : "Live connection reconnecting"}
+          </span>
+          {error && (
+            <span role="status" className="text-[10px] font-semibold text-amber-700">
+              Showing last available records. <button type="button" onClick={() => void reload()} className="underline underline-offset-2">Retry refresh</button>
+            </span>
+          )}
+          {refreshing && !error && <Activity className="h-3.5 w-3.5 animate-pulse text-violet-500" />}
+        </div>
+      )}
       {/* Stats row */}
       {summary && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
