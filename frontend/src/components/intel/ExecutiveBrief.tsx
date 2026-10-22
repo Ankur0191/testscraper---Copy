@@ -1,47 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowUpRight, Building2, ChevronRight, ExternalLink, Minus, TrendingDown, TrendingUp, X } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { IntelligenceSignal } from "@/lib/types";
+import { useMemo, useState } from "react";
+import {
+  Activity, ArrowUpRight, Building2, CalendarClock, ChartNoAxesCombined,
+  ChevronRight, ExternalLink, Layers3, Radar, X,
+} from "lucide-react";
+import type { IntelligenceSignal } from "@/lib/types";
+import { normalizeSignalType, normalizeThemeName, parseSignalDate } from "@/lib/intelligence/normalization";
 import Link from "next/link";
-import { normalizeSignalType, normalizeThemeName } from "@/lib/intelligence/normalization";
-
-const CATEGORY_IMPLICATIONS: Record<string, string> = {
-  "Sustainability": "Assurance and reporting capabilities gaining attention",
-  "Product": "Market-access and testing activity increasing",
-  "M&A": "Capability expansion through acquisition",
-  "Leadership": "Executive restructuring and strategic shifts",
-  "Financial": "Benchmark growth and margin trajectory",
-  "Expansion": "Geographical and operational footprint growing",
-  "Technology": "Digital delivery and operations restructuring",
-  "Regulatory": "Regulatory and compliance requirements shifting market expectations",
-  "Partnership": "Partners are broadening market reach and service capabilities",
-  "Contract": "New customer commitments may reshape competitive positioning",
-  "Hiring": "Workforce investment points to changing capability demand",
-  "Pricing": "Pricing moves may signal margin or market-position changes",
-};
-
-// ── Color system per signal type ─────────────────────────────────────────────
-const SIGNAL_CONFIG: Record<string, { text: string; bg: string; bar: string; border: string; dot: string }> = {
-  "M&A":          { text: "text-[#9E58FF]", bg: "bg-[#9E58FF]/10", bar: "bg-[#9E58FF]",  border: "border-[#9E58FF]/20", dot: "#9E58FF" },
-  "Financial":    { text: "text-[#4BCBEB]", bg: "bg-[#4BCBEB]/10", bar: "bg-[#4BCBEB]",  border: "border-[#4BCBEB]/20", dot: "#4BCBEB" },
-  "Leadership":   { text: "text-[#1BCFB4]", bg: "bg-[#1BCFB4]/10", bar: "bg-[#1BCFB4]",  border: "border-[#1BCFB4]/20", dot: "#1BCFB4" },
-  "Pricing":      { text: "text-[#FE9496]", bg: "bg-[#FE9496]/10", bar: "bg-[#FE9496]",  border: "border-[#FE9496]/20", dot: "#FE9496" },
-  "Product":      { text: "text-[#A05AFF]", bg: "bg-[#A05AFF]/10", bar: "bg-[#A05AFF]",  border: "border-[#A05AFF]/20", dot: "#A05AFF" },
-  "Hiring":       { text: "text-[#1BCFB4]", bg: "bg-[#1BCFB4]/10", bar: "bg-[#1BCFB4]",  border: "border-[#1BCFB4]/20", dot: "#1BCFB4" },
-  "Expansion":    { text: "text-[#9E58FF]", bg: "bg-[#9E58FF]/10", bar: "bg-[#9E58FF]",  border: "border-[#9E58FF]/20", dot: "#9E58FF" },
-  "Sustainability":{ text: "text-[#A05AFF]",bg: "bg-[#A05AFF]/10", bar: "bg-[#A05AFF]",  border: "border-[#A05AFF]/20", dot: "#A05AFF" },
-  "Regulation":   { text: "text-[#FE9496]", bg: "bg-[#FE9496]/10", bar: "bg-[#FE9496]",  border: "border-[#FE9496]/20", dot: "#FE9496" },
-  "Regulatory":   { text: "text-[#FE9496]", bg: "bg-[#FE9496]/10", bar: "bg-[#FE9496]",  border: "border-[#FE9496]/20", dot: "#FE9496" },
-  "Contract":     { text: "text-[#4BCBEB]", bg: "bg-[#4BCBEB]/10", bar: "bg-[#4BCBEB]",  border: "border-[#4BCBEB]/20", dot: "#4BCBEB" },
-  "Partnership":  { text: "text-[#1BCFB4]", bg: "bg-[#1BCFB4]/10", bar: "bg-[#1BCFB4]",  border: "border-[#1BCFB4]/20", dot: "#1BCFB4" },
-};
-const DEFAULT_CFG = { text: "text-gray-500", bg: "bg-gray-100", bar: "bg-gray-300", border: "border-gray-200", dot: "#9ca3af" };
-function cfg(type: string) { return SIGNAL_CONFIG[type] ?? DEFAULT_CFG; }
-
-type Metric = { label: string; value: number; change: string; positive: boolean; neutral?: boolean; type: string; filterType?: string };
 
 type ExecutiveBriefProps = {
   intelligence: IntelligenceSignal[];
@@ -49,328 +15,424 @@ type ExecutiveBriefProps = {
   onSelectCompetitor?: (name: string, signalType?: string) => void;
 };
 
+const PALETTE: Record<string, { color: string; soft: string; label: string }> = {
+  "M&A": { color: "#8B5CF6", soft: "#F3E8FF", label: "M&A" },
+  "Financial": { color: "#0891B2", soft: "#CFFAFE", label: "Financial" },
+  "Leadership": { color: "#0D9488", soft: "#CCFBF1", label: "Leadership" },
+  "Pricing": { color: "#E11D48", soft: "#FFE4E6", label: "Pricing" },
+  "Product": { color: "#7C3AED", soft: "#EDE9FE", label: "Product" },
+  "Hiring": { color: "#059669", soft: "#D1FAE5", label: "Hiring" },
+  "Expansion": { color: "#4F46E5", soft: "#E0E7FF", label: "Expansion" },
+  "Sustainability": { color: "#65A30D", soft: "#ECFCCB", label: "Sustainability" },
+  "Regulation": { color: "#D97706", soft: "#FEF3C7", label: "Regulation" },
+  "Regulatory": { color: "#D97706", soft: "#FEF3C7", label: "Regulatory" },
+  "Contract": { color: "#0284C7", soft: "#E0F2FE", label: "Contract" },
+  "Partnership": { color: "#C026D3", soft: "#FAE8FF", label: "Partnership" },
+  "Technology": { color: "#2563EB", soft: "#DBEAFE", label: "Technology" },
+  "Other": { color: "#64748B", soft: "#F1F5F9", label: "Other" },
+};
+
+function themeOf(signal: IntelligenceSignal) {
+  return normalizeSignalType(signal.type, signal.category, signal.pillar) || "Other";
+}
+
+function colorOf(theme: string) {
+  return PALETTE[theme] ?? PALETTE.Other;
+}
+
+function formatDate(value: string | undefined) {
+  const parsed = parseSignalDate(value);
+  if (!parsed) return "Date unavailable";
+  return parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function relativeDate(value: string | undefined) {
+  const parsed = parseSignalDate(value);
+  if (!parsed) return "Undated";
+  const days = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 86_400_000));
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days}d ago`;
+  if (days < 30) return `${Math.floor(days / 7)}w ago`;
+  return parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+}
+
+type Point = { x: number; y: number; count: number; label: string };
+
+function SignalTrendChart({ signals }: { signals: IntelligenceSignal[] }) {
+  const valid = signals
+    .map((signal) => ({ signal, date: parseSignalDate(signal.date) }))
+    .filter((item): item is { signal: IntelligenceSignal; date: Date } => Boolean(item.date))
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  const points = useMemo(() => {
+    if (valid.length === 0) return [] as Point[];
+    const first = valid[0].date.getTime();
+    const last = valid[valid.length - 1].date.getTime();
+    const span = Math.max(86_400_000, last - first);
+    const bucketCount = Math.min(12, Math.max(6, Math.ceil(span / (7 * 86_400_000))));
+    const buckets = Array.from({ length: bucketCount }, (_, index) => ({
+      index,
+      count: 0,
+      date: new Date(first + (span * index) / Math.max(1, bucketCount - 1)),
+    }));
+    valid.forEach(({ date }) => {
+      const index = Math.min(bucketCount - 1, Math.floor(((date.getTime() - first) / span) * (bucketCount - 1)));
+      buckets[index].count += 1;
+    });
+    const max = Math.max(1, ...buckets.map((bucket) => bucket.count));
+    return buckets.map((bucket, index) => ({
+      x: 22 + (index / Math.max(1, bucketCount - 1)) * 456,
+      y: 116 - (bucket.count / max) * 84,
+      count: bucket.count,
+      label: bucket.date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
+    }));
+  }, [signals, valid.length]);
+
+  const path = points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
+  const area = points.length ? `${path} L ${points[points.length - 1].x} 128 L ${points[0].x} 128 Z` : "";
+
+  const peak = points.reduce<Point | null>((best, point) => !best || point.count > best.count ? point : best, null);
+  const latest = valid.length ? valid[valid.length - 1].date : null;
+  const latestCount = latest ? valid.filter((item) => item.date.toDateString() === latest.toDateString()).length : 0;
+
+  return (
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+              <ChartNoAxesCombined className="h-4 w-4" />
+            </span>
+            <h3 className="text-sm font-extrabold tracking-tight text-slate-900">Signal activity</h3>
+            <span className="rounded-md border border-emerald-100 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-700">Trend</span>
+          </div>
+          <p className="mt-1.5 pl-10 text-[11px] font-medium text-slate-500">Observed intelligence volume across the selected view</p>
+        </div>
+        <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold text-slate-500">{signals.length.toLocaleString()} matching records</span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_170px]">
+        <div className="min-w-0">
+          <div className="mb-1 flex items-end justify-between gap-4 px-1">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-400">Selected signal set</p>
+              <p className="mt-1 text-2xl font-black leading-none tracking-tight tabular-nums text-slate-900">{signals.length.toLocaleString()}</p>
+            </div>
+            <div className="mb-0.5 inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Activity plotted from dated records
+            </div>
+          </div>
+
+          <svg viewBox="0 0 500 155" role="img" aria-label="Signal activity trend chart" className="block h-[160px] w-full overflow-visible sm:h-[190px]">
+            <defs>
+              <linearGradient id="intelTrendFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#10B981" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="#10B981" stopOpacity="0.005" />
+              </linearGradient>
+              <linearGradient id="intelTrendLine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#0D9488" />
+                <stop offset="100%" stopColor="#22C55E" />
+              </linearGradient>
+            </defs>
+            {[32, 58, 84, 110, 128].map((y) => <line key={y} x1="20" y1={y} x2="482" y2={y} stroke="#E9EEF3" strokeDasharray={y === 128 ? "0" : "3 5"} strokeWidth="1" />)}
+            {points.length > 1 && <path d={area} fill="url(#intelTrendFill)" />}
+            {points.length > 1 && <path d={path} fill="none" stroke="url(#intelTrendLine)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />}
+            {points.map((point, index) => (
+              <g key={`${point.label}-${index}`}>
+                <circle cx={point.x} cy={point.y} r="6" fill="#10B981" opacity="0.10" />
+                <circle cx={point.x} cy={point.y} r="3.1" fill="#FFFFFF" stroke="#059669" strokeWidth="2" />
+                <title>{`${point.label}: ${point.count} signals`}</title>
+              </g>
+            ))}
+            {points.filter((_, index) => index === 0 || index === points.length - 1 || index === Math.floor(points.length / 2)).map((point, index) => (
+              <text key={`${point.label}-axis-${index}`} x={point.x} y="148" textAnchor={index === 0 ? "start" : index === 2 ? "end" : "middle"} fill="#94A3B8" fontSize="9" fontWeight="600">{point.label}</text>
+            ))}
+            {points.length === 0 && <text x="250" y="76" textAnchor="middle" fill="#94A3B8" fontSize="12">No dated signals in this view</text>}
+          </svg>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-1 xl:content-start">
+          <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+            <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400"><Activity className="h-3 w-3 text-emerald-600" /> Peak bucket</div>
+            <p className="mt-2 text-xl font-black leading-none tabular-nums text-slate-900">{peak?.count ?? 0}</p>
+            <p className="mt-1 text-[10px] font-semibold text-slate-500">{peak?.label ?? "No date data"}</p>
+          </div>
+          <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+            <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400"><Building2 className="h-3 w-3 text-violet-600" /> Active firms</div>
+            <p className="mt-2 text-xl font-black leading-none tabular-nums text-slate-900">{new Set(signals.map((signal) => signal.company.name)).size}</p>
+            <p className="mt-1 text-[10px] font-semibold text-slate-500">With matching signals</p>
+          </div>
+          <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3 sm:col-span-1 xl:col-span-1">
+            <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400"><CalendarClock className="h-3 w-3 text-sky-600" /> Most recent</div>
+            <p className="mt-2 text-[15px] font-black leading-none text-slate-900">{latest ? latest.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—"}</p>
+            <p className="mt-1 text-[10px] font-semibold text-slate-500">{latestCount} signal{latestCount === 1 ? "" : "s"} on latest date</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MiniSparkline({ values, color }: { values: number[]; color: string }) {
+  if (values.length < 2) return <span className="block h-8 w-16" />;
+  const max = Math.max(1, ...values);
+  const d = values.map((value, index) => {
+    const x = 2 + (index / (values.length - 1)) * 70;
+    const y = 27 - (value / max) * 23;
+    return `${index === 0 ? "M" : "L"} ${x} ${y}`;
+  }).join(" ");
+  return (
+    <svg viewBox="0 0 74 31" aria-hidden="true" className="h-8 w-[74px] shrink-0 overflow-visible">
+      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function DetailDrawer({ signal, onClose, onSelectSignal, onSelectCompetitor }: {
+  signal: IntelligenceSignal;
+  onClose: () => void;
+  onSelectSignal?: (type: string) => void;
+  onSelectCompetitor?: (name: string, signalType?: string) => void;
+}) {
+  const color = colorOf(themeOf(signal));
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="intel-development-title" className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6" style={{ background: `linear-gradient(125deg, ${color.soft} 0%, #FFFFFF 66%)` }}>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md px-2 py-1 text-[10px] font-black uppercase tracking-[0.12em]" style={{ background: color.soft, color: color.color }}>{themeOf(signal)}</span>
+              <span className="text-[10px] font-bold text-slate-500">{formatDate(signal.date)}</span>
+              {signal.geography && <span className="rounded-md bg-white/80 px-2 py-1 text-[10px] font-bold text-slate-500">{signal.geography}</span>}
+            </div>
+            <h3 id="intel-development-title" className="mt-3 text-lg font-extrabold leading-snug tracking-tight text-slate-900 sm:text-xl">{signal.title}</h3>
+            <p className="mt-1.5 text-xs font-bold text-slate-500">{signal.company.name}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close development details" className="rounded-lg border border-slate-200 bg-white/80 p-2 text-slate-400 transition hover:text-slate-800"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="space-y-4 px-5 py-5 sm:px-6">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">What happened</p>
+            <p className="mt-1.5 text-sm leading-6 text-slate-700">{signal.summary || "No summary was provided for this signal."}</p>
+          </div>
+          {signal.whyItMatters && <div className="rounded-xl border border-violet-100 bg-violet-50/70 p-4"><p className="text-[10px] font-black uppercase tracking-[0.14em] text-violet-700">Why it matters</p><p className="mt-1.5 text-sm leading-6 text-slate-700">{signal.whyItMatters}</p></div>}
+          {signal.source?.name && <p className="text-[11px] font-semibold text-slate-500">Source: {signal.source.name}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6">
+          <button type="button" onClick={() => { onSelectSignal?.(themeOf(signal)); onClose(); }} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3.5 py-2.5 text-xs font-extrabold text-white transition hover:bg-slate-700">Explore this theme <ArrowUpRight className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => { onSelectCompetitor?.(signal.company.name, themeOf(signal)); onClose(); }} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100">Filter this company</button>
+          {signal.source?.url && <a href={signal.source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100">Open source <ExternalLink className="h-3.5 w-3.5" /></a>}
+          <Link href={`/competitors/${signal.company.slug}`} className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-xs font-extrabold text-violet-700 hover:bg-violet-50">Full profile <ChevronRight className="h-3.5 w-3.5" /></Link>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function ExecutiveBrief({ intelligence, onSelectSignal, onSelectCompetitor }: ExecutiveBriefProps) {
   const [selectedDevelopment, setSelectedDevelopment] = useState<IntelligenceSignal | null>(null);
-  // ── Metrics ─────────────────────────────────────────────────────────────────
-  const metrics: Metric[] = [
-    { label: "Developments", value: intelligence.length,                                            change: "",   positive: false, neutral: true, type: "Expansion", filterType: "All Signals"  },
-    { label: "M&A",          value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "M&A").length,              change: "",   positive: false, neutral: true, type: "M&A"        },
-    { label: "Leadership",   value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Leadership").length,       change: "",   positive: false, neutral: true, type: "Leadership" },
-    { label: "Expansion",    value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Expansion").length,        change: "",   positive: false, neutral: true, type: "Expansion"  },
-    { label: "Product",      value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Product").length,          change: "",   positive: false, neutral: true, type: "Product"    },
-    { label: "Financial",    value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Financial").length,        change: "",   positive: false, neutral: true, type: "Financial" },
-    { label: "Sustain.",     value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Sustainability").length,   change: "",   positive: false, neutral: true, type: "Sustainability" },
-  ];
+  const [trendEnabled, setTrendEnabled] = useState(true);
 
-  // ── Signal Matrix ────────────────────────────────────────────────────────────
-  // Group real intelligence dynamically into themes based on category/type
-  const themeMap = new Map<string, IntelligenceSignal[]>();
-  intelligence.forEach(s => {
-    const themeName = normalizeThemeName(s.category || s.type);
-    if (!themeMap.has(themeName)) themeMap.set(themeName, []);
-    themeMap.get(themeName)!.push(s);
-  });
+  const sortedByDate = useMemo(() => [...intelligence].sort((a, b) => {
+    const aDate = parseSignalDate(a.date)?.getTime() ?? 0;
+    const bDate = parseSignalDate(b.date)?.getTime() ?? 0;
+    return bDate - aDate;
+  }), [intelligence]);
 
-  const activeThemes = Array.from(themeMap.entries())
-    .map(([theme, signals]) => ({
-      theme,
-      implication: CATEGORY_IMPLICATIONS[theme] || "Strategic shifts affecting competitive positioning",
-      activeCount: signals.length,
-      activeCompanies: Array.from(new Set(signals.map(s => s.company?.name ?? (s.company as any)))),
-    }))
-    .sort((a, b) => b.activeCount - a.activeCount) // Sort by most active
-    .slice(0, 4); // Only show top 4 active themes
+  const themeCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    intelligence.forEach((signal) => {
+      const theme = themeOf(signal);
+      counts.set(theme, (counts.get(theme) ?? 0) + 1);
+    });
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [intelligence]);
 
-  // ── Key Developments ─────────────────────────────────────────────────────────
-  const keyDevelopments = intelligence.slice(0, 4);
+  const companies = useMemo(() => {
+    const counts = new Map<string, number>();
+    intelligence.forEach((signal) => counts.set(signal.company.name, (counts.get(signal.company.name) ?? 0) + 1));
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [intelligence]);
+
+  const metrics = useMemo(() => {
+    const calc = (theme: string) => intelligence.filter((signal) => themeOf(signal) === theme).length;
+    return [
+      { label: "All signals", value: intelligence.length, theme: "Other", onClick: () => onSelectSignal?.("All Signals") },
+      { label: "Regulatory", value: calc("Regulation") + calc("Regulatory"), theme: "Regulatory", onClick: () => onSelectSignal?.("Regulation") },
+      { label: "Financial", value: calc("Financial"), theme: "Financial", onClick: () => onSelectSignal?.("Financial") },
+      { label: "M&A", value: calc("M&A"), theme: "M&A", onClick: () => onSelectSignal?.("M&A") },
+      { label: "Leadership", value: calc("Leadership"), theme: "Leadership", onClick: () => onSelectSignal?.("Leadership") },
+      { label: "Product", value: calc("Product"), theme: "Product", onClick: () => onSelectSignal?.("Product") },
+      { label: "Sustainability", value: calc("Sustainability"), theme: "Sustainability", onClick: () => onSelectSignal?.("Sustainability") },
+    ];
+  }, [intelligence, onSelectSignal]);
+
+  const allCompanies = new Set(intelligence.map((signal) => signal.company.name));
+  const recentCount = sortedByDate.filter((signal) => {
+    const date = parseSignalDate(signal.date);
+    return date ? (Date.now() - date.getTime()) <= 7 * 86_400_000 && date.getTime() <= Date.now() : false;
+  }).length;
+
+  const trend = useMemo(() => {
+    const valid = intelligence.map((signal) => ({ signal, date: parseSignalDate(signal.date) }))
+      .filter((item): item is { signal: IntelligenceSignal; date: Date } => Boolean(item.date))
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+    if (!valid.length) return [] as number[];
+    const start = valid[0].date.getTime();
+    const end = valid[valid.length - 1].date.getTime();
+    const span = Math.max(86_400_000, end - start);
+    const count = 8;
+    const buckets = Array.from({ length: count }, () => 0);
+    valid.forEach(({ date }) => {
+      const index = Math.min(count - 1, Math.floor(((date.getTime() - start) / span) * (count - 1)));
+      buckets[index] += 1;
+    });
+    return buckets;
+  }, [intelligence]);
+
+  const topSignal = sortedByDate[0];
+  const peakCompany = companies[0];
+  const trendPath = trend.map((value, index) => {
+    const max = Math.max(1, ...trend);
+    return `${index === 0 ? "M" : "L"} ${18 + (index / Math.max(1, trend.length - 1)) * 104} ${32 - (value / max) * 26}`;
+  }).join(" ");
 
   if (intelligence.length === 0) {
-    return (
-      <div className="text-gray-400 font-medium text-[14px] py-8 text-center">
-        No intelligence matches current filters.
-      </div>
-    );
+    return <div className="rounded-2xl border border-slate-200 bg-white px-5 py-10 text-center text-sm font-semibold text-slate-500">No intelligence matches the current view. Widen the date range or clear a filter to continue.</div>;
   }
 
   return (
-    <div className="flex flex-col gap-5">
-
-      {/* ── Row 1: Metric chips ─────────────────────────────────────────────── */}
-      <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-        {metrics.map((m, idx) => {
-          const c = cfg(m.type);
-          const TrendIcon = m.neutral ? Minus : m.positive ? TrendingUp : TrendingDown;
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+        {metrics.map((metric) => {
+          const color = colorOf(metric.theme);
           return (
-            <motion.button
-              type="button"
-              aria-label={`Filter intelligence by ${m.label}`}
-              title={`Show ${m.value} ${m.label.toLowerCase()} signals`}
-              onClick={() => onSelectSignal?.(m.filterType ?? m.type) }
-              key={m.label}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.04 }}
-              className={cn(
-                "w-full text-left bg-white border rounded-xl px-3 py-3 flex flex-col gap-1 shadow-sm relative overflow-hidden cursor-pointer hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A05AFF] transition-all",
-                c.border
-              )}
-            >
-              {/* Colored top accent bar */}
-              <div className={cn("absolute top-0 left-0 right-0 h-0.5 rounded-t-xl", c.bar)} />
-              <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest leading-tight mt-1">
-                {m.label}
-              </span>
-              <div className="flex items-baseline gap-1">
-                <span className={cn("text-[22px] font-black leading-none", c.text)}>{m.value}</span>
-                {m.change && (
-                  <span className={cn(
-                    "text-[10px] font-bold flex items-center gap-0.5",
-                    m.neutral ? "text-gray-400" : m.positive ? "text-[#1BCFB4]" : "text-[#FE9496]"
-                  )}>
-                    <TrendIcon className="w-2.5 h-2.5" strokeWidth={2.5} />
-                    {m.change}
-                  </span>
-                )}
+            <button key={metric.label} type="button" onClick={metric.onClick} className="group relative min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-3 text-left shadow-[0_1px_3px_rgba(15,23,42,0.035)] transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
+              <span className="absolute inset-x-0 top-0 h-[3px]" style={{ background: color.color }} />
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate text-[9px] font-black uppercase tracking-[0.12em] text-slate-400">{metric.label}</span>
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color.color }} />
               </div>
-            </motion.button>
+              <div className="mt-2 flex items-end justify-between gap-1">
+                <span className="text-[25px] font-black leading-none tracking-tight tabular-nums text-slate-900">{metric.value.toLocaleString()}</span>
+                <MiniSparkline values={trend} color={color.color} />
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold text-slate-500">View signals</span>
+                <ArrowUpRight className="h-3 w-3 text-slate-300 transition group-hover:text-slate-700" />
+              </div>
+            </button>
           );
         })}
       </div>
 
-      {/* ── Row 2: Signals Matrix + Key Developments ────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.85fr)]">
+        <SignalTrendChart signals={intelligence} />
 
-        {/* Executive Signals Table — NO overflow, stacks on mobile */}
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-3 border-b border-gray-100 bg-gradient-to-r from-[#A05AFF]/5 to-transparent flex items-center justify-between">
-            <h3 className="text-[11px] font-black text-[#A05AFF] tracking-widest uppercase flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#A05AFF] animate-pulse" />
-              Executive Signals
-            </h3>
-            <span className="text-[10px] font-bold text-gray-400">{activeThemes.length} active themes</span>
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-700"><Layers3 className="h-4 w-4" /></span>
+                <h3 className="text-sm font-extrabold tracking-tight text-slate-900">Signal mix</h3>
+              </div>
+              <p className="mt-1.5 pl-10 text-[11px] font-medium text-slate-500">Composition of the active intelligence set</p>
+            </div>
+            <span className="rounded-lg bg-violet-50 px-2.5 py-1.5 text-[10px] font-black text-violet-700">{themeCounts.length} themes</span>
           </div>
-
-          {/* Desktop table */}
-          <div className="hidden sm:block">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-gray-100 bg-gray-50/60">
-                  <th className="py-2.5 px-5 text-[10px] font-black text-gray-400 uppercase tracking-widest">Theme</th>
-                  <th className="py-2.5 px-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Competitors Active</th>
-                  <th className="py-2.5 px-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-center w-16">Signals</th>
-                  <th className="py-2.5 px-5 text-[10px] font-black text-gray-400 uppercase tracking-widest">Implication</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {activeThemes.length > 0 ? activeThemes.map((theme, i) => {
-                  const c = cfg(theme.theme);
-                  const maxCount = Math.max(...activeThemes.map(t => t.activeCount), 1);
-                  return (
-                    <tr
-                      key={theme.theme}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`Show all ${theme.activeCount} ${theme.theme} signals`}
-                      onClick={() => onSelectSignal?.(theme.theme)}
-                      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectSignal?.(theme.theme); } }}
-                      className="cursor-pointer hover:bg-violet-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#A05AFF] transition-colors"
-                    >
-                      <td className="py-3 px-5">
-                        <span className={cn("text-[12px] font-extrabold px-2 py-0.5 rounded-md", c.text, c.bg)}>
-                          {theme.theme}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-wrap gap-1">
-                          {theme.activeCompanies.map(company => (
-                            <button
-                              key={company}
-                              type="button"
-                              title={`Show ${theme.theme} signals from ${company}`}
-                              onClick={(event) => { event.stopPropagation(); onSelectCompetitor?.(company, theme.theme); }}
-                              onKeyDown={(event) => event.stopPropagation()}
-                              className="text-[10px] font-semibold text-gray-600 bg-gray-100 hover:bg-violet-100 hover:text-violet-800 px-1.5 py-0.5 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A05AFF]"
-                            >
-                              {company}
-                            </button>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-col items-center gap-1">
-                          <span className={cn("text-[16px] font-black tabular-nums", c.text)}>{theme.activeCount}</span>
-                          {/* Relative activity bar */}
-                          <div className="w-10 h-1 bg-gray-100 rounded-full overflow-hidden">
-                            <div
-                              className={cn("h-full rounded-full", c.bar)}
-                              style={{ width: `${(theme.activeCount / maxCount) * 100}%` }}
-                            />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-5 text-[12px] font-semibold text-gray-600 leading-snug max-w-[200px]">
-                        {theme.implication}
-                      </td>
-                    </tr>
-                  );
-                }) : (
-                  <tr>
-                    <td colSpan={4} className="py-8 text-center text-[13px] font-medium text-gray-400">
-                      No active themes in current dataset.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile — stacked cards (no table, no overflow) */}
-          <div className="sm:hidden divide-y divide-gray-100">
-            {activeThemes.length > 0 ? activeThemes.map((theme) => {
-              const c = cfg(theme.theme);
-              const maxCount = Math.max(...activeThemes.map(t => t.activeCount), 1);
+          <div className="space-y-3 px-5 py-4">
+            {themeCounts.slice(0, 6).map(([theme, count]) => {
+              const color = colorOf(theme);
+              const share = Math.round((count / Math.max(1, intelligence.length)) * 100);
               return (
-                <div
-                  key={theme.theme}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Show ${theme.theme} signals`}
-                  onClick={() => onSelectSignal?.(theme.theme)}
-                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectSignal?.(theme.theme); } }}
-                  className="px-4 py-3 flex flex-col gap-2 cursor-pointer hover:bg-violet-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#A05AFF]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className={cn("text-[12px] font-extrabold px-2 py-0.5 rounded-md", c.text, c.bg)}>
-                      {theme.theme}
+                <button key={theme} type="button" onClick={() => onSelectSignal?.(theme)} className="group block w-full rounded-lg px-2 py-1.5 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: color.color }} />
+                      <span className="truncate text-[11px] font-bold text-slate-700 group-hover:text-slate-950">{theme}</span>
                     </span>
-                    <div className="flex items-center gap-2">
-                      <div className="w-16 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                        <div className={cn("h-full rounded-full", c.bar)} style={{ width: `${(theme.activeCount / maxCount) * 100}%` }} />
-                      </div>
-                      <span className={cn("text-[14px] font-black", c.text)}>{theme.activeCount}</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {theme.activeCompanies.map(company => (
-                      <button
-                        key={company}
-                        type="button"
-                        title={`Show ${theme.theme} signals from ${company}`}
-                        onClick={(event) => { event.stopPropagation(); onSelectCompetitor?.(company, theme.theme); }}
-                        onKeyDown={(event) => event.stopPropagation()}
-                        className="text-[10px] font-semibold text-gray-500 bg-gray-100 hover:bg-violet-100 hover:text-violet-800 px-1.5 py-0.5 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A05AFF]"
-                      >
-                        {company}
-                      </button>
-                    ))}
-                  </div>
-                  {theme.implication && (
-                    <p className="text-[11px] text-gray-500 font-medium leading-snug">{theme.implication}</p>
-                  )}
-                </div>
+                    <span className="shrink-0 text-[11px] font-black tabular-nums text-slate-900">{count} <span className="ml-1 text-[9px] font-bold text-slate-400">{share}%</span></span>
+                  </span>
+                  <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100">
+                    <span className="block h-full rounded-full transition-all duration-500" style={{ width: `${share}%`, backgroundColor: color.color }} />
+                  </span>
+                </button>
               );
-            }) : (
-              <div className="py-6 text-center text-[13px] text-gray-400">No active themes.</div>
-            )}
+            })}
+            {themeCounts.length > 6 && <button type="button" onClick={() => onSelectSignal?.("All Signals")} className="mt-1 flex w-full items-center justify-between rounded-lg border border-dashed border-slate-200 px-3 py-2 text-[10px] font-extrabold text-violet-700 transition hover:border-violet-200 hover:bg-violet-50">Explore all themes <ChevronRight className="h-3.5 w-3.5" /></button>}
           </div>
-        </div>
+        </section>
+      </div>
 
-        {/* Key Developments */}
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-3 border-b border-gray-100 bg-gradient-to-r from-[#4BCBEB]/5 to-transparent">
-            <h4 className="text-[11px] font-black text-[#4BCBEB] uppercase tracking-widest flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4BCBEB]" />
-              Key Developments
-            </h4>
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-700"><Radar className="h-4 w-4" /></span>
+              <div><h3 className="text-sm font-extrabold text-slate-900">Executive signals</h3><p className="mt-0.5 text-[10px] font-medium text-slate-500">Most active themes and the companies involved</p></div>
+            </div>
+            <span className="text-[10px] font-bold text-slate-400">{Math.min(themeCounts.length, 5)} shown</span>
           </div>
-          <div className="divide-y divide-gray-100">
-            {keyDevelopments.map((item) => {
-              const c = cfg(item.type);
+          <div className="divide-y divide-slate-100">
+            {themeCounts.slice(0, 5).map(([theme, count], index) => {
+              const color = colorOf(theme);
+              const themeCompanies = [...new Set(intelligence.filter((signal) => themeOf(signal) === theme).map((signal) => signal.company.name))];
+              const percent = Math.max(5, (count / Math.max(1, themeCounts[0]?.[1] ?? 1)) * 100);
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSelectedDevelopment(item)}
-                  aria-label={`Read key development: ${item.title}`}
-                  className="group w-full text-left flex items-start gap-3 px-4 py-3 hover:bg-sky-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4BCBEB] transition-colors relative"
-                >
-                  <div className={cn("absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full", c.bar)} />
-                  <div className="flex-1 min-w-0 pl-1">
-                    <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-                      <span className="text-[12px] font-extrabold text-gray-900 group-hover:text-[#A05AFF] transition-colors">
-                        {item.company.name}
-                      </span>
-                      <span className={cn("shrink-0 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded", c.text, c.bg)}>
-                        {item.type}
-                      </span>
-                    </div>
-                    <p className="text-[11px] font-semibold text-gray-600 leading-snug line-clamp-2">{item.title}</p>
-                    <span className="text-[10px] font-bold text-gray-400 mt-0.5 block">{item.date}</span>
-                  </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-gray-300 group-hover:text-gray-500 shrink-0 mt-1" />
+                <button key={theme} type="button" onClick={() => onSelectSignal?.(theme)} className="group grid w-full grid-cols-[28px_minmax(0,1fr)_62px] items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 sm:px-5">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg text-[10px] font-black" style={{ backgroundColor: color.soft, color: color.color }}>{String(index + 1).padStart(2, "0")}</span>
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-[12px] font-extrabold text-slate-800 group-hover:text-slate-950">{theme}</span>
+                      <span className="text-[9px] font-bold text-slate-400">{themeCompanies.length} companies</span>
+                    </span>
+                    <span className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <span className="block rounded-full transition-all duration-500" style={{ width: `${percent}%`, backgroundColor: color.color }} />
+                    </span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block text-lg font-black leading-none tabular-nums text-slate-900">{count}</span>
+                    <span className="mt-1 block text-[9px] font-bold uppercase tracking-wider text-slate-400">Signals</span>
+                  </span>
                 </button>
               );
             })}
           </div>
-        </div>
+          {peakCompany && <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3"><Building2 className="h-3.5 w-3.5 text-slate-400" /><span className="text-[10px] font-semibold text-slate-500">Most active:</span><button type="button" onClick={() => onSelectCompetitor?.(peakCompany[0])} className="text-[10px] font-extrabold text-violet-700 hover:underline">{peakCompany[0]}</button><span className="rounded-md bg-white px-2 py-1 text-[9px] font-black text-slate-600 ring-1 ring-slate-200">{peakCompany[1]} signals</span></div>}
+        </section>
 
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-700"><Activity className="h-4 w-4" /></span>
+              <div><h3 className="text-sm font-extrabold text-slate-900">Key developments</h3><p className="mt-0.5 text-[10px] font-medium text-slate-500">Recent changes worth a closer look</p></div>
+            </div>
+            <span className="rounded-lg bg-slate-50 px-2 py-1.5 text-[10px] font-black text-slate-500">{Math.min(4, sortedByDate.length)} latest</span>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {sortedByDate.slice(0, 4).map((signal) => {
+              const color = colorOf(themeOf(signal));
+              return (
+                <button key={signal.id} type="button" onClick={() => setSelectedDevelopment(signal)} className="group flex w-full items-start gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 sm:px-5">
+                  <span className="mt-0.5 h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: color.color }} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider" style={{ backgroundColor: color.soft, color: color.color }}>{themeOf(signal)}</span>
+                      <span className="text-[9px] font-bold text-slate-400">{relativeDate(signal.date)}</span>
+                    </span>
+                    <span className="mt-1.5 block text-[12px] font-extrabold leading-snug text-slate-800 group-hover:text-slate-950">{signal.title}</span>
+                    <span className="mt-1 block text-[10px] font-semibold text-slate-500">{signal.company.name}{signal.geography ? ` · ${signal.geography}` : ""}</span>
+                  </span>
+                  <ArrowUpRight className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-slate-600" />
+                </button>
+              );
+            })}
+          </div>
+        </section>
       </div>
 
-      {selectedDevelopment && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
-          role="presentation"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedDevelopment(null); }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="development-detail-title"
-            className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-sky-50 to-white px-5 py-4 sm:px-6">
-              <div className="min-w-0">
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-sky-600">Key development · {selectedDevelopment.date}</p>
-                <h3 id="development-detail-title" className="mt-1 text-lg font-extrabold leading-snug text-slate-900">{selectedDevelopment.title}</h3>
-                <p className="mt-1 text-sm font-semibold text-slate-500">{selectedDevelopment.company.name} · {selectedDevelopment.type}</p>
-              </div>
-              <button type="button" onClick={() => setSelectedDevelopment(null)} aria-label="Close development details" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="space-y-4 px-5 py-5 sm:px-6">
-              <p className="text-sm leading-6 text-slate-700">{selectedDevelopment.summary || "No summary was provided for this development."}</p>
-              {selectedDevelopment.whyItMatters && (
-                <div className="rounded-xl border border-violet-100 bg-violet-50/60 p-4">
-                  <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-violet-600">Why this matters</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-700">{selectedDevelopment.whyItMatters}</p>
-                </div>
-              )}
-              <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
-                {selectedDevelopment.geography && <span>Geography: {selectedDevelopment.geography}</span>}
-                {selectedDevelopment.businessLine && <span>Business line: {selectedDevelopment.businessLine}</span>}
-                {selectedDevelopment.source?.name && <span>Source: {selectedDevelopment.source.name}</span>}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6">
-              <button type="button" onClick={() => { onSelectSignal?.(selectedDevelopment.type); setSelectedDevelopment(null); }} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-violet-700">
-                Explore {selectedDevelopment.type} signals <ArrowUpRight className="h-3.5 w-3.5" />
-              </button>
-              <button type="button" onClick={() => { onSelectCompetitor?.(selectedDevelopment.company.name); setSelectedDevelopment(null); }} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">
-                <Building2 className="h-3.5 w-3.5" /> Filter {selectedDevelopment.company.name}
-              </button>
-              {selectedDevelopment.source?.url && (
-                <a href={selectedDevelopment.source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">
-                  Open source <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
-              <Link href={`/competitors/${selectedDevelopment.company.slug}`} className="ml-auto inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 hover:bg-white">
-                Full intelligence <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </section>
-        </div>
-      )}
+      {selectedDevelopment && <DetailDrawer signal={selectedDevelopment} onClose={() => setSelectedDevelopment(null)} onSelectSignal={onSelectSignal} onSelectCompetitor={onSelectCompetitor} />}
     </div>
   );
 }
