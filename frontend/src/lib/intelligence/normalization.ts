@@ -78,12 +78,13 @@ export function isWithinTimeFilter(
       const end = new Date(customEndDate + "T23:59:59.999");
       if (!Number.isNaN(end.getTime()) && date > end) return false;
     }
-    return (!customStartDate && !customEndDate) || date <= now;
+    return date <= now;
   }
   const days = timeFilter === "Last 7 Days" ? 7 : timeFilter === "Last 30 Days" ? 30 : timeFilter === "Last 90 Days" ? 90 : null;
   if (days === null) return date <= now;
   const threshold = new Date(now);
   threshold.setDate(threshold.getDate() - days);
+  threshold.setHours(0, 0, 0, 0);
   return date >= threshold && date <= now;
 }
 
