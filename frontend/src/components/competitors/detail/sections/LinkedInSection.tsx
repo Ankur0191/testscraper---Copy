@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   BriefcaseBusiness, CalendarDays, ExternalLink, MapPin, RefreshCw, Search,
-  Sparkles, Users, ArrowUpRight, Linkedin,
+  Sparkles, Users, ArrowUpRight,
 } from "lucide-react";
 import { useHiring } from "@/lib/hooks/useHiring";
 
@@ -70,7 +70,7 @@ export default function LinkedInSection({ competitorId, competitorName, sourceUr
           <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20">
-                <Linkedin className="h-6 w-6" />
+                <BriefcaseBusiness className="h-6 w-6" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
