@@ -152,6 +152,7 @@ function SpinningGlobe({ size = 260 }: { size?: number }) {
 // ── Types ────────────────────────────────────────────────────────────────────
 type NodeData = {
   id: string;
+  slug: string;
   name: string;
   x: number;
   y: number;
@@ -205,7 +206,6 @@ interface CompetitivePulseProps {
   intelligence: IntelligenceSignal[];
   competitors: PulseCompetitor[];
   onSelectCompetitor?: (name: string) => void;
-  onOpenCompetitor?: (slug: string) => void;
   onSelectSignal?: (type: string) => void;
 }
 
@@ -214,7 +214,6 @@ export default function CompetitivePulse({
   intelligence,
   competitors: allCompetitors,
   onSelectCompetitor,
-  onOpenCompetitor,
   onSelectSignal,
 }: CompetitivePulseProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -276,6 +275,7 @@ export default function CompetitivePulse({
   const nodes = useMemo<NodeData[]>(() => {
     const list: NodeData[] = [{
       id: primaryCompetitor.slug,
+      slug: primaryCompetitor.slug,
       name: primaryCompetitor.name,
       x: cx, y: cy, radius: 36,
       isPrimary: true, signalCount: 0, topSignalType: "",
@@ -288,7 +288,7 @@ export default function CompetitivePulse({
       const angle = (pos.angle * Math.PI) / 180;
       const sig = signalMap[comp.slug];
       list.push({
-        id: comp.slug, name: comp.name,
+        id: comp.slug, slug: comp.slug, name: comp.name,
         x: cx + rad * Math.cos(angle),
         y: cy + rad * Math.sin(angle),
         radius: 20 + (sig?.count ?? 0) * 2,
@@ -401,13 +401,13 @@ export default function CompetitivePulse({
             </div>
             <button type="button" onClick={() => setSelectedNodeId(null)} aria-label="Close company details" className="rounded-md px-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700">×</button>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenCompetitor?.(selectedNode.id)}
+          <a
+            href={`/competitors/${encodeURIComponent(selectedNode.slug)}`}
+            aria-label={`Open complete intelligence for ${selectedNode.name}`}
             className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-2.5 py-2 text-[10px] font-bold text-white shadow-sm transition hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
           >
             Open complete intelligence <span aria-hidden="true">↗</span>
-          </button>
+          </a>
         </div>
       )}
 
