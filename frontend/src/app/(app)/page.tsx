@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import IntelHeader from "@/components/intel/IntelHeader";
 import IntelFilters from "@/components/intel/IntelFilters";
 import WhatChanged from "@/components/intel/WhatChanged";
@@ -13,10 +13,99 @@ import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
 import { FilterState, IntelligenceSignal } from "@/lib/types";
 import { MOCK_INTELLIGENCE } from "@/data/mockIntelligence";
 import { fetchAllDevelopments } from "./actions";
-import { useEffect } from "react";
-import type { DevelopmentRow } from "@/lib/supabase/types";
+import { fetchAllCompetitors } from "./competitors/actions";
+import type { CompetitorRow, DevelopmentRow } from "@/lib/supabase/types";
+import { useOrgContext } from "@/lib/context/OrgContext";
+import {
+  inferSignalFunction,
+  isWithinTimeFilter,
+  matchesNormalizedOption,
+  normalizeSearchText,
+  normalizeSignalType,
+  normalizeThemeName,
+} from "@/lib/intelligence/normalization";
+
+type DashboardCompetitor = {
+  id: string;
+  slug: string;
+  name: string;
+  domain?: string | null;
+  logoUrl?: string | null;
+  isPrimary: boolean;
+  isTracked: boolean;
+};
+
+function toDashboardCompetitor(row: Partial<CompetitorRow> & { id: string; slug: string; name: string }): DashboardCompetitor {
+  const extended = row as Partial<CompetitorRow> & { logo_url?: string | null; logoUrl?: string | null };
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    domain: row.domain ?? null,
+    logoUrl: extended.logo_url ?? extended.logoUrl ?? null,
+    isPrimary: Boolean(row.is_primary),
+    isTracked: Boolean(row.is_tracked),
+  };
+}
+
+function slugifyCompany(value: string) {
+  return normalizeSearchText(value).replace(/\s+/g, "-") || "unknown-company";
+}
+
+function detailsString(details: DevelopmentRow["details"], keys: string[]): string | undefined {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return undefined;
+  const record = details as Record<string, unknown>;
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+function signalFromDevelopment(
+  development: DevelopmentRow,
+  competitors: DashboardCompetitor[],
+): IntelligenceSignal {
+  const companyName = development.company_name || "Unknown competitor";
+  const matched = competitors.find((competitor) =>
+    (development.company_id && competitor.id === development.company_id) ||
+    (development.company_id && (competitor as DashboardCompetitor & { externalId?: string }).externalId === development.company_id) ||
+    normalizeSearchText(competitor.name) === normalizeSearchText(companyName)
+  ) ?? MOCK_COMPETITORS.find((competitor) => normalizeSearchText(competitor.name) === normalizeSearchText(companyName));
+
+  const rawType = development.event_type || development.category;
+  const signal: IntelligenceSignal = {
+    id: development.id,
+    company: {
+      name: matched?.name ?? companyName,
+      slug: matched?.slug ?? ("slug" in (matched ?? {}) ? (matched as { slug: string }).slug : slugifyCompany(companyName)),
+    },
+    pillar: development.category || normalizeSignalType(rawType),
+    type: normalizeSignalType(rawType, development.category),
+    category: normalizeThemeName(development.category, rawType),
+    title: development.title,
+    summary: development.summary || "",
+    whyItMatters: development.why_it_matters || undefined,
+    date: new Date(development.published_at || development.created_at).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }),
+    geography: development.geography || undefined,
+    businessLine: development.business_line || undefined,
+    function: detailsString(development.details, ["function", "function_area", "business_function", "department"]),
+    source: {
+      name: development.source_title || development.source_type || "Source not specified",
+      url: development.source_url || undefined,
+      publishedAt: development.published_at || undefined,
+    },
+  };
+  signal.function = inferSignalFunction(signal);
+  return signal;
+}
 
 export default function IntelPage() {
+  const { organizationId } = useOrgContext();
   const [filters, setFilters] = useState<FilterState>({
     competitor: [],
     signal: [],
@@ -25,6 +114,8 @@ export default function IntelPage() {
     function: [],
     time: "Last 90 Days",
   });
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
 
   const [sectionVisibility, setSectionVisibility] = useState({
     brief: true,
@@ -34,59 +125,90 @@ export default function IntelPage() {
     expansion: true,
   });
 
+  const fallbackCompetitors: DashboardCompetitor[] = MOCK_COMPETITORS.map((competitor) => ({
+    id: competitor.id,
+    slug: competitor.slug,
+    name: competitor.name,
+    domain: competitor.domain ?? null,
+    logoUrl: (competitor as typeof competitor & { logoUrl?: string; logo_url?: string }).logoUrl ??
+      (competitor as typeof competitor & { logo_url?: string }).logo_url ?? null,
+    isPrimary: Boolean(competitor.isPrimary),
+    isTracked: Boolean(competitor.isTracked),
+  }));
+  const [trackedCompetitors, setTrackedCompetitors] = useState<DashboardCompetitor[]>(fallbackCompetitors);
   const [allSignals, setAllSignals] = useState<IntelligenceSignal[]>(MOCK_INTELLIGENCE);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     async function loadData() {
       try {
-        const devs = await fetchAllDevelopments();
-        if (devs && devs.length > 0) {
-          const mapped: IntelligenceSignal[] = devs.map(d => ({
-            id: d.id,
-            company: {
-              name: d.company_name,
-              slug: d.company_id,
-            },
-            pillar: d.category,
-            type: d.event_type,
-            category: d.category,
-            title: d.title,
-            summary: d.summary,
-            whyItMatters: d.why_it_matters || undefined,
-            date: new Date(d.published_at || d.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-            geography: d.geography || undefined,
-            businessLine: d.business_line || undefined,
-            source: {
-              name: d.source_title,
-              url: d.source_url,
-              publishedAt: d.published_at,
-            }
-          }));
-          setAllSignals(mapped);
+        const [developmentsResult, competitorsResult] = await Promise.all([
+          fetchAllDevelopments(),
+          fetchAllCompetitors(organizationId),
+        ]);
+
+        if (!active) return;
+        const rows = (competitorsResult ?? []) as CompetitorRow[];
+        const dashboardCompetitors = rows.map((row) => ({
+          ...toDashboardCompetitor(row),
+          externalId: row.external_id ?? undefined,
+        }));
+        if (dashboardCompetitors.length > 0) setTrackedCompetitors(dashboardCompetitors);
+
+        if (developmentsResult && developmentsResult.length > 0) {
+          setAllSignals(developmentsResult.map((development) =>
+            signalFromDevelopment(development, dashboardCompetitors.length > 0 ? dashboardCompetitors : fallbackCompetitors)
+          ));
+        } else {
+          // Empty/unconfigured development tables should not blank a usable demo workspace.
+          setAllSignals(MOCK_INTELLIGENCE);
         }
       } catch (err) {
-        console.error("Failed to fetch developments for intel page, falling back to mock", err);
+        console.error("Failed to fetch intelligence for Intel page; using demo data.", err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
-    loadData();
-  }, []);
+    void loadData();
+    return () => { active = false; };
+  }, [organizationId]);
 
   const filteredIntelligence = useMemo(() => {
     return allSignals.filter((item) => {
-      if (filters.competitor.length > 0 && !filters.competitor.includes(item.company.name)) return false;
-      if (filters.signal.length > 0 && !filters.signal.includes(item.type) && (!item.category || !filters.signal.includes(item.category))) return false;
-      if (filters.geography.length > 0 && item.geography && !filters.geography.includes(item.geography)) return false;
-      if (filters.businessLine.length > 0 && item.businessLine && !filters.businessLine.includes(item.businessLine)) return false;
-      if (filters.function.length > 0 && item.function && !filters.function.includes(item.function)) return false;
+      if (!isWithinTimeFilter(item.date, filters.time, customStartDate, customEndDate)) return false;
+
+      if (filters.competitor.length > 0 && !filters.competitor.some((selected) => {
+        return normalizeSearchText(selected) === normalizeSearchText(item.company.name) ||
+          normalizeSearchText(selected) === normalizeSearchText(item.company.slug);
+      })) return false;
+
+      if (filters.signal.length > 0 && !filters.signal.some((selected) =>
+        matchesNormalizedOption([item.type, item.category, item.pillar, item.title], selected)
+      )) return false;
+
+      if (filters.geography.length > 0 && !filters.geography.some((selected) =>
+        matchesNormalizedOption([item.geography], selected)
+      )) return false;
+
+      if (filters.businessLine.length > 0 && !filters.businessLine.some((selected) =>
+        matchesNormalizedOption([item.businessLine], selected)
+      )) return false;
+
+      if (filters.function.length > 0 && !filters.function.some((selected) =>
+        matchesNormalizedOption([item.function, inferSignalFunction(item)], selected)
+      )) return false;
+
       return true;
     });
-  }, [filters, allSignals]);
+  }, [allSignals, filters, customStartDate, customEndDate]);
+
+  const trackedCompetitorCount = trackedCompetitors.filter((competitor) =>
+    competitor.isTracked && !competitor.isPrimary
+  ).length;
 
   const toggleSection = (id: keyof typeof sectionVisibility) => {
-    setSectionVisibility((prev) => ({ ...prev, [id]: !prev[id] }));
+    setSectionVisibility((previous) => ({ ...previous, [id]: !previous[id] }));
   };
 
   const setAllSections = (isOpen: boolean) => {
@@ -99,13 +221,42 @@ export default function IntelPage() {
     });
   };
 
+  const selectMetric = (metric: "signals" | "competitors" | "themes") => {
+    const target = metric === "competitors" ? "landscape" : metric === "themes" ? "brief" : "feed";
+    setAllSections(true);
+    window.requestAnimationFrame(() => {
+      document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
+  const selectSignal = (type: string) => {
+    const option = normalizeSignalType(type);
+    const filterValue = option === "Product" ? "Product / Service" : option;
+    setFilters((previous) => ({ ...previous, signal: [filterValue] }));
+    setAllSections(true);
+  };
+
   return (
     <div className="flex flex-col min-h-full">
       <IntelHeader
-        timeFilter={filters.time}
-        setTimeFilter={(t) => setFilters(f => ({ ...f, time: t }))}
-        onExpandAll={() => setAllSections(true)}
+        intelligence={filteredIntelligence}
+        competitors={trackedCompetitors}
+        trackedCompetitorCount={trackedCompetitorCount}
+        loading={loading}
+        timeFilter={filters.time ?? "Last 90 Days"}
+        setTimeFilter={(time) => setFilters((previous) => ({ ...previous, time }))}
+        customStartDate={customStartDate}
+        customEndDate={customEndDate}
+        onCustomStartDateChange={setCustomStartDate}
+        onCustomEndDateChange={setCustomEndDate}
+        onMetricClick={selectMetric}
+        onSelectCompetitor={(name) => {
+          setFilters((previous) => ({ ...previous, competitor: [name] }));
+          setAllSections(true);
+        }}
+        onSelectSignal={selectSignal}
         onCollapseAll={() => setAllSections(false)}
+        onExpandAll={() => setAllSections(true)}
       />
       <IntelFilters filters={filters} setFilters={setFilters} />
 
@@ -132,7 +283,7 @@ export default function IntelPage() {
               <div className="hidden sm:flex items-center gap-1.5 text-[10px] font-black text-[#4BCBEB] uppercase tracking-widest bg-[#4BCBEB]/10 px-2.5 py-1 rounded-full">
                 <span>{filteredIntelligence.length}</span>
                 <span className="w-1 h-1 bg-[#4BCBEB] rounded-full mx-0.5" />
-                <span>Developments</span>
+                <span>{loading ? "Loading" : "Developments"}</span>
               </div>
             }
             themeClass="bg-[#4BCBEB]/[0.02] border-[#4BCBEB]/20"
@@ -148,7 +299,7 @@ export default function IntelPage() {
             onToggle={() => toggleSection("landscape")}
             headerRight={
               <div className="hidden sm:flex items-center gap-1.5 text-[10px] font-black text-[#1BCFB4] uppercase tracking-widest bg-[#1BCFB4]/10 px-2.5 py-1 rounded-full">
-                <span>{MOCK_COMPETITORS.length}</span>
+                <span>{trackedCompetitorCount}</span>
                 <span className="w-1 h-1 bg-[#1BCFB4] rounded-full mx-0.5" />
                 <span>Tracked Competitors</span>
               </div>
