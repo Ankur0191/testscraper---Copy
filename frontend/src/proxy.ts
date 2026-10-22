@@ -39,7 +39,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  let response = NextResponse.next({ request });
+  // Forward x-hostname as an incoming request header. Setting it on the
+  // response only makes it visible to the browser, not to headers() in Server Components.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-hostname", request.nextUrl.hostname);
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
 
   // ── 1. Refresh auth session ────────────────────────────────────────────────
   const supabase = createServerClient(
@@ -52,7 +56,8 @@ export async function proxy(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
-          response = NextResponse.next({ request });
+          requestHeaders.set("cookie", request.cookies.toString());
+          response = NextResponse.next({ request: { headers: requestHeaders } });
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
           );
@@ -67,8 +72,6 @@ export async function proxy(request: NextRequest) {
 
   // ── 2. Forward hostname for server-side tenant resolution ─────────────────
   // Server Components read this via headers() to call resolveTenant().
-  response.headers.set("x-hostname", request.nextUrl.hostname);
-
   // ── 3. Auth enforcement ────────────────────────────────────────────────────
   const pathname = request.nextUrl.pathname;
 
