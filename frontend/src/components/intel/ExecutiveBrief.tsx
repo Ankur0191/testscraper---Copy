@@ -5,6 +5,7 @@ import { ChevronRight, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IntelligenceSignal } from "@/lib/types";
 import Link from "next/link";
+import { normalizeSignalType, normalizeThemeName } from "@/lib/intelligence/normalization";
 
 const CATEGORY_IMPLICATIONS: Record<string, string> = {
   "Sustainability": "Assurance and reporting capabilities gaining attention",
@@ -14,6 +15,11 @@ const CATEGORY_IMPLICATIONS: Record<string, string> = {
   "Financial": "Benchmark growth and margin trajectory",
   "Expansion": "Geographical and operational footprint growing",
   "Technology": "Digital delivery and operations restructuring",
+  "Regulatory": "Regulatory and compliance requirements shifting market expectations",
+  "Partnership": "Partners are broadening market reach and service capabilities",
+  "Contract": "New customer commitments may reshape competitive positioning",
+  "Hiring": "Workforce investment points to changing capability demand",
+  "Pricing": "Pricing moves may signal margin or market-position changes",
 };
 
 // ── Color system per signal type ─────────────────────────────────────────────
@@ -39,19 +45,19 @@ export default function ExecutiveBrief({ intelligence }: { intelligence: Intelli
   // ── Metrics ─────────────────────────────────────────────────────────────────
   const metrics: Metric[] = [
     { label: "Developments", value: intelligence.length,                                            change: "+3", positive: true,  type: "Expansion"  },
-    { label: "M&A",          value: intelligence.filter(s => s.type === "M&A").length,              change: "+1", positive: true,  type: "M&A"        },
-    { label: "Leadership",   value: intelligence.filter(s => s.type === "Leadership").length,       change: "→",  positive: false, neutral: true, type: "Leadership" },
-    { label: "Expansion",    value: intelligence.filter(s => s.type === "Expansion").length,        change: "+2", positive: true,  type: "Expansion"  },
-    { label: "Product",      value: intelligence.filter(s => s.type === "Product").length,          change: "+1", positive: true,  type: "Product"    },
-    { label: "Financial",    value: intelligence.filter(s => s.type === "Financial").length,        change: "→",  positive: false, neutral: true, type: "Financial" },
-    { label: "Sustain.",     value: intelligence.filter(s => s.type === "Sustainability").length,   change: "+1", positive: true,  type: "Sustainability" },
+    { label: "M&A",          value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "M&A").length,              change: "+1", positive: true,  type: "M&A"        },
+    { label: "Leadership",   value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Leadership").length,       change: "→",  positive: false, neutral: true, type: "Leadership" },
+    { label: "Expansion",    value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Expansion").length,        change: "+2", positive: true,  type: "Expansion"  },
+    { label: "Product",      value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Product").length,          change: "+1", positive: true,  type: "Product"    },
+    { label: "Financial",    value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Financial").length,        change: "→",  positive: false, neutral: true, type: "Financial" },
+    { label: "Sustain.",     value: intelligence.filter(s => normalizeSignalType(s.type, s.category) === "Sustainability").length,   change: "+1", positive: true,  type: "Sustainability" },
   ];
 
   // ── Signal Matrix ────────────────────────────────────────────────────────────
   // Group real intelligence dynamically into themes based on category/type
   const themeMap = new Map<string, IntelligenceSignal[]>();
   intelligence.forEach(s => {
-    const themeName = s.category || s.type;
+    const themeName = normalizeThemeName(s.category || s.type);
     if (!themeMap.has(themeName)) themeMap.set(themeName, []);
     themeMap.get(themeName)!.push(s);
   });
