@@ -231,10 +231,43 @@ export default function IntelPage() {
   };
 
   const selectSignal = (type: string) => {
-    const option = normalizeSignalType(type);
-    const filterValue = option === "Product" ? "Product / Service" : option;
-    setFilters((previous) => ({ ...previous, signal: [filterValue] }));
+    const normalized = normalizeSignalType(type);
+    const filterValue = type === "All Signals" || type === "Developments"
+      ? ""
+      : normalized === "Product"
+        ? "Product / Service"
+        : normalized;
+    // A drill-down should never inherit unrelated facets and accidentally
+    // produce an empty dashboard. Keep the chosen date window, reset the rest.
+    setFilters((previous) => ({
+      ...previous,
+      competitor: [],
+      signal: filterValue ? [filterValue] : [],
+      geography: [],
+      businessLine: [],
+      function: [],
+    }));
     setAllSections(true);
+    window.requestAnimationFrame(() => {
+      document.getElementById("feed")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
+  const selectCompetitor = (name: string, signalType?: string) => {
+    const normalized = signalType ? normalizeSignalType(signalType) : "";
+    const filterValue = normalized === "Product" ? "Product / Service" : normalized;
+    setFilters((previous) => ({
+      ...previous,
+      competitor: [name],
+      signal: filterValue ? [filterValue] : [],
+      geography: [],
+      businessLine: [],
+      function: [],
+    }));
+    setAllSections(true);
+    window.requestAnimationFrame(() => {
+      document.getElementById("feed")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   };
 
   return (
@@ -251,10 +284,7 @@ export default function IntelPage() {
         onCustomStartDateChange={setCustomStartDate}
         onCustomEndDateChange={setCustomEndDate}
         onMetricClick={selectMetric}
-        onSelectCompetitor={(name) => {
-          setFilters((previous) => ({ ...previous, competitor: [name] }));
-          setAllSections(true);
-        }}
+        onSelectCompetitor={(name) => selectCompetitor(name)}
         onSelectSignal={selectSignal}
         onCollapseAll={() => setAllSections(false)}
         onExpandAll={() => setAllSections(true)}
@@ -271,7 +301,11 @@ export default function IntelPage() {
             onToggle={() => toggleSection("brief")}
             themeClass="bg-[#A05AFF]/[0.02] border-[#A05AFF]/20"
           >
-            <ExecutiveBrief intelligence={filteredIntelligence} />
+            <ExecutiveBrief
+              intelligence={filteredIntelligence}
+              onSelectSignal={selectSignal}
+              onSelectCompetitor={selectCompetitor}
+            />
           </CollapsibleSection>
 
           <CollapsibleSection
