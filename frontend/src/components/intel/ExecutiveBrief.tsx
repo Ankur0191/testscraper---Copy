@@ -267,6 +267,26 @@ export default function ExecutiveBrief({ intelligence, onSelectSignal, onSelectC
     ];
   }, [intelligence, onSelectSignal]);
 
+  const peakCompany = companies[0];
+  const trend = useMemo(() => {
+    const dated = intelligence
+      .map((signal) => parseSignalDate(signal.date))
+      .filter((date): date is Date => Boolean(date))
+      .sort((a, b) => a.getTime() - b.getTime());
+    if (dated.length === 0) return [] as number[];
+
+    const first = dated[0].getTime();
+    const last = dated[dated.length - 1].getTime();
+    const span = Math.max(86_400_000, last - first);
+    const bucketCount = 8;
+    const buckets = Array.from({ length: bucketCount }, () => 0);
+    dated.forEach((date) => {
+      const index = Math.min(bucketCount - 1, Math.floor(((date.getTime() - first) / span) * (bucketCount - 1)));
+      buckets[index] += 1;
+    });
+    return buckets;
+  }, [intelligence]);
+
   if (intelligence.length === 0) {
     return <div className="rounded-2xl border border-slate-200 bg-white px-5 py-10 text-center text-sm font-semibold text-slate-500">No intelligence matches the current view. Widen the date range or clear a filter to continue.</div>;
   }
