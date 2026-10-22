@@ -37,12 +37,12 @@ export function CollapsibleSection({
         onClick={onToggle}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <h2 className="text-[18px] font-extrabold text-gray-900 tracking-tight leading-none group-hover:opacity-75 transition-opacity whitespace-nowrap">
+          <h2 className="font-display text-[17px] font-bold tracking-[-0.025em] text-slate-950 leading-none group-hover:text-slate-700 transition-colors whitespace-nowrap">
             {title}
           </h2>
           {headerRight && <div className="shrink-0">{headerRight}</div>}
           {subtitle && (
-            <p className="text-[12px] font-medium text-gray-500 hidden md:block truncate">
+            <p className="hidden truncate text-[11px] font-medium leading-relaxed text-slate-500 md:block">
               {subtitle}
             </p>
           )}
