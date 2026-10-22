@@ -12,11 +12,13 @@ import CompetitorDetailClient from "@/components/competitors/detail/CompetitorDe
 export default async function CompetitorPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   let databaseCompetitor: ReturnType<typeof dbRowToCompetitor> | null = null;
+  let resolvedOrganizationId: string | null = null;
 
   // Resolve URL slugs to the real workspace row before rendering any sections.
   // Technology and hiring tables key competitor_id as UUID, never as "sgs".
   try {
     const [tenant, supabase] = await Promise.all([resolveTenant(), createServiceRoleClient()]);
+    resolvedOrganizationId = tenant?.id ?? null;
     let query = supabase.from("competitors").select("*").eq("slug", slug);
     if (tenant?.id) query = query.eq("organization_id", tenant.id);
     const { data, error } = await query.limit(1).maybeSingle();
@@ -48,7 +50,11 @@ export default async function CompetitorPage({ params }: { params: Promise<{ slu
         </Link>
       </div>
 
-      <CompetitorDetailClient competitor={competitor} initialIntelligence={intelligence} />
+      <CompetitorDetailClient
+        competitor={competitor}
+        initialIntelligence={intelligence}
+        organizationId={resolvedOrganizationId}
+      />
     </div>
   );
 }
