@@ -92,15 +92,15 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
 
   return (
     <div className={cn(
-      "group relative flex flex-col border-b border-gray-100 last:border-0 transition-all duration-200",
+      "group relative flex flex-col overflow-hidden rounded-xl border transition-all duration-200",
       isExpanded
-        ? "bg-white my-3 rounded-lg shadow-[0_2px_12px_rgba(0,0,0,0.04)] border-transparent z-10"
-        : "bg-white hover:shadow-[0_2px_8px_rgba(0,0,0,0.02)] z-0"
+        ? "my-1 border-violet-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.07)] z-10"
+        : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-[0_4px_14px_rgba(15,23,42,0.045)] z-0"
     )}>
       {/* Background Wash */}
       <div className={cn(
         "absolute inset-0 pointer-events-none transition-colors duration-200",
-        isExpanded ? "rounded-lg" : "",
+        isExpanded ? "" : "",
         theme.wash
       )} />
 
