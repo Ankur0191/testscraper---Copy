@@ -30,6 +30,7 @@ export const SIGNALS = [
 ] as const;
 
 export const GEOGRAPHIES = [
+  "All Geographies",
   "Global",
   "North America",
   "Europe",
