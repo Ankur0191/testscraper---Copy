@@ -60,10 +60,10 @@ function relativeDate(value: string | undefined) {
 type Point = { x: number; y: number; count: number; label: string };
 
 function SignalTrendChart({ signals }: { signals: IntelligenceSignal[] }) {
-  const valid = signals
+  const valid = useMemo(() => signals
     .map((signal) => ({ signal, date: parseSignalDate(signal.date) }))
     .filter((item): item is { signal: IntelligenceSignal; date: Date } => Boolean(item.date))
-    .sort((a, b) => a.date.getTime() - b.date.getTime());
+    .sort((a, b) => a.date.getTime() - b.date.getTime()), [signals]);
 
   const points = useMemo(() => {
     if (valid.length === 0) return [] as Point[];
@@ -87,7 +87,7 @@ function SignalTrendChart({ signals }: { signals: IntelligenceSignal[] }) {
       count: bucket.count,
       label: bucket.date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
     }));
-  }, [signals, valid.length]);
+  }, [valid]);
 
   const path = points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
   const area = points.length ? `${path} L ${points[points.length - 1].x} 128 L ${points[0].x} 128 Z` : "";
@@ -232,7 +232,6 @@ function DetailDrawer({ signal, onClose, onSelectSignal, onSelectCompetitor }: {
 
 export default function ExecutiveBrief({ intelligence, onSelectSignal, onSelectCompetitor }: ExecutiveBriefProps) {
   const [selectedDevelopment, setSelectedDevelopment] = useState<IntelligenceSignal | null>(null);
-  const [trendEnabled, setTrendEnabled] = useState(true);
 
   const sortedByDate = useMemo(() => [...intelligence].sort((a, b) => {
     const aDate = parseSignalDate(a.date)?.getTime() ?? 0;
@@ -267,36 +266,6 @@ export default function ExecutiveBrief({ intelligence, onSelectSignal, onSelectC
       { label: "Sustainability", value: calc("Sustainability"), theme: "Sustainability", onClick: () => onSelectSignal?.("Sustainability") },
     ];
   }, [intelligence, onSelectSignal]);
-
-  const allCompanies = new Set(intelligence.map((signal) => signal.company.name));
-  const recentCount = sortedByDate.filter((signal) => {
-    const date = parseSignalDate(signal.date);
-    return date ? (Date.now() - date.getTime()) <= 7 * 86_400_000 && date.getTime() <= Date.now() : false;
-  }).length;
-
-  const trend = useMemo(() => {
-    const valid = intelligence.map((signal) => ({ signal, date: parseSignalDate(signal.date) }))
-      .filter((item): item is { signal: IntelligenceSignal; date: Date } => Boolean(item.date))
-      .sort((a, b) => a.date.getTime() - b.date.getTime());
-    if (!valid.length) return [] as number[];
-    const start = valid[0].date.getTime();
-    const end = valid[valid.length - 1].date.getTime();
-    const span = Math.max(86_400_000, end - start);
-    const count = 8;
-    const buckets = Array.from({ length: count }, () => 0);
-    valid.forEach(({ date }) => {
-      const index = Math.min(count - 1, Math.floor(((date.getTime() - start) / span) * (count - 1)));
-      buckets[index] += 1;
-    });
-    return buckets;
-  }, [intelligence]);
-
-  const topSignal = sortedByDate[0];
-  const peakCompany = companies[0];
-  const trendPath = trend.map((value, index) => {
-    const max = Math.max(1, ...trend);
-    return `${index === 0 ? "M" : "L"} ${18 + (index / Math.max(1, trend.length - 1)) * 104} ${32 - (value / max) * 26}`;
-  }).join(" ");
 
   if (intelligence.length === 0) {
     return <div className="rounded-2xl border border-slate-200 bg-white px-5 py-10 text-center text-sm font-semibold text-slate-500">No intelligence matches the current view. Widen the date range or clear a filter to continue.</div>;
