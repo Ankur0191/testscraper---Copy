@@ -29,6 +29,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ServerUser } from "@/lib/auth/types";
 import { getInitials } from "@/lib/auth/types";
+import { useNotificationControls } from "@/components/notifications/NotificationCenter";
 
 const W_EXPANDED = 204;
 const W_COLLAPSED = 56;
@@ -161,6 +162,8 @@ export default function Sidebar({
   serverUser?: ServerUser | null;
   mounted?: boolean;
 }) {
+  const { unreadCount, setIsOpen: setNotificationsOpen } = useNotificationControls();
+  const [accountOpen, setAccountOpen] = useState(false);
   const displayName = serverUser?.member?.profile.fullName ?? serverUser?.email ?? "—";
   const displayRole = serverUser?.member?.role ?? "";
   const displayInitials = getInitials(
@@ -389,7 +392,7 @@ export default function Sidebar({
       </div>
 
       {/* Footer */}
-      <div className={cn("border-t border-white/[0.04] shrink-0 bg-[#0A0708]/40", isCollapsed ? "px-2 py-3" : "px-4 py-4")}>
+      <div className={cn("relative border-t border-white/[0.04] shrink-0 bg-[#0A0708]/40", isCollapsed ? "px-2 py-3" : "px-4 py-4")}>
         {!isCollapsed && isEditing && (
           <div className="mb-3 rounded-xl border border-[#FF8A65]/20 bg-[#FF8A65]/5 px-3 py-2.5">
             <div className="flex items-start gap-2.5">
@@ -407,9 +410,13 @@ export default function Sidebar({
         {/* Account */}
         <button
           type="button"
+          onClick={() => setAccountOpen((open) => !open)}
+          aria-label="Open account details"
+          aria-expanded={accountOpen}
           className={cn(
             "w-full flex items-center rounded-2xl transition-colors hover:bg-white/[0.03] mb-2",
-            isCollapsed ? "justify-center h-10" : "px-2 py-2 gap-3"
+            isCollapsed ? "justify-center h-10" : "px-2 py-2 gap-3",
+            accountOpen && "bg-white/[0.05]"
           )}
           title={isCollapsed ? displayName : undefined}
         >
@@ -429,25 +436,53 @@ export default function Sidebar({
           {!isCollapsed && <ChevronRight className="w-4 h-4 text-white/20" />}
         </button>
 
+        {accountOpen && (
+          <div className={cn(
+            "absolute z-[100] w-56 rounded-xl border border-white/10 bg-[#171113] p-3 shadow-2xl",
+            isCollapsed ? "left-14 bottom-20" : "left-4 right-4 bottom-24"
+          )}>
+            <p className="truncate text-[12px] font-extrabold text-white">{displayName}</p>
+            <p className="mt-0.5 text-[10px] text-white/45">{serverUser?.email ?? "Signed-in workspace member"}</p>
+            <p className="mt-2 inline-flex rounded-md bg-white/[0.06] px-2 py-1 text-[10px] font-semibold capitalize text-white/65">
+              {displayRole || "Workspace member"}
+            </p>
+            <div className="mt-3 border-t border-white/10 pt-2">
+              <Link href="/team" onClick={() => setAccountOpen(false)} className="flex items-center justify-between rounded-lg px-2 py-2 text-[11px] font-bold text-white/80 hover:bg-white/[0.06]">
+                Manage workspace <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+              <button type="button" onClick={() => setAccountOpen(false)} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-[10px] font-semibold text-white/45 hover:bg-white/[0.06] hover:text-white/80">
+                Close account card
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center gap-2">
           <button
             type="button"
-            title="Notifications"
+            title={unreadCount > 0 ? `Open notifications · ${unreadCount} unread` : "Open notifications"}
+            aria-label={unreadCount > 0 ? `Open notifications, ${unreadCount} unread` : "Open notifications"}
+            onClick={() => setNotificationsOpen(true)}
             className={cn(
-              "flex items-center rounded-xl text-white/40 hover:bg-white/[0.03] hover:text-white/80 transition-colors",
+              "relative flex items-center rounded-xl text-white/40 hover:bg-white/[0.03] hover:text-white/80 transition-colors",
               isCollapsed ? "justify-center w-full h-10" : "flex-1 h-9 px-3"
             )}
           >
             <Bell className="w-4 h-4" strokeWidth={2} />
-            {!isCollapsed && <span className="ml-2.5 text-[12px] font-medium">Notifications</span>}
+            {unreadCount > 0 && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-violet-400" />}
+            {!isCollapsed && <span className="ml-2.5 text-[12px] font-medium">Notifications{unreadCount > 0 ? ` · ${unreadCount > 99 ? "99+" : unreadCount}` : ""}</span>}
           </button>
 
           <button
             type="button"
-            title="Settings"
+            title={isEditing ? "Finish customizing navigation" : "Customize sidebar navigation"}
+            aria-label={isEditing ? "Finish customizing navigation" : "Customize sidebar navigation"}
+            aria-pressed={isEditing}
+            onClick={() => setIsEditing((editing) => !editing)}
             className={cn(
-              "flex items-center rounded-xl text-white/40 hover:bg-white/[0.03] hover:text-white/80 transition-colors",
-              isCollapsed ? "justify-center w-full h-10 mt-1" : "w-9 h-9 justify-center"
+              "flex items-center rounded-xl transition-colors",
+              isCollapsed ? "justify-center w-full h-10 mt-1" : "w-9 h-9 justify-center",
+              isEditing ? "bg-[#FF8A65] text-white" : "text-white/40 hover:bg-white/[0.03] hover:text-white/80"
             )}
           >
             <Settings className="w-4 h-4" strokeWidth={2} />

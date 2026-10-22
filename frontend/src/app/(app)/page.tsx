@@ -127,6 +127,7 @@ export default function IntelPage() {
   });
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
+  const [globalSearchQuery, setGlobalSearchQuery] = useState("");
 
   const [sectionVisibility, setSectionVisibility] = useState({
     brief: true,
@@ -175,9 +176,29 @@ export default function IntelPage() {
     return () => { active = false; };
   }, [organizationId]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setGlobalSearchQuery(params.get("search") ?? "");
+    const handleGlobalSearch = (event: Event) => {
+      const custom = event as CustomEvent<string>;
+      setGlobalSearchQuery(custom.detail ?? "");
+    };
+    window.addEventListener("rivalmap:global-search", handleGlobalSearch);
+    return () => window.removeEventListener("rivalmap:global-search", handleGlobalSearch);
+  }, []);
+
   const filteredIntelligence = useMemo(() => {
     return allSignals.filter((item) => {
       if (!isWithinTimeFilter(item.date, filters.time, customStartDate, customEndDate)) return false;
+
+      const query = normalizeSearchText(globalSearchQuery);
+      if (query) {
+        const searchable = normalizeSearchText([
+          item.title, item.summary, item.company.name, item.type, item.category,
+          item.pillar, item.geography, item.businessLine, item.source?.name,
+        ].filter(Boolean).join(" "));
+        if (!searchable.includes(query)) return false;
+      }
 
       if (filters.competitor.length > 0 && !filters.competitor.some((selected) => {
         return normalizeSearchText(selected) === normalizeSearchText(item.company.name) ||
@@ -185,7 +206,7 @@ export default function IntelPage() {
       })) return false;
 
       if (filters.signal.length > 0 && !filters.signal.some((selected) =>
-        matchesNormalizedOption([item.type], selected)
+        matchesNormalizedOption([item.type, item.category, item.pillar], selected)
       )) return false;
 
       if (filters.geography.length > 0 && !filters.geography.some((selected) =>
@@ -202,7 +223,7 @@ export default function IntelPage() {
 
       return true;
     });
-  }, [allSignals, filters, customStartDate, customEndDate]);
+  }, [allSignals, filters, customStartDate, customEndDate, globalSearchQuery]);
 
   const trackedCompetitorCount = trackedCompetitors.filter((competitor) =>
     competitor.isTracked && !competitor.isPrimary
@@ -231,10 +252,43 @@ export default function IntelPage() {
   };
 
   const selectSignal = (type: string) => {
-    const option = normalizeSignalType(type);
-    const filterValue = option === "Product" ? "Product / Service" : option;
-    setFilters((previous) => ({ ...previous, signal: [filterValue] }));
+    const normalized = normalizeSignalType(type);
+    const filterValue = type === "All Signals" || type === "Developments"
+      ? ""
+      : normalized === "Product"
+        ? "Product / Service"
+        : normalized;
+    // A drill-down should never inherit unrelated facets and accidentally
+    // produce an empty dashboard. Keep the chosen date window, reset the rest.
+    setFilters((previous) => ({
+      ...previous,
+      competitor: [],
+      signal: filterValue ? [filterValue] : [],
+      geography: [],
+      businessLine: [],
+      function: [],
+    }));
     setAllSections(true);
+    window.requestAnimationFrame(() => {
+      document.getElementById("feed")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
+  const selectCompetitor = (name: string, signalType?: string) => {
+    const normalized = signalType ? normalizeSignalType(signalType) : "";
+    const filterValue = normalized === "Product" ? "Product / Service" : normalized;
+    setFilters((previous) => ({
+      ...previous,
+      competitor: [name],
+      signal: filterValue ? [filterValue] : [],
+      geography: [],
+      businessLine: [],
+      function: [],
+    }));
+    setAllSections(true);
+    window.requestAnimationFrame(() => {
+      document.getElementById("feed")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   };
 
   return (
@@ -244,6 +298,8 @@ export default function IntelPage() {
         competitors={trackedCompetitors}
         trackedCompetitorCount={trackedCompetitorCount}
         loading={loading}
+        filters={filters}
+        onRestoreFilters={setFilters}
         timeFilter={filters.time ?? "Last 90 Days"}
         setTimeFilter={(time) => setFilters((previous) => ({ ...previous, time }))}
         customStartDate={customStartDate}
@@ -251,15 +307,36 @@ export default function IntelPage() {
         onCustomStartDateChange={setCustomStartDate}
         onCustomEndDateChange={setCustomEndDate}
         onMetricClick={selectMetric}
-        onSelectCompetitor={(name) => {
-          setFilters((previous) => ({ ...previous, competitor: [name] }));
-          setAllSections(true);
-        }}
+        onSelectCompetitor={(name, signalType) => selectCompetitor(name, signalType)}
         onSelectSignal={selectSignal}
         onCollapseAll={() => setAllSections(false)}
         onExpandAll={() => setAllSections(true)}
       />
-      <IntelFilters filters={filters} setFilters={setFilters} />
+      {globalSearchQuery && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 bg-violet-50/70 px-5 py-2.5">
+          <p className="text-xs font-semibold text-violet-900">
+            Search results for <span className="font-extrabold">“{globalSearchQuery}”</span>
+            <span className="ml-2 text-violet-600">· {filteredIntelligence.length} matching signals in the active date range</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setGlobalSearchQuery("");
+              window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+              window.dispatchEvent(new CustomEvent("rivalmap:global-search", { detail: "" }));
+            }}
+            className="rounded-lg border border-violet-200 bg-white px-3 py-1.5 text-[11px] font-bold text-violet-700 hover:bg-violet-100"
+          >
+            Clear search
+          </button>
+        </div>
+      )}
+      <IntelFilters
+        filters={filters}
+        setFilters={setFilters}
+        resultCount={filteredIntelligence.length}
+        totalCount={allSignals.length}
+      />
 
       <div className="flex-1 px-4 sm:px-6 py-6 lg:px-8">
         <div className="space-y-3">
@@ -271,7 +348,11 @@ export default function IntelPage() {
             onToggle={() => toggleSection("brief")}
             themeClass="bg-[#A05AFF]/[0.02] border-[#A05AFF]/20"
           >
-            <ExecutiveBrief intelligence={filteredIntelligence} />
+            <ExecutiveBrief
+              intelligence={filteredIntelligence}
+              onSelectSignal={selectSignal}
+              onSelectCompetitor={selectCompetitor}
+            />
           </CollapsibleSection>
 
           <CollapsibleSection
