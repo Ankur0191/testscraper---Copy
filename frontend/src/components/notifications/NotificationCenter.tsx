@@ -139,7 +139,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       // Storage can be unavailable in private browsing; keep the session usable.
     }
     soundEnabledRef.current = saved;
+    // localStorage is browser-only; load the persisted preference after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSoundEnabled(saved);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSoundPreferenceLoaded(true);
   }, []);
 
