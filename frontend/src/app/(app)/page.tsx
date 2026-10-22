@@ -48,6 +48,17 @@ function toDashboardCompetitor(row: Partial<CompetitorRow> & { id: string; slug:
   };
 }
 
+const FALLBACK_COMPETITORS: DashboardCompetitor[] = MOCK_COMPETITORS.map((competitor) => ({
+  id: competitor.id,
+  slug: competitor.slug,
+  name: competitor.name,
+  domain: competitor.domain ?? null,
+  logoUrl: (competitor as typeof competitor & { logoUrl?: string; logo_url?: string }).logoUrl ??
+    (competitor as typeof competitor & { logo_url?: string }).logo_url ?? null,
+  isPrimary: Boolean(competitor.isPrimary),
+  isTracked: Boolean(competitor.isTracked),
+}));
+
 function slugifyCompany(value: string) {
   return normalizeSearchText(value).replace(/\s+/g, "-") || "unknown-company";
 }
@@ -125,17 +136,7 @@ export default function IntelPage() {
     expansion: true,
   });
 
-  const fallbackCompetitors: DashboardCompetitor[] = MOCK_COMPETITORS.map((competitor) => ({
-    id: competitor.id,
-    slug: competitor.slug,
-    name: competitor.name,
-    domain: competitor.domain ?? null,
-    logoUrl: (competitor as typeof competitor & { logoUrl?: string; logo_url?: string }).logoUrl ??
-      (competitor as typeof competitor & { logo_url?: string }).logo_url ?? null,
-    isPrimary: Boolean(competitor.isPrimary),
-    isTracked: Boolean(competitor.isTracked),
-  }));
-  const [trackedCompetitors, setTrackedCompetitors] = useState<DashboardCompetitor[]>(fallbackCompetitors);
+  const [trackedCompetitors, setTrackedCompetitors] = useState<DashboardCompetitor[]>(FALLBACK_COMPETITORS);
   const [allSignals, setAllSignals] = useState<IntelligenceSignal[]>(MOCK_INTELLIGENCE);
   const [loading, setLoading] = useState(true);
 
@@ -158,7 +159,7 @@ export default function IntelPage() {
 
         if (developmentsResult && developmentsResult.length > 0) {
           setAllSignals(developmentsResult.map((development) =>
-            signalFromDevelopment(development, dashboardCompetitors.length > 0 ? dashboardCompetitors : fallbackCompetitors)
+            signalFromDevelopment(development, dashboardCompetitors.length > 0 ? dashboardCompetitors : FALLBACK_COMPETITORS)
           ));
         } else {
           // Empty/unconfigured development tables should not blank a usable demo workspace.
@@ -184,7 +185,7 @@ export default function IntelPage() {
       })) return false;
 
       if (filters.signal.length > 0 && !filters.signal.some((selected) =>
-        matchesNormalizedOption([item.type, item.category, item.pillar, item.title], selected)
+        matchesNormalizedOption([item.type], selected)
       )) return false;
 
       if (filters.geography.length > 0 && !filters.geography.some((selected) =>
