@@ -628,7 +628,7 @@ export default function CompetitivePulse({
 
         {/* Bureau Veritas — center node */}
         {(() => {
-          const bv = nodeMap["bureau-veritas"];
+          const bv = nodeMap[primaryCompetitor.slug];
           if (!bv) return null;
           return (
             <g style={{ cursor: "default" }}>
