@@ -24,6 +24,9 @@ export const SIGNALS = [
   "Partnership",
   "Contract",
   "Regulation",
+  "Sustainability",
+  "Technology",
+  "Pricing",
 ] as const;
 
 export const GEOGRAPHIES = [
