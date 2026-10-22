@@ -188,6 +188,7 @@ export default function ExecutiveBrief({ intelligence, onSelectSignal, onSelectC
                               type="button"
                               title={`Show ${theme.theme} signals from ${company}`}
                               onClick={(event) => { event.stopPropagation(); onSelectCompetitor?.(company, theme.theme); }}
+                              onKeyDown={(event) => event.stopPropagation()}
                               className="text-[10px] font-semibold text-gray-600 bg-gray-100 hover:bg-violet-100 hover:text-violet-800 px-1.5 py-0.5 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A05AFF]"
                             >
                               {company}
@@ -256,6 +257,7 @@ export default function ExecutiveBrief({ intelligence, onSelectSignal, onSelectC
                         type="button"
                         title={`Show ${theme.theme} signals from ${company}`}
                         onClick={(event) => { event.stopPropagation(); onSelectCompetitor?.(company, theme.theme); }}
+                        onKeyDown={(event) => event.stopPropagation()}
                         className="text-[10px] font-semibold text-gray-500 bg-gray-100 hover:bg-violet-100 hover:text-violet-800 px-1.5 py-0.5 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A05AFF]"
                       >
                         {company}
