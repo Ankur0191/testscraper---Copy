@@ -26,7 +26,7 @@ export default function SectionWrapper({
   onDelegate, onChat, onComments, onExport,
 }: Props) {
   return (
-    <section id={id} className="scroll-mt-11">
+    <section id={id} className="scroll-mt-24">
       <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
         {/* Header */}
         <div
