@@ -19,6 +19,7 @@ import HiringSection from "./sections/HiringSection";
 import TechnologySection from "./sections/TechnologySection";
 import LinkedInSection from "./sections/LinkedInSection";
 import type { IntelligenceSignal } from "@/lib/types";
+import { formatPublishedDate, isVerifiedPublicationDateSource } from "@/lib/dateFormat";
 
 import DelegateDialog from "./collaboration/DelegateDialog";
 import ChatDrawer from "./collaboration/ChatDrawer";
@@ -101,23 +102,26 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
 
   // Prefer the normalized news_events feed over mixing every competitive signal into News.
   const newsSignals: IntelligenceSignal[] = safeNewsArticles
-    ? safeNewsArticles.map(article => ({
-        id: article.id,
-        company: { name: competitor.name, slug: competitor.slug },
-        pillar: "News",
-        type: article.category || "News",
-        category: article.category || "News",
-        title: article.title,
-        summary: article.summary ?? "",
-        date: article.publishedAt
-          ? new Date(article.publishedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
-          : "",
-        source: {
-          name: article.source?.title || "News source",
-          url: article.url ?? article.source?.url,
-          publishedAt: article.publishedAt,
-        },
-      }))
+    ? safeNewsArticles.map(article => {
+        const hasVerifiedPublicationDate = Boolean(
+          article.publishedAt && isVerifiedPublicationDateSource(article.dateSource)
+        );
+        return {
+          id: article.id,
+          company: { name: competitor.name, slug: competitor.slug },
+          pillar: "News",
+          type: article.category || "News",
+          category: article.category || "News",
+          title: article.title,
+          summary: article.summary ?? "",
+          date: hasVerifiedPublicationDate ? formatPublishedDate(article.publishedAt) : "Date unavailable",
+          source: {
+            name: article.source?.title || "News source",
+            url: article.url ?? article.source?.url,
+            ...(hasVerifiedPublicationDate && article.publishedAt ? { publishedAt: article.publishedAt } : {}),
+          },
+        };
+      })
     : safeSignals.filter(s =>
         s.pillar?.toLowerCase().includes("news") ||
         s.type?.toLowerCase().includes("news") ||
