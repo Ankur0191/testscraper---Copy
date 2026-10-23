@@ -178,6 +178,7 @@ export type NewsArticleRow = {
   title: string;
   content: string;
   published_at: string;
+  date_source: string | null;
   content_hash: string;
   reliability: number;
   discovered_at: string;
