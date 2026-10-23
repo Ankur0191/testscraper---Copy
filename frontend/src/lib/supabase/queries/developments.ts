@@ -15,6 +15,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, DevelopmentRow, NewsEventRow, NewsArticleRow, CompetitorRow } from "@/lib/supabase/types";
 import type { IntelligenceSignal } from "@/lib/types";
+import { formatPublishedDate, isVerifiedPublicationDateSource } from "@/lib/dateFormat";
 
 type SB = SupabaseClient<Database>;
 
@@ -24,6 +25,11 @@ export function developmentToSignal(
   dev: DevelopmentRow,
   competitorSlug: string = ""
 ): IntelligenceSignal {
+  const details = dev.details && typeof dev.details === "object" && !Array.isArray(dev.details)
+    ? dev.details as Record<string, unknown>
+    : {};
+  const hasVerifiedPublicationDate = isVerifiedPublicationDateSource(details.date_source);
+
   return {
     id: dev.id,
     company: {
@@ -36,15 +42,13 @@ export function developmentToSignal(
     title: dev.title,
     summary: dev.summary,
     whyItMatters: dev.why_it_matters ?? undefined,
-    date: new Date(dev.published_at).toLocaleDateString("en-GB", {
-      day: "2-digit", month: "short", year: "numeric",
-    }),
+    date: hasVerifiedPublicationDate ? formatPublishedDate(dev.published_at) : "Date unavailable",
     geography: dev.geography ?? undefined,
     businessLine: dev.business_line ?? undefined,
     source: {
       name: dev.source_title,
       url: dev.source_url,
-      publishedAt: dev.published_at,
+      ...(hasVerifiedPublicationDate ? { publishedAt: dev.published_at } : {}),
     },
   };
 }
@@ -54,6 +58,10 @@ export function newsEventToSignal(
   article: NewsArticleRow | null,
   competitorSlug: string = ""
 ): IntelligenceSignal {
+  const hasVerifiedPublicationDate = Boolean(
+    article && isVerifiedPublicationDateSource(article.date_source)
+  );
+
   return {
     id: event.id,
     company: {
@@ -65,17 +73,17 @@ export function newsEventToSignal(
     category: event.category,
     title: event.title,
     summary: event.summary,
-    date: article
-      ? new Date(article.published_at).toLocaleDateString("en-GB", {
-          day: "2-digit", month: "short", year: "numeric",
-        })
-      : new Date(event.created_at).toLocaleDateString("en-GB", {
-          day: "2-digit", month: "short", year: "numeric",
-        }),
+    date: hasVerifiedPublicationDate && article
+      ? formatPublishedDate(article.published_at)
+      : "Date unavailable",
     geography: event.geography ?? undefined,
     businessLine: event.business_line ?? undefined,
     source: article
-      ? { name: article.source_name, url: article.article_url, publishedAt: article.published_at }
+      ? {
+          name: article.source_name,
+          url: article.article_url,
+          ...(hasVerifiedPublicationDate ? { publishedAt: article.published_at } : {}),
+        }
       : undefined,
   };
 }

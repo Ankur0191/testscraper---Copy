@@ -15,6 +15,7 @@ import type {
 } from "@/lib/intelligence/types";
 import type { IntelligenceSignal } from "@/lib/types";
 import type { CompetitorRow, DevelopmentRow } from "@/lib/supabase/types";
+import { formatPublishedDate, isVerifiedPublicationDateSource } from "@/lib/dateFormat";
 
 type AnyRow = Record<string, any>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,6 +31,11 @@ function normalizeSourceType(value: unknown): IntelligenceSource["type"] {
 }
 
 function mapSignal(row: DevelopmentRow): IntelligenceSignal {
+  const details = row.details && typeof row.details === "object" && !Array.isArray(row.details)
+    ? row.details as Record<string, unknown>
+    : {};
+  const hasVerifiedPublicationDate = isVerifiedPublicationDateSource(details.date_source);
+
   return {
     id: row.id,
     company: { name: row.company_name, slug: row.company_id },
@@ -39,15 +45,13 @@ function mapSignal(row: DevelopmentRow): IntelligenceSignal {
     title: row.title,
     summary: row.summary,
     whyItMatters: row.why_it_matters || undefined,
-    date: new Date(row.published_at || row.created_at).toLocaleDateString("en-GB", {
-      day: "2-digit", month: "short", year: "numeric",
-    }),
+    date: hasVerifiedPublicationDate ? formatPublishedDate(row.published_at) : "Date unavailable",
     geography: row.geography || undefined,
     businessLine: row.business_line || undefined,
     source: {
       name: row.source_title || row.source_type || "Source not specified",
       url: row.source_url || undefined,
-      publishedAt: row.published_at || undefined,
+      ...(hasVerifiedPublicationDate && row.published_at ? { publishedAt: row.published_at } : {}),
     },
   };
 }
@@ -143,7 +147,9 @@ function mapDatabaseGovernance(
 }
 
 function mapNewsItem(event: AnyRow, article: AnyRow | undefined): NewsItem {
-  const publishedAt = article?.published_at ?? event.created_at ?? undefined;
+  const dateSource = article?.date_source ?? "unknown";
+  const hasVerifiedPublicationDate = isVerifiedPublicationDateSource(dateSource);
+  const publishedAt = hasVerifiedPublicationDate ? article?.published_at : undefined;
   const sourceTitle = article?.source_name ?? "News source";
   return {
     id: event.id,
@@ -151,6 +157,7 @@ function mapNewsItem(event: AnyRow, article: AnyRow | undefined): NewsItem {
     ...(event.summary ? { summary: event.summary } : {}),
     ...(article?.article_url ? { url: article.article_url } : {}),
     ...(publishedAt ? { publishedAt } : {}),
+    dateSource,
     category: event.category || event.event_type || "News",
     source: {
       id: article?.id ?? event.article_id ?? event.id,

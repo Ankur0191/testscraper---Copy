@@ -103,6 +103,8 @@ export type NewsItem = {
   summary?: string;
   url?: string;
   publishedAt?: string;
+  /** Provenance for the publication date; unknown values must not be displayed as source dates. */
+  dateSource?: string;
   category: string;
   highlight?: HighlightMetadata;
   source: IntelligenceSource;
