@@ -17,10 +17,7 @@ import Link from "next/link";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import { COMPETITOR_SLUG_MAP } from "@/data/mockCompetitors";
 
-type SignalTheme = {
-  accent: string;
-  badge: string;
-};
+type SignalTheme = { accent: string; badge: string };
 
 const THEMES: Record<string, SignalTheme> = {
   ma: { accent: "bg-violet-500", badge: "border-violet-200 bg-violet-50 text-violet-700" },
@@ -79,6 +76,10 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
   const theme = getTheme(item.type);
   const sourceUrl = usableExternalUrl(item.source?.url);
   const displayType = formatLabel(item.type);
+  const pillarSlug = item.pillar.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const compData = COMPETITOR_SLUG_MAP.get(item.company.slug);
+  const domain = "domain" in (compData ?? {}) ? (compData as { domain?: string }).domain : undefined;
+  const logoUrl = "logo_url" in (compData ?? {}) ? (compData as { logo_url?: string }).logo_url : undefined;
 
   const buildShareText = () => {
     const profileUrl = typeof window !== "undefined"
@@ -98,9 +99,7 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
   const handleSend = async () => {
     const shareData = {
       title: `${item.company.name}: ${item.title}`,
-      text: [item.summary, item.whyItMatters, sourceUrl ? `Original source: ${sourceUrl}` : ""]
-        .filter(Boolean)
-        .join("\n\n"),
+      text: [item.summary, item.whyItMatters, sourceUrl ? `Original source: ${sourceUrl}` : ""].filter(Boolean).join("\n\n"),
       url: `${window.location.origin}/competitors/${item.company.slug}`,
     };
     try {
@@ -133,33 +132,19 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
     }
   };
 
-  const pillarSlug = item.pillar.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const compData = COMPETITOR_SLUG_MAP.get(item.company.slug);
-  const domain = "domain" in (compData ?? {}) ? (compData as { domain?: string }).domain : undefined;
-  const logoUrl = "logo_url" in (compData ?? {}) ? (compData as { logo_url?: string }).logo_url : undefined;
-
   return (
-    <article
-      className={cn(
-        "group relative overflow-hidden rounded-xl border bg-white transition duration-200",
-        isExpanded
-          ? "border-slate-300 shadow-[0_8px_24px_rgba(15,23,42,0.07)]"
-          : "border-slate-200 hover:border-slate-300 hover:shadow-[0_4px_16px_rgba(15,23,42,0.06)]"
-      )}
-    >
+    <article className={cn(
+      "group relative overflow-hidden rounded-xl border bg-white transition duration-200",
+      isExpanded
+        ? "border-slate-300 shadow-[0_8px_24px_rgba(15,23,42,0.07)]"
+        : "border-slate-200 hover:border-slate-300 hover:shadow-[0_4px_16px_rgba(15,23,42,0.06)]"
+    )}>
       <div className={cn("absolute inset-y-0 left-0 w-1", theme.accent)} />
 
       <div className="grid grid-cols-1 gap-3 py-4 pl-5 pr-4 sm:pl-6 sm:pr-5 md:grid-cols-[minmax(0,1fr)_144px] md:items-center md:gap-6">
         <div className="min-w-0">
           <div className="mb-2.5 flex flex-wrap items-center gap-2">
-            <CompanyLogo
-              name={item.company.name}
-              domain={domain}
-              logoUrl={logoUrl}
-              size={25}
-              compact
-              className="shrink-0"
-            />
+            <CompanyLogo name={item.company.name} domain={domain} logoUrl={logoUrl} size={25} compact className="shrink-0" />
             <span className="text-[12px] font-bold tracking-tight text-slate-800">{item.company.name}</span>
             <span className={cn("inline-flex items-center rounded-md border px-2 py-1 text-[9px] font-extrabold uppercase tracking-[0.08em]", theme.badge)}>
               {displayType}
@@ -187,29 +172,16 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsExpanded(value => !value)}
-            aria-expanded={isExpanded}
-            className="block w-full text-left outline-offset-4"
-          >
-            <h3 className="mb-1.5 text-[15px] font-bold leading-snug tracking-[-0.015em] text-slate-950 sm:text-base">
-              {item.title}
-            </h3>
-            {item.summary && (
-              <p className="max-w-4xl text-[12px] font-medium leading-[1.65] text-slate-500 line-clamp-2">
-                {item.summary}
-              </p>
-            )}
+          <button type="button" onClick={() => setIsExpanded(value => !value)} aria-expanded={isExpanded} className="block w-full text-left outline-offset-4">
+            <h3 className="mb-1.5 text-[15px] font-bold leading-snug tracking-[-0.015em] text-slate-950 sm:text-base">{item.title}</h3>
+            {item.summary && <p className="max-w-4xl text-[12px] font-medium leading-[1.65] text-slate-500 line-clamp-2">{item.summary}</p>}
           </button>
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 md:flex-col md:items-end md:justify-center md:border-0 md:pt-0">
           <div className="min-w-0 md:text-right">
             <div className="text-[12px] font-bold tabular-nums text-slate-700">{item.date || "Date unavailable"}</div>
-            <div className="mt-1 text-[10px] font-medium text-slate-400">
-              {item.geography || item.pillar || "Competitive intelligence"}
-            </div>
+            <div className="mt-1 text-[10px] font-medium text-slate-400">{item.geography || item.pillar || "Competitive intelligence"}</div>
           </div>
           <button
             type="button"
@@ -225,13 +197,7 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
 
       <AnimatePresence initial={false}>
         {isExpanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden"
-          >
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
             <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-5 sm:px-6">
               <div className="space-y-4">
                 {item.whyItMatters && (
@@ -244,128 +210,53 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
                   </div>
                 )}
 
-                {item.implication && (
-                  <p className="text-[12px] font-medium leading-5 text-slate-600">
-                    <span className="font-bold text-slate-800">Implication:</span> {item.implication}
-                  </p>
-                )}
+                {item.implication && <p className="text-[12px] font-medium leading-5 text-slate-600"><span className="font-bold text-slate-800">Implication:</span> {item.implication}</p>}
 
                 <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3 lg:grid-cols-4">
-                  {item.businessLine && (
-                    <div className="min-w-0">
-                      <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Business line</p>
-                      <p className="text-[12px] font-semibold text-slate-700">{item.businessLine}</p>
-                    </div>
-                  )}
-                  {item.geography && (
-                    <div className="min-w-0">
-                      <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Geography</p>
-                      <p className="text-[12px] font-semibold text-slate-700">{item.geography}</p>
-                    </div>
-                  )}
-                  {item.pillar && (
-                    <div className="min-w-0">
-                      <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Pillar</p>
-                      <p className="text-[12px] font-semibold text-slate-700">{formatLabel(item.pillar)}</p>
-                    </div>
-                  )}
-                  {item.source?.publishedAt && (
-                    <div className="min-w-0">
-                      <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Source date</p>
-                      <p className="text-[12px] font-semibold text-slate-700">{item.source.publishedAt}</p>
-                    </div>
-                  )}
+                  {item.businessLine && <div className="min-w-0"><p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Business line</p><p className="text-[12px] font-semibold text-slate-700">{item.businessLine}</p></div>}
+                  {item.geography && <div className="min-w-0"><p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Geography</p><p className="text-[12px] font-semibold text-slate-700">{item.geography}</p></div>}
+                  {item.pillar && <div className="min-w-0"><p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Pillar</p><p className="text-[12px] font-semibold text-slate-700">{formatLabel(item.pillar)}</p></div>}
+                  {item.source?.publishedAt && <div className="min-w-0"><p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Source date</p><p className="text-[12px] font-semibold text-slate-700">{item.source.publishedAt}</p></div>}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
                   {sourceUrl ? (
-                    <a
-                      href={sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-violet-600 px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
-                    >
-                      Read original source
-                      <ExternalLink className="h-3.5 w-3.5" />
+                    <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-violet-600 px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600">
+                      Read original source <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   ) : (
-                    <span className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[11px] font-semibold text-slate-400" title="No verified article URL is available">
-                      Original source unavailable
-                    </span>
+                    <span className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[11px] font-semibold text-slate-400" title="No verified article URL is available">Original source unavailable</span>
                   )}
 
-                  <Link
-                    href={`/competitors/${item.company.slug}`}
-                    className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-                  >
-                    <Building2 className="h-3.5 w-3.5 text-violet-600" />
-                    Company overview
-                    <ArrowUpRight className="h-3 w-3 text-slate-400" />
+                  <Link href={`/competitors/${item.company.slug}`} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100">
+                    <Building2 className="h-3.5 w-3.5 text-violet-600" /> Company overview <ArrowUpRight className="h-3 w-3 text-slate-400" />
                   </Link>
-
-                  <Link
-                    href={`/competitors/${item.company.slug}?pillar=${pillarSlug}`}
-                    className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-                  >
-                    Explore {displayType}
-                    <ArrowUpRight className="h-3 w-3 text-slate-400" />
+                  <Link href={`/competitors/${item.company.slug}?pillar=${pillarSlug}`} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100">
+                    Explore {displayType} <ArrowUpRight className="h-3 w-3 text-slate-400" />
                   </Link>
-
                   <span className="hidden h-6 w-px bg-slate-200 md:inline-block" />
-
-                  <button
-                    type="button"
-                    onClick={() => { setIsDiscussionOpen(open => !open); setActionFeedback(""); }}
-                    aria-expanded={isDiscussionOpen}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-bold text-slate-500 transition hover:bg-white hover:text-slate-900"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    {isDiscussionOpen ? "Close discussion" : "Discuss"}
+                  <button type="button" onClick={() => { setIsDiscussionOpen(open => !open); setActionFeedback(""); }} aria-expanded={isDiscussionOpen} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-bold text-slate-500 transition hover:bg-white hover:text-slate-900">
+                    <MessageSquare className="h-3.5 w-3.5" /> {isDiscussionOpen ? "Close discussion" : "Discuss"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleSend()}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-bold text-slate-500 transition hover:bg-white hover:text-slate-900"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Send / Share
+                  <button type="button" onClick={() => void handleSend()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-bold text-slate-500 transition hover:bg-white hover:text-slate-900">
+                    <Send className="h-3.5 w-3.5" /> Send / Share
                   </button>
                 </div>
 
                 {isDiscussionOpen && (
                   <div className="rounded-xl border border-violet-100 bg-violet-50/70 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <h4 className="text-[12px] font-extrabold text-slate-900">Discussion brief</h4>
-                        <p className="mt-0.5 text-[11px] text-slate-500">Add a question or takeaway and copy it with the source citation.</p>
-                      </div>
+                      <div><h4 className="text-[12px] font-extrabold text-slate-900">Discussion brief</h4><p className="mt-0.5 text-[11px] text-slate-500">Add a question or takeaway and copy it with the source citation.</p></div>
                       <span className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-violet-700">Draft only</span>
                     </div>
-                    <textarea
-                      value={discussionNote}
-                      onChange={event => setDiscussionNote(event.target.value)}
-                      placeholder="What should the team investigate or decide next?"
-                      rows={3}
-                      className="mt-3 w-full resize-y rounded-lg border border-violet-100 bg-white px-3 py-2 text-[12px] text-slate-700 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
-                    />
+                    <textarea value={discussionNote} onChange={event => setDiscussionNote(event.target.value)} placeholder="What should the team investigate or decide next?" rows={3} className="mt-3 w-full resize-y rounded-lg border border-violet-100 bg-white px-3 py-2 text-[12px] text-slate-700 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100" />
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[10px] text-slate-500">Includes the title, summary, date, source URL and profile link.</p>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyDiscussion()}
-                        className="rounded-lg bg-violet-600 px-3 py-2 text-[11px] font-bold text-white transition hover:bg-violet-700"
-                      >
-                        Copy discussion brief
-                      </button>
+                      <button type="button" onClick={() => void handleCopyDiscussion()} className="rounded-lg bg-violet-600 px-3 py-2 text-[11px] font-bold text-white transition hover:bg-violet-700">Copy discussion brief</button>
                     </div>
                   </div>
                 )}
-
-                {actionFeedback && (
-                  <p role="status" className="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
-                    {actionFeedback}
-                  </p>
-                )}
+                {actionFeedback && <p role="status" className="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">{actionFeedback}</p>}
               </div>
             </div>
           </motion.div>
