@@ -45,6 +45,51 @@ export type TechSummary = {
 
 type ObsPartial = Pick<TechnologyObservationRow, "id" | "asset_id" | "observed_at" | "reachable">;
 
+const ID_FILTER_BATCH_SIZE = 100;
+const ROW_PAGE_SIZE = 1000;
+
+function chunkIds(ids: string[], size = ID_FILTER_BATCH_SIZE): string[][] {
+  const batches: string[][] = [];
+  for (let index = 0; index < ids.length; index += size) {
+    batches.push(ids.slice(index, index + size));
+  }
+  return batches;
+}
+
+/**
+ * PostgREST sends .in() values as URL query parameters. Sending hundreds of UUIDs
+ * in one request can exceed proxy/request-line limits and return HTTP 400.
+ * Batch ID filters and page each batch so large competitors stay queryable.
+ */
+async function fetchAllRowsForIdBatches<Row>(
+  ids: string[],
+  queryPage: (
+    batchIds: string[],
+    from: number,
+    to: number,
+  ) => Promise<{ data: Row[] | null; error: { message: string } | null }>,
+): Promise<{ data: Row[]; error: string | null }> {
+  if (ids.length === 0) return { data: [], error: null };
+
+  const results = await Promise.all(chunkIds(ids).map(async batchIds => {
+    const batchRows: Row[] = [];
+    for (let from = 0; ; from += ROW_PAGE_SIZE) {
+      const { data, error } = await queryPage(batchIds, from, from + ROW_PAGE_SIZE - 1);
+      if (error) return { data: [] as Row[], error: error.message };
+
+      const page = (data ?? []) as Row[];
+      batchRows.push(...page);
+      if (page.length < ROW_PAGE_SIZE) break;
+    }
+    return { data: batchRows, error: null as string | null };
+  }));
+
+  const failed = results.find(result => result.error);
+  if (failed?.error) return { data: [], error: failed.error };
+
+  return { data: results.flatMap(result => result.data), error: null };
+}
+
 /**
  * Fetch full technology stack for a competitor.
  */
@@ -68,17 +113,21 @@ export async function getTechStackForCompetitor(
   const assetIds = assets.map(a => a.id);
   const assetMap = new Map<string, TechnologyAssetRow>(assets.map(a => [a.id, a]));
 
-  // 2. Get recent observations per asset
-  const { data: rawObs, error: obsErr } = await supabase
-    .from("technology_observations")
-    .select("id, asset_id, observed_at, reachable")
-    .in("asset_id", assetIds)
-    .eq("reachable", true)
-    .order("observed_at", { ascending: false })
-    .limit(assetIds.length * 5);
+  // 2. Get observations in bounded batches. A single IN clause for hundreds of
+  // assets can produce an oversized URL and fail with "400 Bad Request".
+  const observationResult = await fetchAllRowsForIdBatches<ObsPartial>(
+    assetIds,
+    async (ids, from, to) => await supabase
+      .from("technology_observations")
+      .select("id, asset_id, observed_at, reachable")
+      .in("asset_id", ids)
+      .eq("reachable", true)
+      .order("observed_at", { ascending: false })
+      .range(from, to),
+  );
 
-  if (obsErr) return { data: null, error: obsErr.message };
-  const observations = (rawObs as ObsPartial[] | null) ?? [];
+  if (observationResult.error) return { data: null, error: observationResult.error };
+  const observations = observationResult.data;
 
   // Get latest observation id per asset
   const latestObsIdByAsset = new Map<string, string>();
@@ -93,25 +142,36 @@ export async function getTechStackForCompetitor(
   const latestObsIds = [...latestObsIdByAsset.values()];
   if (latestObsIds.length === 0) return { data: null, error: null };
 
-  // 3. Get detections for the latest observations
-  const { data: rawDets, error: detErr } = await supabase
-    .from("technology_detections")
-    .select("*")
-    .in("observation_id", latestObsIds)
-    .order("confidence", { ascending: false });
+  // 3. Fetch detections in bounded observation-ID batches too.
+  const detectionResult = await fetchAllRowsForIdBatches<TechnologyDetectionRow>(
+    latestObsIds,
+    async (ids, from, to) => await supabase
+      .from("technology_detections")
+      .select("*")
+      .in("observation_id", ids)
+      .order("confidence", { ascending: false })
+      .range(from, to),
+  );
 
-  if (detErr) return { data: null, error: detErr.message };
-  const detections = (rawDets as TechnologyDetectionRow[] | null) ?? [];
+  if (detectionResult.error) return { data: null, error: detectionResult.error };
+  const detections = detectionResult.data;
 
-  // 4. Get recent change events (last 30 days)
+  // 4. Get recent change events (last 30 days) with the same bounded batching.
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: rawChanges } = await supabase
-    .from("technology_change_events")
-    .select("*")
-    .in("asset_id", assetIds)
-    .gte("detected_at", thirtyDaysAgo)
-    .order("detected_at", { ascending: false });
-  const changes = (rawChanges as TechnologyChangeEventRow[] | null) ?? [];
+  const changeResult = await fetchAllRowsForIdBatches<TechnologyChangeEventRow>(
+    assetIds,
+    async (ids, from, to) => await supabase
+      .from("technology_change_events")
+      .select("*")
+      .in("asset_id", ids)
+      .gte("detected_at", thirtyDaysAgo)
+      .order("detected_at", { ascending: false })
+      .range(from, to),
+  );
+  // Change events are an optional enhancement; the current technology stack can
+  // still render if this secondary query is temporarily unavailable.
+  if (changeResult.error) console.warn("[technology] Change history unavailable:", changeResult.error);
+  const changes = changeResult.data;
 
   // Build tech stack — deduplicate by technology+category, keep highest confidence
   const stackMap = new Map<string, TechStackEntry>();
