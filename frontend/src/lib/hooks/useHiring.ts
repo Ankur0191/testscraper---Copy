@@ -22,6 +22,62 @@ type UseHiringResult = {
   reload: () => Promise<void>;
 };
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function firstText(...values: unknown[]): string | null {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return null;
+}
+
+/**
+ * Browser session caches survive deploys. Normalize their payload at the hook
+ * boundary so an older/partial cached object cannot crash the entire section
+ * when a field like title or location has the wrong shape.
+ */
+export function normalizeHiringJobs(value: unknown): HiringJobDisplay[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((item, index) => {
+    const row = asRecord(item);
+    if (!row) return [];
+
+    const firstSeenAt = firstText(row.firstSeenAt, row.first_seen_at, row.created_at)
+      ?? new Date(0).toISOString();
+    const lastSeenAt = firstText(row.lastSeenAt, row.last_seen_at, row.updated_at)
+      ?? firstSeenAt;
+    const id = firstText(row.id, row.external_job_id) ?? `legacy-hiring-row-${index}`;
+    const title = firstText(row.title) ?? "Untitled role";
+    const applicantCount = typeof row.applicantCount === "number"
+      ? row.applicantCount
+      : typeof row.applicant_count === "number" ? row.applicant_count : null;
+
+    return [{
+      id,
+      title,
+      location: firstText(row.location),
+      employmentType: firstText(row.employmentType, row.employment_type),
+      workArrangement: firstText(row.workArrangement, row.work_arrangement),
+      postedAt: firstText(row.postedAt, row.posted_at),
+      postedText: firstText(row.postedText, row.posted_text),
+      applicantCount,
+      canonicalUrl: firstText(row.canonicalUrl, row.canonical_url),
+      companyName: firstText(row.companyName, row.company_name),
+      sourceType: firstText(row.sourceType, row.source_type) ?? "unknown",
+      isActive: typeof row.isActive === "boolean"
+        ? row.isActive
+        : typeof row.is_active === "boolean" ? row.is_active : false,
+      firstSeenAt,
+      lastSeenAt,
+    }];
+  });
+}
+
 export function useHiring(
   competitorId: string | null,
   organizationIdOverride?: string | null,
@@ -29,9 +85,10 @@ export function useHiring(
   const { organizationId: contextOrganizationId } = useOrgContext();
   const organizationId = organizationIdOverride !== undefined ? organizationIdOverride : contextOrganizationId;
   const cacheKey = organizationId && competitorId ? `hiring:${organizationId}:${competitorId}` : "";
-  const cachedAtMount = cacheKey ? readClientCache<HiringJobDisplay[]>(cacheKey) : null;
+  const cachedAtMount = cacheKey ? readClientCache<unknown>(cacheKey) : null;
+  const normalizedAtMount = normalizeHiringJobs(cachedAtMount?.value);
 
-  const [jobs, setJobs] = useState<HiringJobDisplay[]>(() => cachedAtMount?.value ?? []);
+  const [jobs, setJobs] = useState<HiringJobDisplay[]>(() => normalizedAtMount);
   const [loading, setLoading] = useState(() => !cachedAtMount);
   const [refreshing, setRefreshing] = useState(() => Boolean(cachedAtMount));
   const [realtimeConnected, setRealtimeConnected] = useState(false);
@@ -42,7 +99,9 @@ export function useHiring(
   if (!supabaseRef.current && SUPABASE_CONFIGURED) supabaseRef.current = createClient();
 
   const load = useCallback(async () => {
-    const cached = cacheKey ? readClientCache<HiringJobDisplay[]>(cacheKey) : null;
+    const cachedEntry = cacheKey ? readClientCache<unknown>(cacheKey) : null;
+    const cachedJobs = normalizeHiringJobs(cachedEntry?.value);
+    const cached = cachedEntry ? { ...cachedEntry, value: cachedJobs } : null;
     if (!supabaseRef.current) {
       setError("Supabase is not configured for this deployment.");
       setLoading(false);
@@ -61,7 +120,7 @@ export function useHiring(
     setRefreshing(Boolean(cached));
 
     try {
-      const nextJobs = await fetchClientCached(cacheKey, async () => {
+      const nextJobs = await fetchClientCached<unknown>(cacheKey, async () => {
         const result = await getHiringJobsForCompetitor(
           supabaseRef.current!,
           organizationId,
@@ -71,7 +130,7 @@ export function useHiring(
         if (result.error) throw new Error(result.error);
         return result.data;
       });
-      setJobs(nextJobs);
+      setJobs(normalizeHiringJobs(nextJobs));
       setError(null);
     } catch (caught) {
       // Keep the last successful cache visible during transient failures.
@@ -84,9 +143,10 @@ export function useHiring(
   }, [cacheKey, organizationId, competitorId]);
 
   useEffect(() => {
-    const cached = cacheKey ? readClientCache<HiringJobDisplay[]>(cacheKey) : null;
-    if (cached) {
-      setJobs(cached.value);
+    const cachedEntry = cacheKey ? readClientCache<unknown>(cacheKey) : null;
+    const cachedJobs = normalizeHiringJobs(cachedEntry?.value);
+    if (cachedEntry) {
+      setJobs(cachedJobs);
       setLoading(false);
       setRefreshing(true);
     } else {
