@@ -3,15 +3,15 @@
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
-  { id: "overview",   label: "Overview" },
+  { id: "overview", label: "Overview" },
   { id: "governance", label: "Governance" },
-  { id: "news",       label: "News" },
-  { id: "ma",         label: "M&A" },
-  { id: "linkedin",   label: "LinkedIn" },
-  { id: "hiring",     label: "Hiring" },
-  { id: "expansion",  label: "Expansion" },
+  { id: "news", label: "News" },
+  { id: "ma", label: "M&A" },
+  { id: "linkedin", label: "LinkedIn" },
+  { id: "hiring", label: "Hiring" },
+  { id: "expansion", label: "Expansion" },
   { id: "financials", label: "Financials" },
-  { id: "reports",    label: "Reports" },
+  { id: "reports", label: "Reports" },
 ];
 
 type Props = {
@@ -20,27 +20,36 @@ type Props = {
 
 export default function SectionNavbar({ activeSection }: Props) {
   const handleNav = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
-    <div className="sticky top-0 z-30 bg-white border-b border-gray-200 shrink-0">
-      <div className="flex items-center overflow-x-auto scrollbar-hide px-6 lg:px-10 h-11">
-        {SECTIONS.map(s => (
+    <nav
+      aria-label="Competitor sections"
+      className="sticky top-0 z-30 shrink-0 border-b border-slate-200 bg-white shadow-[0_2px_5px_rgba(15,23,42,0.025)]"
+    >
+      <div className="scrollbar-hide flex h-12 items-center gap-1 overflow-x-auto px-4 sm:px-6 lg:px-10">
+        {SECTIONS.map(section => (
           <button
-            key={s.id}
-            onClick={() => handleNav(s.id)}
+            key={section.id}
+            type="button"
+            onClick={() => handleNav(section.id)}
+            aria-current={activeSection === section.id ? "location" : undefined}
             className={cn(
-              "shrink-0 px-4 h-full flex items-center text-[13px] cursor-pointer transition-colors whitespace-nowrap border-b-2",
-              activeSection === s.id
-                ? "border-[#A05AFF] text-[#A05AFF] font-bold"
-                : "border-transparent text-gray-500 hover:text-gray-800 font-semibold"
+              "relative inline-flex h-full shrink-0 items-center px-3 text-[12px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-[13px]",
+              activeSection === section.id ? "text-violet-700" : "text-slate-500 hover:text-slate-900",
             )}
           >
-            {s.label}
+            {section.label}
+            <span
+              className={cn(
+                "absolute inset-x-3 bottom-0 h-[2px] rounded-t-full transition-colors sm:inset-x-4",
+                activeSection === section.id ? "bg-violet-600" : "bg-transparent",
+              )}
+            />
           </button>
         ))}
       </div>
-    </div>
+    </nav>
   );
 }
