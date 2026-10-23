@@ -13,6 +13,7 @@ import {
   Link2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatPublishedDate } from "@/lib/dateFormat";
 import Link from "next/link";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import { COMPETITOR_SLUG_MAP } from "@/data/mockCompetitors";
@@ -216,7 +217,7 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
                   {item.businessLine && <div className="min-w-0"><p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Business line</p><p className="text-[12px] font-semibold text-slate-700">{item.businessLine}</p></div>}
                   {item.geography && <div className="min-w-0"><p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Geography</p><p className="text-[12px] font-semibold text-slate-700">{item.geography}</p></div>}
                   {item.pillar && <div className="min-w-0"><p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Pillar</p><p className="text-[12px] font-semibold text-slate-700">{formatLabel(item.pillar)}</p></div>}
-                  {item.source?.publishedAt && <div className="min-w-0"><p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Source date</p><p className="text-[12px] font-semibold text-slate-700">{item.source.publishedAt}</p></div>}
+                  {item.source?.publishedAt && <div className="min-w-0"><p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.1em] text-slate-400">Source date</p><p className="text-[12px] font-semibold text-slate-700">{formatPublishedDate(item.source.publishedAt)}</p></div>}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
