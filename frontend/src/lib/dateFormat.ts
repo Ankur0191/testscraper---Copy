@@ -6,6 +6,7 @@ const VERIFIED_PUBLICATION_DATE_SOURCES = new Set([
   "visible_text",
   "listing_text",
   "api_supplied",
+  "rss",
 ]);
 
 /** Returns true only when a timestamp was derived from publication evidence. */
