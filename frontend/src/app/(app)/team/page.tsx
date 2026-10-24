@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  UserPlus, Crown, Shield, User, Eye, Loader2,
+  UserPlus, Crown, Shield, User, Eye,
   Check, X, Mail, Trash2, Clock, Lock,
   ChevronDown, ChevronUp, BarChart3, Newspaper,
   Building2, Briefcase, Tag, Globe, FileText, Users,
@@ -405,7 +405,7 @@ export default function TeamPage() {
                 disabled={inviting || !inviteEmail.trim()}
                 className="flex items-center gap-2 px-5 py-3 bg-[#A05AFF] text-white text-[13px] font-bold rounded-xl hover:bg-[#A05AFF]/90 transition-all disabled:opacity-50 shadow-sm whitespace-nowrap"
               >
-                {inviting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+                {inviting ? <RivalMapLoader variant="inline" title="Sending invitation" /> : <UserPlus className="w-4 h-4" />}
                 Send Invite
               </button>
             </div>
