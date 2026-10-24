@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   Building2, Globe, TrendingUp, Newspaper,
   BarChart2, Users, Briefcase, Link2,
-  ChevronRight, ChevronLeft, Check, X, Loader2
+  ChevronRight, ChevronLeft, Check, X
 } from "lucide-react";
 
 interface OnboardingData {
