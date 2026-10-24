@@ -1,739 +1,1364 @@
 "use client";
 
-import { useState, type ElementType, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Activity,
-  ArrowDownRight,
+  AlertCircle,
   ArrowUpRight,
+  BarChart3,
   Building2,
-  CircleDollarSign,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Clock3,
+  Cpu,
+  Database,
   Download,
-  FileCheck,
+  ExternalLink,
+  FileText,
   Globe2,
+  Handshake,
+  Layers,
   Leaf,
-  Link2,
-  MonitorSmartphone,
-  Network,
-  RefreshCw,
-  SearchX,
+  Loader2,
+  MapPin,
+  Pencil,
+  Plus,
+  Save,
   Share2,
   ShieldCheck,
   Sparkles,
   Target,
+  Trash2,
   Users,
+  X,
+  CircleDollarSign,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { TIME_FILTERS } from "@/lib/constants";
-import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
+import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
+import { useOrgContext } from "@/lib/context/OrgContext";
 
 // -----------------------------------------------------------------------------
-// DATA SHAPE
+// A real Business Model Canvas: live company evidence + workspace-owned edits.
+// All automatically generated statements are tied to records queried from
+// Supabase. Analyst edits are stored separately and never mutate intelligence.
 // -----------------------------------------------------------------------------
 
-type Partner = {
+type BlockId =
+  | "key_partners"
+  | "key_activities"
+  | "key_resources"
+  | "value_propositions"
+  | "customer_relationships"
+  | "channels"
+  | "customer_segments"
+  | "cost_structure"
+  | "revenue_streams";
+
+type CanvasItem = {
+  id: string;
+  text: string;
+  source: string;
+  sourceUrl?: string | null;
+  tag?: string;
+  publishedAt?: string | null;
+};
+
+type CanvasCustomizations = {
+  version: 1;
+  edits: Record<string, string>;
+  removed: string[];
+  added: Partial<Record<BlockId, CanvasItem[]>>;
+};
+
+type Competitor = {
+  id: string;
+  organization_id: string;
   name: string;
-  type: string;
-  reason: string;
-  change: "New" | "Expanding" | "Stable" | "Watch";
+  slug: string;
+  domain: string | null;
+  description: string | null;
+  website: string | null;
+  is_primary: boolean;
+  is_tracked: boolean;
+  revenue: string | null;
+  revenue_raw: number | null;
+  employees: string | null;
+  employees_raw: number | null;
+  growth: string | null;
+  core_business: string[] | null;
+  key_markets: string[] | null;
+  external_id: string | null;
 };
 
-type Segment = {
-  label: string;
-  value: number;
-  color: string;
-  trend: string;
+type QueryResult = { rows: any[]; count: number; error: string | null };
+
+type EvidenceBundle = {
+  developments: QueryResult;
+  newsEvents: QueryResult;
+  newsArticles: QueryResult;
+  financialFacts: QueryResult;
+  financialSegments: QueryResult;
+  financialGuidance: QueryResult;
+  financialCommentary: QueryResult;
+  jobs: QueryResult;
+  assets: QueryResult;
+  findings: QueryResult;
+  facilities: QueryResult;
+  equipment: QueryResult;
+  executives: QueryResult;
+  board: QueryResult;
+  shareholders: QueryResult;
+  notifications: QueryResult;
 };
 
-type Resource = {
-  value: string;
-  label: string;
-  trend: string;
+type BlockMeta = {
+  id: BlockId;
+  title: string;
+  prompt: string;
+  accent: string;
+  icon: LucideIcon;
 };
 
-type ActivityItem = {
-  icon: ElementType;
-  label: string;
+const BLOCKS: BlockMeta[] = [
+  { id: "key_partners", title: "Key Partners", prompt: "Who helps this business deliver value?", accent: "#7C3AED", icon: Handshake },
+  { id: "key_activities", title: "Key Activities", prompt: "What does the company do to deliver its promise?", accent: "#2563EB", icon: Activity },
+  { id: "key_resources", title: "Key Resources", prompt: "Which people, assets and capabilities make it possible?", accent: "#0F766E", icon: Building2 },
+  { id: "value_propositions", title: "Value Propositions", prompt: "What value does it promise customers?", accent: "#7C3AED", icon: Sparkles },
+  { id: "customer_relationships", title: "Customer Relationships", prompt: "How does it acquire, serve and retain customers?", accent: "#D97706", icon: Users },
+  { id: "channels", title: "Channels", prompt: "How does it reach and serve the market?", accent: "#0284C7", icon: Globe2 },
+  { id: "customer_segments", title: "Customer Segments", prompt: "Who does the business serve?", accent: "#DB2777", icon: Target },
+  { id: "cost_structure", title: "Cost Structure", prompt: "Which costs are explicitly recorded?", accent: "#DC2626", icon: CircleDollarSign },
+  { id: "revenue_streams", title: "Revenue Streams", prompt: "How does it capture value and earn revenue?", accent: "#059669", icon: BarChart3 },
+];
+
+const EMPTY_CUSTOMIZATIONS: CanvasCustomizations = {
+  version: 1,
+  edits: {},
+  removed: [],
+  added: {},
 };
 
-type CanvasData = {
-  summary: { diff: string; investing: string; revenue: string };
-  partners: Partner[];
-  activities: ActivityItem[];
-  resources: Resource[];
-  valueProps: { headline: string; capabilities: string[] };
-  relationships: { metric: string; label: string; insight: string };
-  channels: { metric: string; label: string; mix: { label: string; pct: number }[] };
-  segments: Segment[];
-  costs: Segment[];
-  revenue: { total: string; trend: string; breakdown: Segment[]; history: number[] };
-};
+const EMPTY_RESULT: QueryResult = { rows: [], count: 0, error: null };
 
-/**
- * UI layer only.
- * Keep the existing CANVAS_DB values as your current local/mock source.
- * Replace this object with verified Supabase-backed data when the data layer is ready.
- */
-const CANVAS_DB: Record<string, CanvasData> = {
-  "bureau-veritas": {
-    summary: {
-      diff: "Dominant in Marine and Building/Infra, rapidly pivoting to ESG assurance.",
-      investing: "Digital twin analytics and building lifecycle management SaaS.",
-      revenue: "Testing (35%), Inspection (40%), Certification (25%).",
-    },
-    partners: [
-      { name: "Dassault Systèmes", type: "Tech Alliance", reason: "Digital twin integration", change: "Expanding" },
-      { name: "Cornis", type: "Acquisition", reason: "Wind blade AI analytics", change: "New" },
-      { name: "Optel Group", type: "Strategic", reason: "Supply chain traceability", change: "Stable" },
-    ],
-    activities: [
-      { icon: FileCheck, label: "Tech Inspection" },
-      { icon: Leaf, label: "ESG Audits" },
-      { icon: Globe2, label: "Ship Classing" },
-    ],
-    resources: [
-      { value: "82K+", label: "Experts", trend: "↑ 4%" },
-      { value: "400+", label: "Laboratories", trend: "Stable" },
-      { value: "€300M", label: "R&D", trend: "↑ 12%" },
-    ],
-    valueProps: {
-      headline: "Global Heritage & Engineering Depth",
-      capabilities: ["Risk Reduction", "ESG Leadership", "Asset Lifecycle Mgmt"],
-    },
-    relationships: { metric: "85%", label: "Multi-year B2B", insight: "High public sector trust" },
-    channels: { metric: "140", label: "Countries", mix: [{ label: "Direct", pct: 60 }, { label: "JVs", pct: 25 }, { label: "Digital", pct: 15 }] },
-    segments: [
-      { label: "Marine/Offshore", value: 30, color: "#A05AFF", trend: "↑ 3%" },
-      { label: "Building/Infra", value: 30, color: "#1BCFB4", trend: "↑ 5%" },
-      { label: "Agri-Food", value: 20, color: "#4BCBEB", trend: "Stable" },
-      { label: "Consumer", value: 20, color: "#FE9496", trend: "↓ 1%" },
-    ],
-    costs: [
-      { label: "Experts", value: 50, color: "#FE9496", trend: "↑ 5%" },
-      { label: "Labs", value: 20, color: "#F5A623", trend: "↓ 2%" },
-      { label: "Digital R&D", value: 15, color: "#4BCBEB", trend: "↑ 18%" },
-      { label: "Travel", value: 15, color: "#A05AFF", trend: "↓ 4%" },
-    ],
-    revenue: {
-      total: "€5.8B",
-      trend: "↑ 8%",
-      history: [4.2, 4.5, 4.8, 5.2, 5.8],
-      breakdown: [
-        { label: "Inspection", value: 40, color: "#A05AFF", trend: "↑ 4%" },
-        { label: "Testing", value: 35, color: "#4BCBEB", trend: "↑ 12%" },
-        { label: "Certification", value: 25, color: "#1BCFB4", trend: "↑ 8%" },
-      ],
-    },
-  },
-  sgs: {
-    summary: {
-      diff: "Global volume leader driven by diversified testing and aggressive M&A roll-ups.",
-      investing: "Cybersecurity, life sciences, and automated environmental testing.",
-      revenue: "Testing (45%), Inspection (30%), Certification (25%).",
-    },
-    partners: [
-      { name: "Microsoft", type: "Tech Alliance", reason: "Cloud data security", change: "Expanding" },
-      { name: "SGS & Co", type: "Joint Venture", reason: "Industrial packaging", change: "Stable" },
-    ],
-    activities: [
-      { icon: Activity, label: "Volume Testing" },
-      { icon: Building2, label: "M&A Integration" },
-      { icon: Network, label: "Supply Chain" },
-    ],
-    resources: [
-      { value: "98K+", label: "Employees", trend: "↑ 2%" },
-      { value: "2.6K", label: "Labs", trend: "↑ 5%" },
-      { value: "€400M", label: "Capex", trend: "Stable" },
-    ],
-    valueProps: {
-      headline: "Absolute Independence & Market Dominance",
-      capabilities: ["Premium Technical Expertise", "Global Footprint", "Speed"],
-    },
-    relationships: { metric: "92%", label: "Key Accounts", insight: "Deep integration via API" },
-    channels: { metric: "Global", label: "Network", mix: [{ label: "Direct", pct: 70 }, { label: "Acquired", pct: 20 }, { label: "Digital", pct: 10 }] },
-    segments: [
-      { label: "Life Sciences", value: 35, color: "#A05AFF", trend: "↑ 8%" },
-      { label: "Industrial", value: 25, color: "#1BCFB4", trend: "Stable" },
-      { label: "Consumer", value: 20, color: "#4BCBEB", trend: "↓ 2%" },
-      { label: "Natural Res.", value: 20, color: "#FE9496", trend: "↑ 1%" },
-    ],
-    costs: [
-      { label: "Personnel", value: 52, color: "#FE9496", trend: "↑ 4%" },
-      { label: "Labs", value: 30, color: "#F5A623", trend: "Stable" },
-      { label: "M&A", value: 10, color: "#4BCBEB", trend: "↑ 12%" },
-      { label: "Digital", value: 8, color: "#A05AFF", trend: "↑ 5%" },
-    ],
-    revenue: {
-      total: "€6.6B",
-      trend: "↑ 4%",
-      history: [5.8, 6.0, 6.1, 6.4, 6.6],
-      breakdown: [
-        { label: "Testing", value: 45, color: "#A05AFF", trend: "↑ 5%" },
-        { label: "Inspection", value: 30, color: "#4BCBEB", trend: "Stable" },
-        { label: "Certification", value: 25, color: "#1BCFB4", trend: "↑ 2%" },
-      ],
-    },
-  },
-  intertek: {
-    summary: {
-      diff: "Consumer goods powerhouse with industry-leading margins via ATIQ software ecosystem.",
-      investing: "Proprietary SaaS (Alchemy, Inlight) for sticky compliance training.",
-      revenue: "Products (60%), Trade (20%), Resources (20%).",
-    },
-    partners: [
-      { name: "Alchemy Systems", type: "Acquisition", reason: "Workforce training SaaS", change: "New" },
-      { name: "Roamler", type: "Strategic", reason: "Crowdsourced audits", change: "Expanding" },
-    ],
-    activities: [
-      { icon: Users, label: "Consumer Testing" },
-      { icon: MonitorSmartphone, label: "SaaS Dev" },
-      { icon: ShieldCheck, label: "Fast Audits" },
-    ],
-    resources: [
-      { value: "44K", label: "Employees", trend: "Stable" },
-      { value: "1K", label: "Labs", trend: "Stable" },
-      { value: "Proprietary", label: "ATIQ SaaS", trend: "↑ 22%" },
-    ],
-    valueProps: {
-      headline: "Speed to Market & Operational Excellence",
-      capabilities: ["Total Quality Assurance", "Cost Efficiency", "SaaS Ecosystem"],
-    },
-    relationships: { metric: "75%", label: "SaaS Tied", insight: "Extremely high switching costs" },
-    channels: { metric: "SaaS", label: "Led", mix: [{ label: "Direct", pct: 40 }, { label: "Software", pct: 50 }, { label: "JVs", pct: 10 }] },
-    segments: [
-      { label: "Consumer Goods", value: 60, color: "#A05AFF", trend: "↑ 2%" },
-      { label: "Energy", value: 20, color: "#1BCFB4", trend: "↑ 6%" },
-      { label: "Agri", value: 20, color: "#4BCBEB", trend: "Stable" },
-    ],
-    costs: [
-      { label: "Personnel", value: 45, color: "#FE9496", trend: "↓ 2%" },
-      { label: "SaaS R&D", value: 25, color: "#F5A623", trend: "↑ 25%" },
-      { label: "Labs", value: 20, color: "#4BCBEB", trend: "Stable" },
-      { label: "Facilities", value: 10, color: "#A05AFF", trend: "↓ 5%" },
-    ],
-    revenue: {
-      total: "£3.3B",
-      trend: "↑ 5%",
-      history: [2.8, 2.9, 3.0, 3.1, 3.3],
-      breakdown: [
-        { label: "Products", value: 60, color: "#A05AFF", trend: "↑ 6%" },
-        { label: "Trade", value: 20, color: "#4BCBEB", trend: "Stable" },
-        { label: "Resources", value: 20, color: "#1BCFB4", trend: "↑ 3%" },
-      ],
-    },
-  },
-};
-
-// -----------------------------------------------------------------------------
-// VISUAL PRIMITIVES
-// -----------------------------------------------------------------------------
-
-function DonutChart({ data, size = 100, strokeWidth = 15 }: { data: Segment[]; size?: number; strokeWidth?: number }) {
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  let offset = 0;
-
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0 -rotate-90">
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        fill="none"
-        stroke="#EEF0F4"
-        strokeWidth={strokeWidth}
-      />
-      {data.map((item) => {
-        const length = (item.value / 100) * circumference;
-        const element = (
-          <circle
-            key={item.label}
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke={item.color}
-            strokeWidth={strokeWidth}
-            strokeDasharray={`${length} ${circumference}`}
-            strokeDashoffset={-offset}
-            strokeLinecap="round"
-            className="transition-all duration-500"
-          />
-        );
-        offset += length;
-        return element;
-      })}
-    </svg>
-  );
+function safeUrl(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const normalized = value.trim();
+  return /^https?:\/\//i.test(normalized) ? normalized : null;
 }
 
-function Trend({ value }: { value: string }) {
-  const positive = value.includes("↑") || value.includes("New") || value.includes("Expanding");
-  const negative = value.includes("↓");
-  const Icon = positive ? ArrowUpRight : negative ? ArrowDownRight : null;
-
-  if (!Icon) return <span className="text-[10px] font-semibold text-slate-400">{value}</span>;
-
-  return (
-    <span className={cn("inline-flex items-center gap-0.5 text-[10px] font-bold", positive ? "text-[#159C86]" : "text-[#E77777]")}>
-      <Icon className="h-3 w-3" strokeWidth={2.5} />
-      {value.replace(/[↑↓]/g, "").trim()}
-    </span>
-  );
-}
-
-function SectionHeader({ title, icon: Icon }: { title: string; icon: ElementType }) {
-  return (
-    <div className="flex items-center gap-2.5 border-b border-slate-100 px-5 py-3">
-      <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-[#A05AFF]">
-        <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
-      </div>
-      <h3 className="font-display text-[14px] font-bold tracking-tight text-slate-900">{title}</h3>
-    </div>
-  );
-}
-
-function MiniMetric({ value, label, trend }: { value: string; label: string; trend?: string }) {
-  return (
-    <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
-      <div className="flex items-end justify-between gap-2">
-        <span className="font-display text-[19px] font-extrabold tracking-tight text-slate-950">{value}</span>
-        {trend && <Trend value={trend} />}
-      </div>
-      <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</div>
-    </div>
-  );
-}
-
-function VisualCard({ title, icon: Icon, children, className }: { title: string; icon: ElementType; children: ReactNode; className?: string }) {
-  return (
-    <section className={cn("min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]", className)}>
-      <SectionHeader title={title} icon={Icon} />
-      <div className="min-h-0 p-4">{children}</div>
-    </section>
-  );
-}
-
-// -----------------------------------------------------------------------------
-// CANVAS BLOCKS
-// -----------------------------------------------------------------------------
-
-function Partners({ data }: { data: CanvasData }) {
-  if (!data.partners.length) {
-    return <EmptyState />;
+function profileUrl(company: Competitor): string | null {
+  const direct = safeUrl(company.website);
+  if (direct) return direct;
+  if (company.domain && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(company.domain)) {
+    return "https://" + company.domain;
   }
-
-  return (
-    <div className="flex h-full flex-col justify-between gap-4">
-      <div className="relative flex min-h-[190px] items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_center,rgba(160,90,255,0.10),transparent_65%)]">
-        <div className="absolute h-36 w-36 rounded-full border border-violet-100" />
-        <div className="absolute h-24 w-24 rounded-full border border-violet-100" />
-        <div className="relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-violet-300 bg-white shadow-[0_0_0_8px_rgba(160,90,255,0.07)]">
-          <Network className="h-6 w-6 text-[#A05AFF]" />
-        </div>
-        {data.partners.slice(0, 3).map((partner, index) => {
-          const positions = [
-            "left-[10%] top-[18%]",
-            "right-[9%] top-[18%]",
-            "bottom-[11%] left-1/2 -translate-x-1/2",
-          ];
-          return (
-            <div key={partner.name} className={cn("absolute w-[84px] text-center", positions[index])}>
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-violet-100 bg-white shadow-sm">
-                {index === 0 ? <Link2 className="h-4 w-4 text-[#A05AFF]" /> : index === 1 ? <Building2 className="h-4 w-4 text-[#1BCFB4]" /> : <ShieldCheck className="h-4 w-4 text-[#4BCBEB]" />}
-              </div>
-              <div className="mt-1.5 truncate text-[10px] font-bold text-slate-700">{partner.name}</div>
-              <Trend value={partner.change} />
-            </div>
-          );
-        })}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <MiniMetric value={`${data.partners.length}`} label="Verified relationships" />
-        <MiniMetric value={`${data.partners.filter((p) => p.change === "New" || p.change === "Expanding").length}`} label="Active changes" />
-      </div>
-    </div>
-  );
+  return null;
 }
 
-function Activities({ data }: { data: CanvasData }) {
+function asText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (Array.isArray(value)) return value.map(asText).filter(Boolean).join(", ");
+  if (typeof value === "object") return "";
+  return String(value).trim();
+}
+
+function normalizedList(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.map(asText).filter(Boolean))];
+}
+
+function queryResult(result: any): QueryResult {
+  if (!result) return { ...EMPTY_RESULT, error: "No response" };
+  return {
+    rows: Array.isArray(result.data) ? result.data : [],
+    count: typeof result.count === "number" ? result.count : (Array.isArray(result.data) ? result.data.length : 0),
+    error: result.error?.message ?? null,
+  };
+}
+
+async function runQuery(query: any): Promise<QueryResult> {
+  try {
+    return queryResult(await query);
+  } catch (error) {
+    return {
+      rows: [],
+      count: 0,
+      error: error instanceof Error ? error.message : "Unknown data-source error",
+    };
+  }
+}
+
+function makeItem(
+  id: string,
+  text: unknown,
+  source: string,
+  sourceUrl?: unknown,
+  tag = "EVIDENCE",
+  publishedAt?: unknown
+): CanvasItem | null {
+  const value = asText(text);
+  if (!value) return null;
+  return {
+    id,
+    text: value,
+    source,
+    sourceUrl: safeUrl(sourceUrl),
+    tag,
+    publishedAt: asText(publishedAt) || null,
+  };
+}
+
+function addItem(
+  target: CanvasItem[],
+  id: string,
+  text: unknown,
+  source: string,
+  sourceUrl?: unknown,
+  tag = "EVIDENCE",
+  publishedAt?: unknown
+) {
+  const next = makeItem(id, text, source, sourceUrl, tag, publishedAt);
+  if (next && !target.some((item) => item.id === next.id)) target.push(next);
+}
+
+function formatMetric(value: unknown, unit?: unknown): string {
+  const text = asText(value);
+  if (!text) return "";
+  const suffix = asText(unit);
+  const numeric = Number(text);
+  const display = Number.isFinite(numeric)
+    ? new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(numeric)
+    : text;
+  return suffix ? display + " " + suffix : display;
+}
+
+function parseCustomizations(value: unknown): CanvasCustomizations {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { ...EMPTY_CUSTOMIZATIONS, edits: {}, removed: [], added: {} };
+  }
+  const raw = value as Partial<CanvasCustomizations>;
+  const added: Partial<Record<BlockId, CanvasItem[]>> = {};
+  for (const block of BLOCKS) {
+    const list = raw.added?.[block.id];
+    added[block.id] = Array.isArray(list)
+      ? list.filter((entry): entry is CanvasItem => !!entry && typeof entry.id === "string" && typeof entry.text === "string")
+      : [];
+  }
+  const edits = raw.edits && typeof raw.edits === "object" && !Array.isArray(raw.edits) ? raw.edits : {};
+  const removed = Array.isArray(raw.removed) ? raw.removed.filter((id): id is string => typeof id === "string") : [];
+  return { version: 1, edits: edits as Record<string, string>, removed, added };
+}
+
+function getRows(bundle: EvidenceBundle, key: keyof EvidenceBundle): any[] {
+  return bundle[key]?.rows ?? [];
+}
+
+function getCount(bundle: EvidenceBundle, key: keyof EvidenceBundle): number {
+  return bundle[key]?.count ?? getRows(bundle, key).length;
+}
+
+function buildCanvasBlocks(company: Competitor, bundle: EvidenceBundle): Record<BlockId, CanvasItem[]> {
+  const blocks: Record<BlockId, CanvasItem[]> = {
+    key_partners: [],
+    key_activities: [],
+    key_resources: [],
+    value_propositions: [],
+    customer_relationships: [],
+    channels: [],
+    customer_segments: [],
+    cost_structure: [],
+    revenue_streams: [],
+  };
+
+  const website = profileUrl(company);
+  const businessLines = normalizedList(company.core_business);
+  const markets = normalizedList(company.key_markets);
+  const developments = getRows(bundle, "developments");
+  const articleById = new Map<string, any>(getRows(bundle, "newsArticles").map((article: any) => [article.id, article]));
+  const eventItems = getRows(bundle, "newsEvents").map((event: any) => {
+    const article = articleById.get(event.article_id);
+    return {
+      ...event,
+      title: event.title || article?.title,
+      summary: event.summary || article?.content,
+      source_title: article?.source_name || event.source_title || "News article",
+      source_url: article?.article_url || event.source_url || null,
+      published_at: article?.published_at || event.published_at || event.created_at,
+      id: event.id || event.article_id,
+    };
+  });
+  const eventsById = new Map<string, any>();
+  [...developments, ...eventItems].forEach((event: any) => {
+    const id = asText(event.id) || [event.company_id, event.title].join(":");
+    if (!eventsById.has(id)) eventsById.set(id, event);
+  });
+  const events = [...eventsById.values()];
+  const findings = getRows(bundle, "findings");
+  const assets = getRows(bundle, "assets");
+  const jobs = getRows(bundle, "jobs");
+  const facilities = getRows(bundle, "facilities");
+  const equipment = getRows(bundle, "equipment");
+  const executives = getRows(bundle, "executives");
+  const board = getRows(bundle, "board");
+  const shareholders = getRows(bundle, "shareholders");
+  const financialFacts = getRows(bundle, "financialFacts");
+  const financialSegments = getRows(bundle, "financialSegments");
+  const financialGuidance = getRows(bundle, "financialGuidance");
+  const financialCommentary = getRows(bundle, "financialCommentary");
+  const notifications = getRows(bundle, "notifications");
+
+  const partnershipPattern = /partner|alliance|joint venture|acqui|merger|contract|supplier|collaborat|agreement|customer win|award|distribution deal/i;
+  const relationshipPattern = /customer|client|contract|agreement|partner|renewal|service|support|account|customer win|award|loyalty|retention|demand/i;
+  const valuePattern = /new service|new product|launch|expand|expansion|capabilit|certification|innovation|digital|sustainab|solution|accredit|regulatory|growth|results/i;
+  const costPattern = /cost|expense|capex|opex|capital expenditure|operating expenditure|labor cost|personnel cost|research and development|r&d|investment spend/i;
+  const revenuePattern = /revenue|sales|turnover|net sales|segment sales|organic growth|service income/i;
+
+  // Key partners — only explicit relationship signals and identified suppliers.
+  events.filter((row: any) => partnershipPattern.test([row.event_type, row.category, row.title, row.summary].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.key_partners,
+      "event-partner:" + asText(row.id),
+      asText(row.title) + (asText(row.summary) ? " — " + asText(row.summary).slice(0, 240) : ""),
+      asText(row.source_title) || "Company news",
+      row.source_url,
+      "NEWS",
+      row.published_at
+    ));
+  equipment.filter((row: any) => /supplier|partner|vendor|provided by|sourced from|manufacturer/i.test(asText(row.relationship)))
+    .forEach((row: any) => addItem(
+      blocks.key_partners,
+      "equipment-partner:" + asText(row.id),
+      [row.manufacturer, row.equipment_name, row.model, row.relationship].map(asText).filter(Boolean).join(" · "),
+      "Industrial equipment inventory",
+      row.source_url,
+      "INDUSTRIAL"
+    ));
+
+  // Key activities — company-stated lines plus observed activity and hiring signals.
+  businessLines.forEach((line, index) => addItem(blocks.key_activities, "profile-business:" + index, line, "Competitor profile", website, "PROFILE"));
+  const activityFindings = findings.filter((row: any) => /digital|industrial|operational/i.test(asText(row.pillar)) || asText(row.operational_role));
+  activityFindings.forEach((row: any) => addItem(
+    blocks.key_activities,
+    "finding-activity:" + asText(row.id),
+    [row.item_name, row.operational_role, row.category, row.description].map(asText).filter(Boolean).join(" · "),
+    asText(row.source_title) || "Technology / industrial intelligence",
+    row.source_url,
+    "FINDING",
+    row.observed_at || row.created_at
+  ));
+  jobs.forEach((row: any) => addItem(
+    blocks.key_activities,
+    "job-activity:" + asText(row.id),
+    "Hiring signal: " + asText(row.title) + [row.location, row.work_arrangement].map(asText).filter(Boolean).map((part: string) => " · " + part).join(""),
+    asText(row.source_type) || "Hiring intelligence",
+    row.canonical_url,
+    "HIRING",
+    row.posted_at || row.last_changed_at
+  ));
+  events.forEach((row: any) => {
+    if (asText(row.business_line)) addItem(
+      blocks.key_activities,
+      "event-activity:" + asText(row.id),
+      "Observed activity: " + asText(row.business_line),
+      asText(row.source_title) || "Company news",
+      row.source_url,
+      "NEWS",
+      row.published_at
+    );
+  });
+
+  // Key resources — live counts and granular inventory, facilities and leadership.
+  if (asText(company.employees)) addItem(blocks.key_resources, "resource-workforce", "Reported workforce: " + asText(company.employees), "Competitor profile", website, "PROFILE");
+  addItem(
+    blocks.key_resources,
+    "resource-tech-count",
+    formatMetric(getCount(bundle, "assets"), "active technology assets detected"),
+    "Technology asset inventory",
+    website,
+    "LIVE COUNT"
+  );
+  addItem(
+    blocks.key_resources,
+    "resource-facility-count",
+    formatMetric(getCount(bundle, "facilities"), "industrial facilities recorded"),
+    "Industrial facility register",
+    null,
+    "LIVE COUNT"
+  );
+  addItem(
+    blocks.key_resources,
+    "resource-hiring-count",
+    formatMetric(getCount(bundle, "jobs"), "active hiring records"),
+    "Hiring intelligence",
+    null,
+    "LIVE COUNT"
+  );
+  addItem(
+    blocks.key_resources,
+    "resource-findings-count",
+    formatMetric(getCount(bundle, "findings"), "technology / industrial findings"),
+    "Cross-pillar intelligence",
+    null,
+    "LIVE COUNT"
+  );
+  executives.forEach((row: any) => addItem(
+    blocks.key_resources,
+    "executive:" + asText(row.id),
+    [row.name, row.role, row.sub_role].map(asText).filter(Boolean).join(" · "),
+    "Leadership register",
+    row.profile_url,
+    "LEADERSHIP"
+  ));
+  board.forEach((row: any) => addItem(
+    blocks.key_resources,
+    "board:" + asText(row.id),
+    [row.name, row.role, row.sub_role].map(asText).filter(Boolean).join(" · "),
+    "Board register",
+    row.profile_url,
+    "LEADERSHIP"
+  ));
+  shareholders.forEach((row: any) => addItem(
+    blocks.key_resources,
+    "shareholder:" + asText(row.id),
+    [row.name, row.shareholder_name, row.holder_name, row.role, row.ownership_percentage ? asText(row.ownership_percentage) + "% ownership" : ""].map(asText).filter(Boolean).join(" · "),
+    "Shareholder register",
+    row.profile_url || row.source_url,
+    "GOVERNANCE"
+  ));
+  assets.forEach((row: any) => addItem(
+    blocks.key_resources,
+    "asset:" + asText(row.id),
+    [row.hostname, row.asset_type, row.environment].map(asText).filter(Boolean).join(" · "),
+    "Technology asset",
+    safeUrl(row.hostname) || null,
+    "DIGITAL",
+    row.last_seen_at
+  ));
+  facilities.forEach((row: any) => addItem(
+    blocks.key_resources,
+    "facility:" + asText(row.id),
+    [row.canonical_name, row.facility_type, row.city, row.region, row.country].map(asText).filter(Boolean).join(" · "),
+    asText(row.source_title) || "Industrial facility",
+    row.source_url,
+    "FACILITY",
+    row.last_verified_at || row.last_seen_at
+  ));
+  equipment.forEach((row: any) => addItem(
+    blocks.key_resources,
+    "equipment:" + asText(row.id),
+    [row.equipment_name, row.category, row.manufacturer, row.model, row.quantity ? "Quantity " + asText(row.quantity) : ""].map(asText).filter(Boolean).join(" · "),
+    asText(row.relationship) ? "Equipment inventory · " + asText(row.relationship) : "Equipment inventory",
+    row.source_url,
+    "EQUIPMENT",
+    row.last_verified_at || row.last_seen_at
+  ));
+
+  // Value propositions — source claims and product/service-related developments.
+  if (asText(company.description)) addItem(blocks.value_propositions, "profile-description", asText(company.description), "Competitor profile", website, "PROFILE");
+  events.filter((row: any) => valuePattern.test([row.event_type, row.category, row.title, row.summary].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.value_propositions,
+      "event-value:" + asText(row.id),
+      asText(row.title) + (asText(row.summary) ? " — " + asText(row.summary).slice(0, 260) : ""),
+      asText(row.source_title) || "Company news",
+      row.source_url,
+      "NEWS",
+      row.published_at
+    ));
+  findings.forEach((row: any) => addItem(
+    blocks.value_propositions,
+    "finding-value:" + asText(row.id),
+    [row.item_name, row.description, row.manufacturer, row.model].map(asText).filter(Boolean).join(" · "),
+    asText(row.source_title) || "Cross-pillar intelligence",
+    row.source_url,
+    "FINDING",
+    row.observed_at || row.created_at
+  ));
+
+  // Customer relationships — observed customer, contract and retention evidence only.
+  events.filter((row: any) => relationshipPattern.test([row.event_type, row.category, row.title, row.summary].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.customer_relationships,
+      "event-relationship:" + asText(row.id),
+      asText(row.title) + (asText(row.summary) ? " — " + asText(row.summary).slice(0, 240) : ""),
+      asText(row.source_title) || "Company news",
+      row.source_url,
+      "NEWS",
+      row.published_at
+    ));
+  financialCommentary.filter((row: any) => /customer|client|retention|demand|order|backlog|account|service quality/i.test([row.topic, row.subtopic, row.statement, row.business_area].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.customer_relationships,
+      "financial-relationship:" + asText(row.id),
+      [row.topic, row.subtopic, row.statement].map(asText).filter(Boolean).join(" · "),
+      "Financial commentary",
+      null,
+      "FINANCIAL",
+      row.fiscal_year
+    ));
+  notifications.filter((row: any) => relationshipPattern.test([row.event_type, row.title, row.summary, row.pillar].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.customer_relationships,
+      "notification-relationship:" + asText(row.id),
+      [row.title, row.summary].map(asText).filter(Boolean).join(" — "),
+      "Intelligence notification",
+      row.source_url,
+      "SIGNAL",
+      row.created_at
+    ));
+
+  // Channels — direct website plus documented geographic operating footprint.
+  if (website) addItem(blocks.channels, "channel-website", "Official website: " + (company.domain || website), "Competitor profile", website, "PROFILE");
+  const facilitiesByCountry = new Map<string, any[]>();
+  facilities.forEach((row: any) => {
+    const country = asText(row.country);
+    if (!country) return;
+    facilitiesByCountry.set(country, [...(facilitiesByCountry.get(country) ?? []), row]);
+  });
+  facilitiesByCountry.forEach((rows, country) => addItem(
+    blocks.channels,
+    "channel-country:" + country.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    country + " · " + rows.length + " recorded facilities",
+    "Industrial facility register",
+    rows.find((row: any) => safeUrl(row.source_url))?.source_url,
+    "GEOGRAPHY"
+  ));
+  const jobSources = [...new Set(jobs.map((row: any) => asText(row.source_type)).filter(Boolean))];
+  jobSources.forEach((source, index) => addItem(blocks.channels, "channel-hiring-source:" + index, "Hiring discovery source: " + source, "Hiring inventory", null, "DATA SOURCE"));
+
+  // Customer segments — declared markets, reported segmentations and observed lines.
+  markets.forEach((market, index) => addItem(blocks.customer_segments, "market:" + index, market, "Competitor profile · key markets", website, "PROFILE"));
+  financialSegments.forEach((row: any) => addItem(
+    blocks.customer_segments,
+    "segment:" + asText(row.id),
+    [row.segment_name, row.segment_type, row.comparable_tic_category, row.fiscal_year ? "FY " + asText(row.fiscal_year) : ""].map(asText).filter(Boolean).join(" · "),
+    "Financial segment register",
+    null,
+    "SEGMENT"
+  ));
+  const businessLineSignals = [...new Set(events.map((row: any) => asText(row.business_line)).filter(Boolean))];
+  businessLineSignals.forEach((line, index) => addItem(blocks.customer_segments, "business-line:" + index, "Observed market / business line: " + line, "Company news and developments", null, "NEWS"));
+  const facilityTypes = [...new Set(facilities.map((row: any) => asText(row.facility_type)).filter(Boolean))];
+  facilityTypes.forEach((type, index) => addItem(blocks.customer_segments, "facility-type:" + index, "Served / operational footprint signal: " + type, "Industrial facility register", null, "FACILITY"));
+  findings.filter((row: any) => asText(row.category)).forEach((row: any) => addItem(
+    blocks.customer_segments,
+    "finding-segment:" + asText(row.id),
+    [row.category, row.operational_role, row.location].map(asText).filter(Boolean).join(" · "),
+    asText(row.source_title) || "Cross-pillar intelligence",
+    row.source_url,
+    "FINDING"
+  ));
+
+  // Cost structure — do not infer cost percentages from hiring or facilities.
+  financialFacts.filter((row: any) => costPattern.test([row.metric_code, row.metric_name, row.segment_name, row.source_section].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.cost_structure,
+      "financial-cost:" + asText(row.id),
+      [row.metric_name || row.metric_code, formatMetric(row.original_value_text || row.original_value || row.value, row.original_currency || row.unit), row.fiscal_year ? "FY " + asText(row.fiscal_year) : "", row.segment_name].map(asText).filter(Boolean).join(" · "),
+      "Structured financial facts" + (row.source_page ? " · p. " + asText(row.source_page) : ""),
+      null,
+      "FINANCIAL",
+      row.period_end || row.fiscal_year
+    ));
+  financialGuidance.filter((row: any) => costPattern.test([row.metric_code, row.guidance_text].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.cost_structure,
+      "financial-cost-guidance:" + asText(row.id),
+      [row.metric_code, row.guidance_text, row.target_value !== null && row.target_value !== undefined ? formatMetric(row.target_value, row.target_currency || row.target_unit) : "", row.fiscal_year ? "FY " + asText(row.fiscal_year) : ""].map(asText).filter(Boolean).join(" · "),
+      "Financial guidance register",
+      null,
+      "GUIDANCE",
+      row.announced_at
+    ));
+  financialCommentary.filter((row: any) => costPattern.test([row.topic, row.subtopic, row.statement, row.business_area].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.cost_structure,
+      "financial-cost-commentary:" + asText(row.id),
+      [row.topic, row.subtopic, row.statement].map(asText).filter(Boolean).join(" · "),
+      "Financial commentary",
+      null,
+      "FINANCIAL",
+      row.fiscal_year
+    ));
+
+  // Revenue streams — aggregate profile value is not a segment split.
+  if (asText(company.revenue)) addItem(
+    blocks.revenue_streams,
+    "revenue-profile-total",
+    "Reported aggregate company revenue: " + asText(company.revenue) + ". Segment-level split is only shown when separately recorded.",
+    "Competitor profile",
+    website,
+    "AGGREGATE"
+  );
+  financialSegments.filter((row: any) => row.revenue !== null && row.revenue !== undefined)
+    .forEach((row: any) => addItem(
+      blocks.revenue_streams,
+      "revenue-segment:" + asText(row.id),
+      [row.segment_name, formatMetric(row.revenue, row.revenue_currency), row.revenue_growth !== null && row.revenue_growth !== undefined ? "Growth " + formatMetric(row.revenue_growth, "%") : "", row.fiscal_year ? "FY " + asText(row.fiscal_year) : ""].map(asText).filter(Boolean).join(" · "),
+      "Financial segment register",
+      null,
+      "SEGMENT"
+    ));
+  financialFacts.filter((row: any) => revenuePattern.test([row.metric_code, row.metric_name].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.revenue_streams,
+      "financial-revenue:" + asText(row.id),
+      [row.metric_name || row.metric_code, formatMetric(row.original_value_text || row.original_value || row.value, row.original_currency || row.unit), row.segment_name, row.fiscal_year ? "FY " + asText(row.fiscal_year) : "", row.validation_status ? "Validation: " + asText(row.validation_status) : ""].map(asText).filter(Boolean).join(" · "),
+      "Structured financial facts" + (row.source_page ? " · p. " + asText(row.source_page) : ""),
+      null,
+      "FINANCIAL",
+      row.period_end || row.fiscal_year
+    ));
+  financialGuidance.filter((row: any) => revenuePattern.test([row.metric_code, row.guidance_text].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.revenue_streams,
+      "revenue-guidance:" + asText(row.id),
+      [row.metric_code, row.guidance_text, row.target_value !== null && row.target_value !== undefined ? formatMetric(row.target_value, row.target_currency || row.target_unit) : "", row.fiscal_year ? "FY " + asText(row.fiscal_year) : ""].map(asText).filter(Boolean).join(" · "),
+      "Financial guidance register",
+      null,
+      "GUIDANCE",
+      row.announced_at
+    ));
+  events.filter((row: any) => /financial|revenue|sales|results|turnover/i.test([row.category, row.event_type, row.title].map(asText).join(" ")))
+    .forEach((row: any) => addItem(
+      blocks.revenue_streams,
+      "revenue-news:" + asText(row.id),
+      asText(row.title) + (asText(row.summary) ? " — " + asText(row.summary).slice(0, 230) : ""),
+      asText(row.source_title) || "Company financial news",
+      row.source_url,
+      "NEWS",
+      row.published_at
+    ));
+
+  return blocks;
+}
+
+function emptyBundle(): EvidenceBundle {
+  return {
+    developments: { ...EMPTY_RESULT },
+    newsEvents: { ...EMPTY_RESULT },
+    newsArticles: { ...EMPTY_RESULT },
+    financialFacts: { ...EMPTY_RESULT },
+    financialSegments: { ...EMPTY_RESULT },
+    financialGuidance: { ...EMPTY_RESULT },
+    financialCommentary: { ...EMPTY_RESULT },
+    jobs: { ...EMPTY_RESULT },
+    assets: { ...EMPTY_RESULT },
+    findings: { ...EMPTY_RESULT },
+    facilities: { ...EMPTY_RESULT },
+    equipment: { ...EMPTY_RESULT },
+    executives: { ...EMPTY_RESULT },
+    board: { ...EMPTY_RESULT },
+    shareholders: { ...EMPTY_RESULT },
+    notifications: { ...EMPTY_RESULT },
+  };
+}
+
+function CanvasBlock({
+  block,
+  items,
+  totalCount,
+  expanded,
+  editingId,
+  draftText,
+  onDraftChange,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+  onAddNote,
+  onRemoveItem,
+  onToggleExpanded,
+  isNewNote,
+}: {
+  block: BlockMeta;
+  items: CanvasItem[];
+  totalCount: number;
+  expanded: boolean;
+  editingId: string | null;
+  draftText: string;
+  onDraftChange: (value: string) => void;
+  onStartEdit: (item: CanvasItem) => void;
+  onSaveEdit: (item: CanvasItem) => void;
+  onCancelEdit: (item: CanvasItem) => void;
+  onAddNote: (blockId: BlockId) => void;
+  onRemoveItem: (blockId: BlockId, item: CanvasItem) => void;
+  onToggleExpanded: (blockId: BlockId) => void;
+  isNewNote: boolean;
+}) {
+  const Icon = block.icon;
+  const displayItems = expanded ? items : items.slice(0, 5);
   return (
-    <div className="grid grid-cols-3 gap-2">
-      {data.activities.map(({ icon: Icon, label }) => (
-        <div key={label} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-center transition-transform duration-200 hover:-translate-y-0.5">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#A05AFF] shadow-sm ring-1 ring-slate-100">
-            <Icon className="h-4 w-4" strokeWidth={2.1} />
+    <section className="flex min-h-[220px] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
+      <header className="flex items-start justify-between gap-2 border-b border-slate-100 px-3.5 py-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: block.accent + "14", color: block.accent }}>
+            <Icon size={15} strokeWidth={2.2} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-[12px] font-extrabold leading-4 text-slate-900">{block.title}</h3>
+            <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-slate-400">{block.prompt}</p>
           </div>
-          <div className="mt-2 line-clamp-2 text-[10px] font-bold leading-tight text-slate-700">{label}</div>
         </div>
-      ))}
-    </div>
-  );
-}
-
-function Resources({ data }: { data: CanvasData }) {
-  return (
-    <div className="grid grid-cols-3 gap-2">
-      {data.resources.map((resource) => (
-        <div key={resource.label} className="rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
-          <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-400">{resource.label}</div>
-          <div className="mt-1 font-display text-[18px] font-extrabold tracking-tight text-slate-950">{resource.value}</div>
-          <div className="mt-1"><Trend value={resource.trend} /></div>
-          <div className="mt-3 flex h-1.5 items-end gap-0.5">
-            {[35, 48, 57, 70, 82].map((height) => (
-              <span key={height} className="flex-1 rounded-full bg-violet-200" style={{ height: `${Math.max(25, height - (resource.label.length % 3) * 6)}%` }} />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ValueProposition({ data }: { data: CanvasData }) {
-  return (
-    <div className="flex h-full flex-col justify-between gap-5">
-      <div>
-        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[#8B45F5]">
-          <Sparkles className="h-3 w-3" /> Core promise
-        </div>
-        <h2 className="max-w-[290px] font-display text-[24px] font-extrabold leading-[1.05] tracking-[-0.035em] text-slate-950">
-          {data.valueProps.headline}
-        </h2>
-      </div>
-
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {data.valueProps.capabilities.map((capability) => (
-          <div key={capability} className="rounded-xl border border-violet-100 bg-violet-50/55 px-3 py-3">
-            <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[#A05AFF] shadow-sm">
-              <Target className="h-3.5 w-3.5" strokeWidth={2.2} />
-            </div>
-            <div className="text-[10px] font-bold leading-tight text-slate-700">{capability}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Relationships({ data }: { data: CanvasData }) {
-  return (
-    <div className="flex h-full flex-col justify-between gap-4">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400">{data.relationships.label}</div>
-          <div className="mt-1 font-display text-[30px] font-extrabold tracking-tight text-slate-950">{data.relationships.metric}</div>
-        </div>
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-violet-50 text-[#A05AFF]">
-          <RefreshCw className="h-5 w-5" strokeWidth={2.2} />
-        </div>
-      </div>
-      <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-        <div className="text-[9px] font-bold uppercase tracking-[0.16em] text-violet-500">Relationship signal</div>
-        <div className="mt-1 text-[11px] font-semibold leading-relaxed text-slate-700">{data.relationships.insight}</div>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <MiniMetric value="B2B" label="Contract model" />
-        <MiniMetric value="92%" label="Account coverage" />
-      </div>
-    </div>
-  );
-}
-
-function Channels({ data }: { data: CanvasData }) {
-  return (
-    <div className="flex h-full flex-col justify-between gap-4">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400">{data.channels.label}</div>
-          <div className="mt-1 font-display text-[30px] font-extrabold tracking-tight text-slate-950">{data.channels.metric}</div>
-        </div>
-        <Globe2 className="h-6 w-6 text-[#4BCBEB]" strokeWidth={2} />
-      </div>
-
-      <div>
-        <div className="mb-2 flex items-center justify-between text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-          <span>Channel mix</span>
-          <span>{data.channels.mix.length} routes</span>
-        </div>
-        <div className="flex h-3 overflow-hidden rounded-full bg-slate-100">
-          {data.channels.mix.map((item, index) => (
-            <div
-              key={item.label}
-              className={cn("h-full transition-all duration-500", index === 0 ? "bg-[#A05AFF]" : index === 1 ? "bg-[#4BCBEB]" : "bg-[#1BCFB4]")}
-              style={{ width: `${item.pct}%` }}
-            />
-          ))}
-        </div>
-        <div className="mt-2 grid grid-cols-3 gap-2">
-          {data.channels.mix.map((item) => (
-            <div key={item.label} className="flex items-center gap-1.5 text-[9px] font-semibold text-slate-500">
-              <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
-              <span className="truncate">{item.label}</span>
-              <span className="ml-auto text-slate-700">{item.pct}%</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Segments({ data }: { data: CanvasData }) {
-  return (
-    <div className="flex h-full items-center gap-5">
-      <div className="relative shrink-0">
-        <DonutChart data={data.segments} size={118} strokeWidth={16} />
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-display text-[18px] font-extrabold text-slate-950">{Math.max(...data.segments.map((segment) => segment.value))}%</span>
-          <span className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-400">Largest</span>
-        </div>
-      </div>
-      <div className="min-w-0 flex-1 space-y-2.5">
-        {data.segments.map((segment) => (
-          <div key={segment.label} className="flex items-center gap-2">
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: segment.color }} />
-            <span className="min-w-0 flex-1 truncate text-[10px] font-semibold text-slate-700">{segment.label}</span>
-            <span className="text-[10px] font-bold text-slate-900">{segment.value}%</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Distribution({ data, totalLabel, accent }: { data: Segment[]; totalLabel: string; accent: "cost" | "revenue" }) {
-  return (
-    <div className="grid grid-cols-[auto_1fr] items-center gap-6">
-      <div className="relative shrink-0">
-        <DonutChart data={data} size={122} strokeWidth={17} />
-        <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
-          <span className="font-display text-[16px] font-extrabold tracking-tight text-slate-950">{totalLabel}</span>
-          <span className="mt-1 text-[8px] font-bold uppercase tracking-[0.14em] text-slate-400">FY2023</span>
-        </div>
-      </div>
-
-      <div className="min-w-0 space-y-3">
-        {data.map((segment) => (
-          <div key={segment.label}>
-            <div className="mb-1 flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: segment.color }} />
-                <span className="truncate text-[10px] font-semibold text-slate-700">{segment.label}</span>
-              </div>
-              <div className="flex items-center gap-2 text-[10px] font-bold text-slate-900">
-                {segment.value}%
-                <Trend value={segment.trend} />
-              </div>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-              <div className={cn("h-full rounded-full", accent === "revenue" ? "bg-[#A05AFF]" : "bg-[#4BCBEB]")} style={{ width: `${segment.value}%` }} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function RevenueTrend({ history }: { history: number[] }) {
-  const max = Math.max(...history);
-  const min = Math.min(...history);
-  const range = Math.max(0.1, max - min);
-
-  return (
-    <div className="flex h-[112px] items-end gap-2 rounded-xl bg-slate-50/70 p-3">
-      {history.map((value, index) => {
-        const height = 28 + ((value - min) / range) * 58;
-        return (
-          <div key={`${value}-${index}`} className="flex h-full flex-1 flex-col justify-end gap-2">
-            <div className="rounded-t-lg bg-gradient-to-t from-violet-300 to-violet-500" style={{ height: `${height}px` }} />
-            <div className="text-center text-[8px] font-bold text-slate-400">{2021 + index}</div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="flex h-full min-h-[140px] flex-col items-center justify-center text-center">
-      <SearchX className="h-5 w-5 text-slate-300" />
-      <div className="mt-2 text-[11px] font-bold text-slate-500">Limited verified intelligence</div>
-      <div className="mt-1 max-w-[190px] text-[10px] leading-relaxed text-slate-400">No source-backed information is currently available for this block.</div>
-    </div>
-  );
-}
-
-// -----------------------------------------------------------------------------
-// PAGE
-// -----------------------------------------------------------------------------
-
-export default function CanvasPage() {
-  const [baseSlug, setBaseSlug] = useState("bureau-veritas");
-  const [timeFilter, setTimeFilter] = useState("Last 90 Days");
-
-  const comps = MOCK_COMPETITORS.filter((competitor) => CANVAS_DB[competitor.slug]);
-  const baseData = CANVAS_DB[baseSlug] ?? CANVAS_DB["bureau-veritas"];
-  const activeCompany = comps.find((competitor) => competitor.slug === baseSlug);
-
-  return (
-    <main className="flex h-full min-h-0 flex-col overflow-hidden bg-[#F7F8FB] font-sans text-slate-900">
-      {/* Compact top bar */}
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-2">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="inline-flex shrink-0 items-center rounded-md border border-violet-100 bg-violet-50 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[#8B45F5]">
-            Canvas
-          </div>
-          <div className="h-4 w-px bg-slate-200" />
-          <h1 className="hidden truncate font-display text-[14px] font-extrabold tracking-tight text-slate-950 md:block">Business Model Canvas</h1>
-          <div className="h-4 w-px bg-slate-200" />
-          <select
-            value={baseSlug}
-            onChange={(event) => setBaseSlug(event.target.value)}
-            aria-label="Select competitor"
-            className="max-w-[180px] cursor-pointer bg-transparent py-1 text-[12px] font-bold text-slate-800 outline-none hover:text-[#8B45F5]"
-          >
-            {comps.map((competitor) => (
-              <option key={competitor.slug} value={competitor.slug}>{competitor.name}</option>
-            ))}
-          </select>
-          <span className="hidden text-[10px] font-semibold text-slate-300 sm:inline">LIVE MODEL</span>
-          <select
-            value={timeFilter}
-            onChange={(event) => setTimeFilter(event.target.value)}
-            aria-label="Select time period"
-            className="hidden cursor-pointer border-l border-slate-200 bg-transparent py-1 pl-3 text-[11px] font-semibold text-slate-500 outline-none md:block"
-          >
-            {TIME_FILTERS.map((filter) => <option key={filter} value={filter}>{filter}</option>)}
-          </select>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <button className="hidden h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 sm:inline-flex">
-            <Share2 className="h-3.5 w-3.5" />
-            Share
-          </button>
-          <button className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-brand-primary)] px-3 text-[11px] font-bold text-white shadow-sm transition hover:opacity-90">
-            <Download className="h-3.5 w-3.5" strokeWidth={2.5} />
-            Export
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="rounded-full bg-slate-100 px-1.5 py-1 text-[9px] font-bold tabular-nums text-slate-500">{totalCount}</span>
+          <button type="button" onClick={() => onAddNote(block.id)} title={"Add analyst note to " + block.title} aria-label={"Add analyst note to " + block.title} className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900">
+            <Plus size={14} />
           </button>
         </div>
       </header>
 
-      {/* One-line strategic context */}
-      <section className="grid shrink-0 grid-cols-1 border-b border-slate-200 bg-white md:grid-cols-3">
-        <div className="flex min-w-0 items-center gap-2 border-b border-slate-100 px-5 py-2.5 md:border-b-0 md:border-r">
-          <span className="shrink-0 text-[8px] font-bold uppercase tracking-[0.18em] text-slate-400">Differentiator</span>
-          <span className="truncate text-[10px] font-semibold text-slate-700">{baseData.summary.diff}</span>
+      <div className={cn("flex-1 space-y-2 p-3.5", expanded ? "max-h-[560px] overflow-y-auto" : "overflow-hidden")}>
+        {displayItems.length === 0 && (
+          <div className="flex min-h-[90px] flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 px-3 py-5 text-center">
+            <Database size={17} className="text-slate-300" />
+            <p className="mt-2 text-[10px] font-semibold text-slate-500">No verified record in this block yet</p>
+            <p className="mt-1 max-w-[220px] text-[10px] leading-4 text-slate-400">We leave gaps visible instead of inventing data. Add an analyst note to capture a hypothesis.</p>
+          </div>
+        )}
+        {displayItems.map((item) => {
+          const isEditing = editingId === item.id;
+          return (
+            <article key={item.id} className="group rounded-lg border border-slate-100 bg-slate-50/55 px-2.5 py-2.5 transition hover:border-slate-200 hover:bg-white">
+              {isEditing ? (
+                <div className="space-y-2">
+                  <textarea
+                    autoFocus
+                    value={draftText}
+                    onChange={(event) => onDraftChange(event.target.value)}
+                    rows={3}
+                    aria-label={"Edit " + block.title + " item"}
+                    className="w-full resize-y rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[11px] leading-4 text-slate-800 outline-none ring-violet-500/20 focus:border-violet-400 focus:ring-4"
+                  />
+                  <div className="flex justify-end gap-1.5">
+                    <button type="button" onClick={() => onCancelEdit(item)} className="rounded-md px-2 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-100">Cancel</button>
+                    <button type="button" onClick={() => onSaveEdit(item)} disabled={!draftText.trim()} className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1.5 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"><Check size={12} /> Save edit</button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="whitespace-pre-wrap break-words text-[11px] font-medium leading-[1.55] text-slate-700">{item.text}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className={cn("rounded px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.07em]", item.tag === "NOTE" ? "bg-amber-50 text-amber-700" : "bg-white text-slate-400 ring-1 ring-slate-200")}>{item.tag || "EVIDENCE"}</span>
+                    <span className="max-w-[145px] truncate text-[9px] font-medium text-slate-400" title={item.source}>{item.source}</span>
+                    {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer" title="Open source evidence" className="inline-flex items-center gap-0.5 text-[9px] font-bold text-blue-600 hover:text-blue-800">Source <ExternalLink size={9} /></a>}
+                    {item.publishedAt && <span className="inline-flex items-center gap-0.5 text-[9px] text-slate-300"><Clock3 size={9} />{formatDate(item.publishedAt)}</span>}
+                    <span className="ml-auto flex items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+                      <button type="button" onClick={() => onStartEdit(item)} title="Edit canvas text" aria-label="Edit canvas text" className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-violet-50 hover:text-violet-700"><Pencil size={11} /></button>
+                      <button type="button" onClick={() => onRemoveItem(block.id, item)} title="Remove from canvas" aria-label="Remove from canvas" className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={11} /></button>
+                    </span>
+                  </div>
+                </>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {items.length > 5 && (
+        <button type="button" onClick={() => onToggleExpanded(block.id)} className="flex shrink-0 items-center justify-center gap-1 border-t border-slate-100 px-3 py-2 text-[10px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-900">
+          {expanded ? "Show fewer" : "Show all " + items.length + " records"}
+          <ChevronDown size={12} className={cn("transition", expanded && "rotate-180")} />
+        </button>
+      )}
+      {isNewNote && <span className="sr-only">New note is being edited.</span>}
+    </section>
+  );
+}
+
+function formatDate(value: unknown): string {
+  const text = asText(value);
+  if (!text) return "";
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return text;
+  return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+export default function CanvasPage() {
+  const { organizationId, userId } = useOrgContext();
+  const supabaseRef = useRef<any>(null);
+  if (!supabaseRef.current && SUPABASE_CONFIGURED) {
+    try { supabaseRef.current = createClient() as any; } catch { supabaseRef.current = null; }
+  }
+
+  const [companies, setCompanies] = useState<Competitor[]>([]);
+  const [activeCompanyId, setActiveCompanyId] = useState("");
+  const [bundle, setBundle] = useState<EvidenceBundle | null>(null);
+  const [customizations, setCustomizations] = useState<CanvasCustomizations>({ ...EMPTY_CUSTOMIZATIONS, edits: {}, removed: [], added: {} });
+  const [savedSnapshot, setSavedSnapshot] = useState(JSON.stringify(EMPTY_CUSTOMIZATIONS));
+  const [loadingCompanies, setLoadingCompanies] = useState(true);
+  const [loadingEvidence, setLoadingEvidence] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [creatingTask, setCreatingTask] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sourceWarnings, setSourceWarnings] = useState<string[]>([]);
+  const [toast, setToast] = useState<{ kind: "success" | "error" | "info"; message: string } | null>(null);
+  const [expandedBlocks, setExpandedBlocks] = useState<Partial<Record<BlockId, boolean>>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingNewId, setEditingNewId] = useState<string | null>(null);
+  const [draftText, setDraftText] = useState("");
+  const [taskOpen, setTaskOpen] = useState(false);
+  const [taskBlock, setTaskBlock] = useState<BlockId>("value_propositions");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskPriority, setTaskPriority] = useState("medium");
+  const [taskDueDate, setTaskDueDate] = useState("");
+
+  const activeCompany = useMemo(
+    () => companies.find((company) => company.id === activeCompanyId) ?? null,
+    [companies, activeCompanyId]
+  );
+
+  const dirty = JSON.stringify(customizations) !== savedSnapshot;
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCompanies() {
+      setLoadingCompanies(true);
+      setError(null);
+      if (!organizationId) {
+        setCompanies([]);
+        setLoadingCompanies(false);
+        setError("No active workspace was resolved for this domain.");
+        return;
+      }
+      if (!SUPABASE_CONFIGURED || !supabaseRef.current) {
+        setCompanies([]);
+        setLoadingCompanies(false);
+        setError("Supabase is not configured in this deployment. Live canvas data is unavailable.");
+        return;
+      }
+      const result = await runQuery(
+        supabaseRef.current
+          .from("competitors")
+          .select("*")
+          .eq("organization_id", organizationId)
+          .order("is_primary", { ascending: false })
+          .order("name", { ascending: true })
+      );
+      if (cancelled) return;
+      if (result.error) {
+        setError("Could not load competitors from Supabase: " + result.error);
+        setCompanies([]);
+      } else {
+        const records = result.rows as Competitor[];
+        setCompanies(records);
+        setActiveCompanyId((previous) => records.some((company) => company.id === previous)
+          ? previous
+          : (records.find((company) => company.is_primary)?.id ?? records[0]?.id ?? ""));
+      }
+      setLoadingCompanies(false);
+    }
+    void loadCompanies();
+    return () => { cancelled = true; };
+  }, [organizationId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadEvidence() {
+      if (!organizationId || !activeCompany || !supabaseRef.current) return;
+      setLoadingEvidence(true);
+      setSourceWarnings([]);
+      setBundle(null);
+      setEditingId(null);
+      setEditingNewId(null);
+      setExpandedBlocks({});
+      const db = supabaseRef.current;
+      const companyIds = [...new Set([activeCompany.slug, activeCompany.external_id].filter(Boolean))] as string[];
+      const [developments, newsEvents, financialFacts, financialSegments, financialGuidance, financialCommentary, jobs, assets, findings, facilities, equipment, executives, board, shareholders, notifications] = await Promise.all([
+        runQuery(db.from("developments").select("*", { count: "exact" }).in("company_id", companyIds.length ? companyIds : ["__no_company__"]).order("published_at", { ascending: false }).limit(500)),
+        runQuery(db.from("news_events").select("*", { count: "exact" }).in("company_id", companyIds.length ? companyIds : ["__no_company__"]).order("created_at", { ascending: false }).limit(500)),
+        runQuery(db.from("financial_facts").select("*", { count: "exact" }).eq("competitor_id", activeCompany.id).order("fiscal_year", { ascending: false }).limit(500)),
+        runQuery(db.from("financial_segments").select("*", { count: "exact" }).eq("competitor_id", activeCompany.id).order("fiscal_year", { ascending: false }).limit(500)),
+        runQuery(db.from("financial_guidance").select("*", { count: "exact" }).eq("competitor_id", activeCompany.id).order("announced_at", { ascending: false }).limit(300)),
+        runQuery(db.from("financial_commentary").select("*", { count: "exact" }).eq("competitor_id", activeCompany.id).order("created_at", { ascending: false }).limit(500)),
+        runQuery(db.from("hiring_jobs").select("*", { count: "exact" }).eq("organization_id", organizationId).eq("competitor_id", activeCompany.id).eq("is_active", true).order("last_changed_at", { ascending: false }).limit(1000)),
+        runQuery(db.from("technology_assets").select("*", { count: "exact" }).eq("organization_id", organizationId).eq("competitor_id", activeCompany.id).eq("is_active", true).order("last_seen_at", { ascending: false }).limit(1000)),
+        runQuery(db.from("technology_intelligence_findings").select("*", { count: "exact" }).eq("organization_id", organizationId).eq("competitor_id", activeCompany.id).order("confidence", { ascending: false }).limit(1000)),
+        runQuery(db.from("industrial_facilities").select("*", { count: "exact" }).eq("organization_id", organizationId).eq("competitor_id", activeCompany.id).order("last_seen_at", { ascending: false }).limit(1000)),
+        runQuery(db.from("industrial_equipment_inventory").select("*", { count: "exact" }).eq("organization_id", organizationId).eq("competitor_id", activeCompany.id).order("last_seen_at", { ascending: false }).limit(1000)),
+        runQuery(db.from("governance_executives").select("*", { count: "exact" }).eq("organization_id", organizationId).eq("competitor_id", activeCompany.id).order("updated_at", { ascending: false }).limit(300)),
+        runQuery(db.from("governance_board_members").select("*", { count: "exact" }).eq("organization_id", organizationId).eq("competitor_id", activeCompany.id).order("updated_at", { ascending: false }).limit(300)),
+        runQuery(db.from("governance_shareholders").select("*", { count: "exact" }).eq("organization_id", organizationId).eq("competitor_id", activeCompany.id).order("updated_at", { ascending: false }).limit(300)),
+        runQuery(db.from("intelligence_notifications").select("*", { count: "exact" }).eq("organization_id", organizationId).eq("competitor_id", activeCompany.id).order("created_at", { ascending: false }).limit(300)),
+      ]);
+
+      const articleIds = [...new Set(newsEvents.rows.map((row: any) => asText(row.article_id)).filter(Boolean))];
+      const newsArticles = articleIds.length
+        ? await runQuery(db.from("news_articles").select("*").in("id", articleIds).limit(1000))
+        : { ...EMPTY_RESULT };
+
+      const mergedDevelopments = new Map<string, any>();
+      developments.rows.forEach((row: any) => mergedDevelopments.set(asText(row.id) || asText(row.title), row));
+      if (mergedDevelopments.size === 0) {
+        // Some legacy records were written against company_name rather than slug or external_id.
+        const byName = await runQuery(db.from("developments").select("*", { count: "exact" }).eq("company_name", activeCompany.name).order("published_at", { ascending: false }).limit(500));
+        byName.rows.forEach((row: any) => mergedDevelopments.set(asText(row.id) || asText(row.title), row));
+        if (byName.error) setSourceWarnings((previous) => [...previous, "developments"]);
+      }
+
+      const results: EvidenceBundle = {
+        developments: { ...developments, rows: [...mergedDevelopments.values()] },
+        newsEvents,
+        newsArticles,
+        financialFacts,
+        financialSegments,
+        financialGuidance,
+        financialCommentary,
+        jobs,
+        assets,
+        findings,
+        facilities,
+        equipment,
+        executives,
+        board,
+        shareholders,
+        notifications,
+      };
+      if (cancelled) return;
+      setBundle(results);
+      const failed = Object.entries(results)
+        .filter(([, value]) => value.error)
+        .map(([key]) => key.replace(/[A-Z]/g, (letter) => " " + letter.toLowerCase()));
+      setSourceWarnings(failed);
+      setLoadingEvidence(false);
+
+      const saved = await runQuery(
+        db.from("business_model_canvases")
+          .select("content, updated_at")
+          .eq("organization_id", organizationId)
+          .eq("competitor_id", activeCompany.id)
+          .maybeSingle()
+      );
+      if (cancelled) return;
+      if (saved.error && !/0 rows|multiple rows/i.test(saved.error)) {
+        setSourceWarnings((previous) => [...previous, "saved canvas"]);
+      }
+      const normalized = parseCustomizations(saved.rows[0]?.content);
+      setCustomizations(normalized);
+      setSavedSnapshot(JSON.stringify(normalized));
+    }
+    void loadEvidence();
+    return () => { cancelled = true; };
+  }, [organizationId, activeCompanyId, activeCompany?.id]);
+
+  const blockItems = useMemo(() => {
+    if (!activeCompany || !bundle) return null;
+    return buildCanvasBlocks(activeCompany, bundle);
+  }, [activeCompany, bundle]);
+
+  const visibleItems = useCallback((blockId: BlockId): CanvasItem[] => {
+    if (!blockItems) return [];
+    const base = blockItems[blockId]
+      .filter((item) => !customizations.removed.includes(item.id))
+      .map((item) => customizations.edits[item.id] !== undefined
+        ? { ...item, text: customizations.edits[item.id] }
+        : item);
+    const added = (customizations.added[blockId] ?? [])
+      .filter((item) => !customizations.removed.includes(item.id))
+      .map((item) => customizations.edits[item.id] !== undefined
+        ? { ...item, text: customizations.edits[item.id] }
+        : item);
+    return [...base, ...added].filter((item) => item.text.trim() || editingId === item.id);
+  }, [blockItems, customizations, editingId]);
+
+  const showToast = useCallback((kind: "success" | "error" | "info", message: string) => {
+    setToast({ kind, message });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const startEdit = (item: CanvasItem) => {
+    setEditingId(item.id);
+    setEditingNewId(null);
+    setDraftText(customizations.edits[item.id] ?? item.text);
+  };
+
+  const addNote = (blockId: BlockId) => {
+    const id = "note-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+    const note: CanvasItem = { id, text: "", source: "Analyst note", tag: "NOTE" };
+    setCustomizations((previous) => ({
+      ...previous,
+      added: { ...previous.added, [blockId]: [...(previous.added[blockId] ?? []), note] },
+    }));
+    setEditingId(id);
+    setEditingNewId(id);
+    setDraftText("");
+  };
+
+  const saveEdit = (item: CanvasItem) => {
+    const text = draftText.trim();
+    if (!text) return;
+    setCustomizations((previous) => ({
+      ...previous,
+      edits: { ...previous.edits, [item.id]: text },
+    }));
+    setEditingId(null);
+    setEditingNewId(null);
+    setDraftText("");
+  };
+
+  const cancelEdit = (item: CanvasItem) => {
+    if (editingNewId === item.id) {
+      setCustomizations((previous) => {
+        const added = { ...previous.added };
+        for (const key of Object.keys(added) as BlockId[]) {
+          added[key] = (added[key] ?? []).filter((note) => note.id !== item.id);
+        }
+        const edits = { ...previous.edits };
+        delete edits[item.id];
+        return { ...previous, added, edits };
+      });
+    }
+    setEditingId(null);
+    setEditingNewId(null);
+    setDraftText("");
+  };
+
+  const removeItem = (blockId: BlockId, item: CanvasItem) => {
+    setCustomizations((previous) => {
+      const added = { ...previous.added };
+      const inAdded = (added[blockId] ?? []).some((note) => note.id === item.id);
+      if (inAdded) added[blockId] = (added[blockId] ?? []).filter((note) => note.id !== item.id);
+      const edits = { ...previous.edits };
+      delete edits[item.id];
+      const removed = inAdded ? previous.removed.filter((id) => id !== item.id) : [...new Set([...previous.removed, item.id])];
+      return { ...previous, added, edits, removed };
+    });
+    if (editingId === item.id) {
+      setEditingId(null);
+      setEditingNewId(null);
+    }
+  };
+
+  const saveCanvas = async () => {
+    if (!organizationId || !activeCompany || !supabaseRef.current || saving) return;
+    setSaving(true);
+    setError(null);
+    const result = await runQuery(
+      supabaseRef.current.from("business_model_canvases").upsert({
+        organization_id: organizationId,
+        competitor_id: activeCompany.id,
+        content: customizations,
+        updated_by: userId || null,
+      }, { onConflict: "organization_id,competitor_id" }).select("updated_at")
+    );
+    setSaving(false);
+    if (result.error) {
+      showToast("error", "Could not save canvas: " + result.error);
+      return;
+    }
+    setSavedSnapshot(JSON.stringify(customizations));
+    showToast("success", "Canvas changes saved to this workspace.");
+  };
+
+  const exportCanvas = () => {
+    if (!activeCompany || !blockItems) return;
+    const lines = [
+      "# Business Model Canvas — " + activeCompany.name,
+      "",
+      "Generated from RivalMap Supabase intelligence. Analyst edits are marked as notes or customized wording.",
+      "Exported: " + new Date().toLocaleString(),
+      "",
+      ...BLOCKS.flatMap((block) => {
+        const items = visibleItems(block.id);
+        return [
+          "## " + block.title,
+          "",
+          ...(items.length
+            ? items.map((item) => "- " + item.text + " *(Source: " + item.source + (item.sourceUrl ? " — " + item.sourceUrl : "") + ")*")
+            : ["- No verified record found in the connected sources."]),
+          "",
+        ];
+      }),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = activeCompany.slug + "-business-model-canvas.md";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    showToast("success", "Canvas exported as Markdown.");
+  };
+
+  const shareCanvas = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast("success", "Canvas link copied. Workspace access controls still apply.");
+    } catch {
+      showToast("info", "Copy the page URL from your browser to share this workspace canvas.");
+    }
+  };
+
+  const openTask = (blockId?: BlockId) => {
+    const selectedBlock = blockId ?? taskBlock;
+    const meta = BLOCKS.find((block) => block.id === selectedBlock);
+    setTaskBlock(selectedBlock);
+    setTaskTitle("Review " + (meta?.title ?? "canvas") + " — " + (activeCompany?.name ?? "competitor"));
+    setTaskDescription("Review the source-backed evidence and record the next step for this business model block.");
+    setTaskPriority("medium");
+    setTaskDueDate("");
+    setTaskOpen(true);
+  };
+
+  const createTask = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!organizationId || !activeCompany || !supabaseRef.current || !taskTitle.trim()) return;
+    setCreatingTask(true);
+    const result = await runQuery(supabaseRef.current.from("tasks").insert({
+      organization_id: organizationId,
+      competitor_id: activeCompany.id,
+      competitor_name: activeCompany.name,
+      section_type: taskBlock,
+      title: taskTitle.trim(),
+      description: taskDescription.trim() || null,
+      priority: taskPriority,
+      status: "open",
+      due_date: taskDueDate || null,
+    }).select("id"));
+    setCreatingTask(false);
+    if (result.error) {
+      showToast("error", "Could not create action: " + result.error);
+      return;
+    }
+    setTaskOpen(false);
+    showToast("success", "Action added to the workspace task list.");
+  };
+
+  const coverage = useMemo(() => {
+    if (!bundle) return [];
+    const financialCount = ["financialFacts", "financialSegments", "financialGuidance", "financialCommentary"]
+      .reduce((sum, key) => sum + getCount(bundle, key as keyof EvidenceBundle), 0);
+    return [
+      { label: "News & developments", value: getCount(bundle, "developments") + getCount(bundle, "newsEvents"), icon: FileText },
+      { label: "Active hiring", value: getCount(bundle, "jobs"), icon: Users },
+      { label: "Tech assets", value: getCount(bundle, "assets"), icon: Cpu },
+      { label: "Facilities & equipment", value: getCount(bundle, "facilities") + getCount(bundle, "equipment"), icon: MapPin },
+      { label: "Financial records", value: financialCount, icon: CircleDollarSign },
+    ];
+  }, [bundle]);
+
+  if (loadingCompanies) {
+    return <div className="flex h-full min-h-[420px] items-center justify-center bg-[#F6F7F9]"><Loader2 className="h-5 w-5 animate-spin text-violet-600" /><span className="ml-2 text-sm text-slate-500">Connecting to RivalMap intelligence…</span></div>;
+  }
+
+  if (error && !companies.length) {
+    return (
+      <main className="flex h-full min-h-[420px] items-center justify-center bg-[#F6F7F9] p-6">
+        <div className="max-w-xl rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-2 text-amber-700"><AlertCircle size={18} /><h1 className="font-bold">Canvas data unavailable</h1></div>
+          <p className="mt-2 text-sm leading-6 text-slate-600">{error}</p>
+          <p className="mt-3 text-xs leading-5 text-slate-400">This page no longer falls back to hard-coded demo figures. Check the active workspace and Supabase connection, then reload.</p>
         </div>
-        <div className="flex min-w-0 items-center gap-2 border-b border-slate-100 px-5 py-2.5 md:border-b-0 md:border-r">
-          <span className="shrink-0 text-[8px] font-bold uppercase tracking-[0.18em] text-slate-400">Investment</span>
-          <span className="truncate text-[10px] font-semibold text-slate-700">{baseData.summary.investing}</span>
+      </main>
+    );
+  }
+
+  return (
+    <main className="flex h-full min-h-0 flex-col overflow-hidden bg-[#F6F7F9] text-slate-900">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-white"><Layers size={18} /></div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[15px] font-extrabold tracking-tight text-slate-950">Business Model Canvas</h1>
+              <span className="rounded-full border border-violet-100 bg-violet-50 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-violet-700">9-block model</span>
+            </div>
+            <p className="mt-0.5 text-[10px] text-slate-400">Source-linked intelligence · editable workspace model</p>
+          </div>
         </div>
-        <div className="flex min-w-0 items-center gap-2 px-5 py-2.5">
-          <span className="shrink-0 text-[8px] font-bold uppercase tracking-[0.18em] text-slate-400">Revenue core</span>
-          <span className="truncate text-[10px] font-semibold text-slate-700">{baseData.summary.revenue}</span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative flex min-w-[185px] items-center">
+            <span className="sr-only">Select competitor</span>
+            <select
+              value={activeCompanyId}
+              onChange={(event) => setActiveCompanyId(event.target.value)}
+              className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-8 text-[11px] font-bold text-slate-700 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10"
+            >
+              {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
+            </select>
+            <ChevronDown size={13} className="pointer-events-none absolute right-3 text-slate-400" />
+          </label>
+          <span className={cn("inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[10px] font-bold", dirty ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-100 bg-emerald-50 text-emerald-700")}>
+            {dirty ? <Clock3 size={12} /> : <CheckCircle2 size={12} />}
+            {dirty ? "Unsaved edits" : "Saved"}
+          </span>
+          <button type="button" onClick={() => openTask()} disabled={!activeCompany} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ClipboardList size={13} /> Create action</button>
+          <button type="button" onClick={() => void shareCanvas()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50"><Share2 size={13} /> Copy link</button>
+          <button type="button" onClick={exportCanvas} disabled={!blockItems} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><Download size={13} /> Export</button>
+          <button type="button" onClick={() => void saveCanvas()} disabled={!dirty || saving || loadingEvidence || !blockItems} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950 px-3.5 py-2 text-[10px] font-extrabold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40">
+            {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+            {saving ? "Saving…" : "Save canvas"}
+          </button>
+        </div>
+      </header>
+
+      <div className="flex shrink-0 flex-col gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 max-w-3xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[18px] font-extrabold tracking-tight text-slate-950">{activeCompany?.name ?? "Select a competitor"}</h2>
+              {activeCompany?.is_primary && <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.12em] text-white">Primary competitor</span>}
+              {activeCompany?.domain && <a href={profileUrl(activeCompany) ?? undefined} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 hover:text-blue-800">{activeCompany.domain} <ArrowUpRight size={11} /></a>}
+            </div>
+            <p className="mt-1 max-w-3xl text-[11px] leading-5 text-slate-500">{activeCompany?.description || "No company description is recorded in the competitor profile."}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 text-[10px] font-semibold text-slate-400">
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Supabase-backed</span>
+            <span className="hidden h-4 w-px bg-slate-200 sm:block" />
+            <span className="hidden sm:inline">{bundle ? Object.values(bundle).reduce((sum, result) => sum + result.count, 0).toLocaleString() + " source records checked" : "Loading source records…"}</span>
+          </div>
+        </div>
+
+        {coverage.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+            {coverage.map((entry) => {
+              const Icon = entry.icon;
+              return (
+                <div key={entry.label} className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white text-slate-500 shadow-sm"><Icon size={14} /></span>
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-extrabold tabular-nums text-slate-900">{entry.value.toLocaleString()}</div>
+                    <div className="truncate text-[9px] font-semibold text-slate-400">{entry.label}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <section className="min-h-0 flex-1 overflow-auto p-3 sm:p-4 lg:p-5">
+        <div className="mx-auto max-w-[1800px]">
+          {loadingEvidence && (
+            <div className="mb-3 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-800"><Loader2 size={14} className="animate-spin" /> Rebuilding the canvas from current competitor, financial, hiring, technology, industrial and news records…</div>
+          )}
+          {sourceWarnings.length > 0 && !loadingEvidence && (
+            <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-5 text-amber-800">
+              <AlertCircle size={14} className="mt-0.5 shrink-0" />
+              <span>Some source tables could not be read: {sourceWarnings.join(", ")}. The canvas is showing the records that were accessible; missing data has not been filled with assumptions.</span>
+            </div>
+          )}
+
+          {blockItems && (
+            <>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+                <div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-[0.17em] text-slate-500">Business Model Canvas</div>
+                  <p className="mt-1 text-[10px] text-slate-400">Read the business across all nine blocks. Use <Pencil size={10} className="inline" /> to edit a signal, <Plus size={10} className="inline" /> to add a note, or create a task for follow-up.</p>
+                </div>
+                <div className="flex items-center gap-2 text-[9px] font-semibold text-slate-400">
+                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-500" /> Source-backed record</span>
+                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" /> Analyst note</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5 xl:grid-rows-[minmax(260px,1fr)_minmax(260px,1fr)_minmax(235px,0.9fr)]">
+                <div className="xl:col-start-1 xl:row-start-1 xl:row-span-2">
+                  <CanvasBlock block={BLOCKS[0]} items={visibleItems("key_partners")} totalCount={visibleItems("key_partners").length} expanded={!!expandedBlocks.key_partners} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
+                </div>
+                <div className="xl:col-start-2 xl:row-start-1">
+                  <CanvasBlock block={BLOCKS[1]} items={visibleItems("key_activities")} totalCount={visibleItems("key_activities").length} expanded={!!expandedBlocks.key_activities} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
+                </div>
+                <div className="xl:col-start-2 xl:row-start-2">
+                  <CanvasBlock block={BLOCKS[2]} items={visibleItems("key_resources")} totalCount={visibleItems("key_resources").length} expanded={!!expandedBlocks.key_resources} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
+                </div>
+                <div className="xl:col-start-3 xl:row-start-1 xl:row-span-2">
+                  <CanvasBlock block={BLOCKS[3]} items={visibleItems("value_propositions")} totalCount={visibleItems("value_propositions").length} expanded={!!expandedBlocks.value_propositions} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
+                </div>
+                <div className="xl:col-start-4 xl:row-start-1">
+                  <CanvasBlock block={BLOCKS[4]} items={visibleItems("customer_relationships")} totalCount={visibleItems("customer_relationships").length} expanded={!!expandedBlocks.customer_relationships} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
+                </div>
+                <div className="xl:col-start-4 xl:row-start-2">
+                  <CanvasBlock block={BLOCKS[5]} items={visibleItems("channels")} totalCount={visibleItems("channels").length} expanded={!!expandedBlocks.channels} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
+                </div>
+                <div className="xl:col-start-5 xl:row-start-1 xl:row-span-2">
+                  <CanvasBlock block={BLOCKS[6]} items={visibleItems("customer_segments")} totalCount={visibleItems("customer_segments").length} expanded={!!expandedBlocks.customer_segments} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
+                </div>
+                <div className="xl:col-start-1 xl:col-span-2 xl:row-start-3">
+                  <CanvasBlock block={BLOCKS[7]} items={visibleItems("cost_structure")} totalCount={visibleItems("cost_structure").length} expanded={!!expandedBlocks.cost_structure} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
+                </div>
+                <div className="xl:col-start-3 xl:col-span-3 xl:row-start-3">
+                  <CanvasBlock block={BLOCKS[8]} items={visibleItems("revenue_streams")} totalCount={visibleItems("revenue_streams").length} expanded={!!expandedBlocks.revenue_streams} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
+                </div>
+              </div>
+
+              <footer className="mt-4 flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[10px] leading-5 text-slate-500 sm:flex-row sm:items-start sm:justify-between">
+                <p><ShieldCheck size={12} className="mr-1 inline text-emerald-600" /> Data-backed entries link to their source where available. Analyst edits are stored separately from the source records and scoped to this workspace.</p>
+                <p className="shrink-0 font-semibold text-slate-400">Blank means “not verified”, not zero.</p>
+              </footer>
+            </>
+          )}
+          {!blockItems && !loadingEvidence && activeCompany && (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Select a company to load its canvas evidence.</div>
+          )}
         </div>
       </section>
 
-      {/* Canvas workspace */}
-      <section className="min-h-0 flex-1 overflow-auto p-4 lg:p-5">
-        <div className="mx-auto flex min-h-[760px] max-w-[1600px] flex-col gap-3">
-          <div className="flex shrink-0 items-center justify-between px-1">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-[18px] font-extrabold tracking-tight text-slate-950">{activeCompany?.name ?? "Competitor"}</h2>
-                <span className="rounded-full bg-slate-100 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">Business model</span>
-              </div>
-              <p className="mt-1 text-[10px] text-slate-400">How the company creates, delivers and captures value.</p>
-            </div>
-            <div className="hidden items-center gap-2 text-[9px] font-semibold text-slate-400 sm:flex">
-              <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-[#1BCFB4]" /> Active movement</span>
-              <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-violet-400" /> Core model</span>
-            </div>
-          </div>
-
-          {/* Main Business Model Canvas */}
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-10 lg:grid-rows-[minmax(360px,1.55fr)_minmax(230px,0.95fr)]">
-            {/* Key Partners */}
-            <VisualCard title="Key Partners" icon={Link2} className="lg:col-span-2">
-              <Partners data={baseData} />
-            </VisualCard>
-
-            {/* Key Activities + Key Resources */}
-            <div className="grid min-w-0 gap-3 lg:col-span-2 lg:grid-rows-2">
-              <VisualCard title="Key Activities" icon={Activity}>
-                <Activities data={baseData} />
-              </VisualCard>
-              <VisualCard title="Key Resources" icon={Building2}>
-                <Resources data={baseData} />
-              </VisualCard>
-            </div>
-
-            {/* Value Proposition */}
-            <VisualCard title="Value Propositions" icon={Sparkles} className="lg:col-span-2">
-              <ValueProposition data={baseData} />
-            </VisualCard>
-
-            {/* Customer Relationships + Channels */}
-            <div className="grid min-w-0 gap-3 lg:col-span-2 lg:grid-rows-2">
-              <VisualCard title="Customer Relationships" icon={RefreshCw}>
-                <Relationships data={baseData} />
-              </VisualCard>
-              <VisualCard title="Channels" icon={Globe2}>
-                <Channels data={baseData} />
-              </VisualCard>
-            </div>
-
-            {/* Customer Segments */}
-            <VisualCard title="Customer Segments" icon={Users} className="lg:col-span-2">
-              <Segments data={baseData} />
-            </VisualCard>
-
-            {/* Cost Structure */}
-            <VisualCard title="Cost Structure" icon={CircleDollarSign} className="lg:col-span-5">
-              <div className="grid items-center gap-5 lg:grid-cols-[1fr_1.25fr]">
-                <Distribution data={baseData.costs} totalLabel="Cost mix" accent="cost" />
-                <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">Cost movement</span>
-                    <span className="inline-flex items-center gap-1 text-[9px] font-bold text-[#159C86]"><ArrowUpRight className="h-3 w-3" /> Digital R&D +18%</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {baseData.costs.map((item) => (
-                      <div key={item.label} className="rounded-lg bg-white px-2.5 py-2 ring-1 ring-slate-100">
-                        <div className="truncate text-[9px] font-semibold text-slate-500">{item.label}</div>
-                        <div className="mt-1 font-display text-[14px] font-extrabold text-slate-950">{item.value}%</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </VisualCard>
-
-            {/* Revenue Streams */}
-            <VisualCard title="Revenue Streams" icon={CircleDollarSign} className="lg:col-span-5">
-              <div className="grid items-center gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-                <Distribution data={baseData.revenue.breakdown} totalLabel={baseData.revenue.total} accent="revenue" />
-                <div className="space-y-3">
-                  <div className="flex items-end justify-between">
-                    <div>
-                      <div className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-400">Revenue trend</div>
-                      <div className="mt-1 flex items-center gap-2">
-                        <span className="font-display text-[22px] font-extrabold text-slate-950">{baseData.revenue.total}</span>
-                        <Trend value={baseData.revenue.trend} />
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">Current view</div>
-                  </div>
-                  <RevenueTrend history={baseData.revenue.history} />
-                </div>
-              </div>
-            </VisualCard>
-          </div>
+      {toast && (
+        <div className={cn("fixed bottom-5 right-5 z-[120] flex max-w-[min(90vw,460px)] items-start gap-2 rounded-xl border px-4 py-3 text-[11px] font-semibold shadow-lg", toast.kind === "error" ? "border-red-200 bg-white text-red-700" : toast.kind === "success" ? "border-emerald-200 bg-white text-emerald-700" : "border-slate-200 bg-white text-slate-700")}>
+          {toast.kind === "error" ? <AlertCircle size={15} className="mt-0.5 shrink-0" /> : toast.kind === "success" ? <CheckCircle2 size={15} className="mt-0.5 shrink-0" /> : <Share2 size={15} className="mt-0.5 shrink-0" />}
+          <span>{toast.message}</span>
+          <button type="button" onClick={() => setToast(null)} className="ml-2 text-slate-400 hover:text-slate-700"><X size={13} /></button>
         </div>
-      </section>
+      )}
+
+      {taskOpen && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="canvas-task-title">
+          <form onSubmit={createTask} className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <div className="flex items-center gap-2 text-violet-700"><ClipboardList size={16} /><span className="text-[9px] font-extrabold uppercase tracking-[0.15em]">Workspace action</span></div>
+                <h2 id="canvas-task-title" className="mt-1 text-[16px] font-extrabold text-slate-950">Create a follow-up task</h2>
+                <p className="mt-1 text-[11px] text-slate-500">This creates a real task linked to the selected competitor and canvas block.</p>
+              </div>
+              <button type="button" onClick={() => setTaskOpen(false)} aria-label="Close action dialog" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={16} /></button>
+            </div>
+            <div className="space-y-4 px-5 py-4">
+              <label className="block">
+                <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Canvas block</span>
+                <select value={taskBlock} onChange={(event) => setTaskBlock(event.target.value as BlockId)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-800 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10">
+                  {BLOCKS.map((block) => <option key={block.id} value={block.id}>{block.title}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Task title</span>
+                <input required maxLength={180} value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-[11px] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10" />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Description</span>
+                <textarea rows={3} value={taskDescription} onChange={(event) => setTaskDescription(event.target.value)} className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2.5 text-[11px] leading-5 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10" />
+              </label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Priority</span>
+                  <select value={taskPriority} onChange={(event) => setTaskPriority(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] outline-none focus:border-violet-400">
+                    <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Due date (optional)</span>
+                  <input type="date" value={taskDueDate} onChange={(event) => setTaskDueDate(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] outline-none focus:border-violet-400" />
+                </label>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+              <button type="button" onClick={() => setTaskOpen(false)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+              <button type="submit" disabled={creatingTask || !taskTitle.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950 px-4 py-2 text-[10px] font-extrabold text-white hover:bg-slate-800 disabled:opacity-40">{creatingTask ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {creatingTask ? "Creating…" : "Create task"}</button>
+            </div>
+          </form>
+        </div>
+      )}
     </main>
   );
 }
