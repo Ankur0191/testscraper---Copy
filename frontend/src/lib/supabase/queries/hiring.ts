@@ -68,13 +68,9 @@ export function getActualHiringLocation(input: {
 }): string | null {
   const rowLocation = cleanText(input.location);
   const raw = asRecord(input.raw_data);
+  const sourceType = String(input.source_type ?? "").toLocaleLowerCase();
   const extractedLocation = cleanText(raw?.location);
-  if (extractedLocation) return extractedLocation;
-  if (!rowLocation) return null;
-
-  if (String(input.source_type ?? "").toLocaleLowerCase() !== "linkedin") {
-    return rowLocation;
-  }
+  const extractedConfidence = cleanText(raw?.location_confidence)?.toLocaleLowerCase();
 
   const searchedLocations: string[] = [];
   const oneSearch = cleanText(raw?.searched_location);
@@ -85,10 +81,28 @@ export function getActualHiringLocation(input: {
       if (value) searchedLocations.push(value);
     }
   }
+  const matchesSearchFilter = (value: string) =>
+    searchedLocations.some(searched => sameLocation(value, searched));
 
-  if (searchedLocations.some(searched => sameLocation(rowLocation, searched))) {
-    return null;
+  if (extractedLocation) {
+    // An unknown-confidence extraction that simply repeats the search filter
+    // is not enough evidence to call that the actual job location.
+    if (
+      sourceType === "linkedin" &&
+      matchesSearchFilter(extractedLocation) &&
+      !["high", "medium", "verified_external", "structured_data"].includes(extractedConfidence ?? "")
+    ) {
+      return null;
+    }
+    return extractedLocation;
   }
+
+  if (!rowLocation) return null;
+  if (sourceType !== "linkedin") return rowLocation;
+
+  // Legacy ingests placed the search location in the canonical location field
+  // despite a null extracted location. Suppress that known bad shape.
+  if (matchesSearchFilter(rowLocation)) return null;
 
   return rowLocation;
 }
