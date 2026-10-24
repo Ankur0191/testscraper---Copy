@@ -385,7 +385,7 @@ export default function HiringPage() {
         </div>
         <button onClick={load}
           className="flex items-center justify-center gap-2 px-5 py-2.5 border-2 border-slate-200 rounded-xl text-slate-600 hover:text-[#A05AFF] hover:border-[#A05AFF]/30 hover:bg-[#A05AFF]/5 bg-white transition-all text-[13px] font-extrabold shadow-sm self-start md:self-auto">
-          <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
+          {loading ? <RivalMapLoader variant="inline" title="Refreshing hiring signals" /> : <RefreshCw className="w-4 h-4" />}
           Refresh Data
         </button>
       </div>
