@@ -6,6 +6,7 @@ import {
   AlertCircle, BarChart3, Newspaper, Users, Link2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Competitor, UpdateCompetitorInput, ScrapingUrls } from "@/lib/competitors/types";
 import { normalizeUrl, addUrlToList, removeUrlFromList } from "@/lib/competitors/helpers";
@@ -314,7 +315,7 @@ export default function EditCompetitorDialog({ competitor, onSave, onClose }: Pr
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  {fetchStatus === "loading" && <Loader2 className="w-3.5 h-3.5 animate-spin text-gray-400" />}
+                  {fetchStatus === "loading" && <RivalMapLoader variant="inline" title="Loading source configuration" />}
                   {fetchStatus === "error"   && <AlertCircle className="w-3.5 h-3.5 text-red-400" aria-label="Failed to load from Supabase" />}
                   {showSources ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
                 </div>
@@ -325,7 +326,7 @@ export default function EditCompetitorDialog({ competitor, onSave, onClose }: Pr
                   {/* Status banners */}
                   {fetchStatus === "loading" && (
                     <div className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 text-[11px] font-semibold text-blue-600">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <RivalMapLoader variant="inline" title="Loading current sources" />
                       Loading current sources from Supabase…
                     </div>
                   )}
@@ -424,7 +425,7 @@ export default function EditCompetitorDialog({ competitor, onSave, onClose }: Pr
                           : "bg-[#A05AFF]/10 text-[#A05AFF] border border-[#A05AFF]/20 hover:bg-[#A05AFF]/15"
                       )}
                     >
-                      {saveStatus === "saving"         && <><Loader2 className="w-3.5 h-3.5 animate-spin" />Saving to Supabase…</>}
+                      {saveStatus === "saving"         && <><RivalMapLoader variant="inline" title="Saving sources" />Saving to Supabase…</>}
                       {saveStatus === "saved"           && <><CheckCircle2 className="w-3.5 h-3.5" />Saved to Supabase</>}
                       {saveStatus === "not_in_supabase" && <><AlertCircle className="w-3.5 h-3.5" />Not in Supabase yet</>}
                       {saveStatus === "error"           && <><AlertCircle className="w-3.5 h-3.5" />Save failed</>}
