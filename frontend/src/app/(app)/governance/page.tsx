@@ -7,6 +7,7 @@
 
 import { useCompetitors } from "@/lib/hooks/useCompetitors";
 import { Briefcase, ExternalLink, Users } from "lucide-react";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 import Link from "next/link";
 
 export default function GovernancePage() {
@@ -24,9 +25,11 @@ export default function GovernancePage() {
 
       <div className="flex-1 px-6 lg:px-10 py-6">
         {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-2 border-[#A05AFF] border-t-transparent rounded-full animate-spin" />
-          </div>
+          <RivalMapLoader
+            variant="panel"
+            title="Mapping governance intelligence"
+            subtitle="Collecting board, executive and ownership signals across tracked competitors."
+          />
         ) : tracked.length === 0 ? (
           <div className="bg-white rounded-xl border border-gray-200 p-16 text-center">
             <Briefcase className="w-8 h-8 text-gray-200 mx-auto mb-3" />
