@@ -427,10 +427,11 @@ function buildCanvasBlocks(company: Competitor, bundle: EvidenceBundle): Record<
   shareholders.forEach((row: any) => addItem(
     blocks.key_resources,
     "shareholder:" + asText(row.id),
-    [row.name, row.shareholder_name, row.holder_name, row.role, row.ownership_percentage ? asText(row.ownership_percentage) + "% ownership" : ""].map(asText).filter(Boolean).join(" · "),
+    [row.name, row.percentage !== null && row.percentage !== undefined ? asText(row.percentage) + "% ownership" : "", row.previous_percentage !== null && row.previous_percentage !== undefined ? "Previously " + asText(row.previous_percentage) + "%" : "", row.as_of_date ? "As of " + asText(row.as_of_date) : ""].map(asText).filter(Boolean).join(" · "),
     "Shareholder register",
-    row.profile_url || row.source_url,
-    "GOVERNANCE"
+    null,
+    "GOVERNANCE",
+    row.as_of_date
   ));
   assets.forEach((row: any) => addItem(
     blocks.key_resources,
