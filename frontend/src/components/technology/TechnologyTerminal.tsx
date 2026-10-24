@@ -36,6 +36,7 @@ import type {
   CompetitorRow,
 } from "@/lib/supabase/types";
 import { TechnologyNotificationFeed } from "@/components/notifications/NotificationCenter";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 
 type PillarTab = "overview" | "digital" | "industrial" | "operational";
 type ConfidenceFilter = "all" | "high" | "medium" | "low";
@@ -700,14 +701,11 @@ export default function TechnologyTerminal() {
 
   if (loading) {
     return (
-      <div className="min-h-full bg-[#F4F8FB] p-6">
-        <div className="mx-auto max-w-[1500px] animate-pulse space-y-5">
-          <div className="h-8 w-72 rounded-lg bg-slate-200" />
-          <div className="h-12 w-full rounded-2xl bg-white" />
-          <div className="grid gap-4 md:grid-cols-4"><div className="h-28 rounded-2xl bg-white" /><div className="h-28 rounded-2xl bg-white" /><div className="h-28 rounded-2xl bg-white" /><div className="h-28 rounded-2xl bg-white" /></div>
-          <div className="h-64 rounded-2xl bg-white" />
-        </div>
-      </div>
+      <RivalMapLoader
+        variant="page"
+        title="Mapping the technology landscape"
+        subtitle="Loading monitored assets, observed technologies and operating signals."
+      />
     );
   }
 
