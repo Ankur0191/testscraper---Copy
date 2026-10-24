@@ -3,6 +3,7 @@
 import { RefreshCw, CheckCircle, XCircle } from "lucide-react";
 import { useIntelligenceRefresh } from "@/lib/intelligence/useIntelligenceRefresh";
 import { formatUpdatedAt } from "@/lib/competitors/helpers";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 
 type Props = {
   competitorId: string;
@@ -49,7 +50,7 @@ export default function RefreshButton({ competitorId, initialUpdatedAt, onSucces
   if (status.state === "loading") {
     return (
       <button disabled className="inline-flex items-center gap-1.5 px-3 py-2 text-[12px] font-bold text-gray-400 bg-white border border-gray-200 rounded-lg shadow-sm cursor-not-allowed">
-        <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#A05AFF]" />
+        <RivalMapLoader variant="inline" title="Refreshing intelligence" />
         Refreshing...
       </button>
     );
