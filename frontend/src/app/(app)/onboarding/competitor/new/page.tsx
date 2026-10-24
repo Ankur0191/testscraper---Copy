@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 import { createClient } from "@/lib/supabase/client";
 import {
   Building2, Globe, TrendingUp, Newspaper,
@@ -360,7 +361,7 @@ export default function AddCompetitorPage() {
               className="flex items-center gap-2 px-5 py-2.5 bg-[var(--color-brand-primary)] text-white text-sm font-bold rounded-lg hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 shadow-sm"
             >
               {submitting ? (
-                <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</>
+                <><RivalMapLoader variant="inline" title="Saving competitor" /> Saving…</>
               ) : (
                 <><Check className="w-4 h-4" /> Save Competitor</>
               )}
