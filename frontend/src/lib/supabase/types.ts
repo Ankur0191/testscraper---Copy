@@ -678,6 +678,17 @@ export type IndustrialEquipmentInventoryRow = {
 };
 
 // ── Collaboration ──────────────────────────────────────────────────────────────
+export type BusinessModelCanvasRow = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  content: Json;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type TaskRow = {
   id: string;
   organization_id: string;
@@ -780,6 +791,7 @@ export type Database = {
       technology_intelligence_findings: { Row: Row<TechnologyIntelligenceFindingRow>; Insert: Insert<TechnologyIntelligenceFindingRow>; Update: Update<TechnologyIntelligenceFindingRow>; Relationships: [] };
       industrial_facilities: { Row: Row<IndustrialFacilityRow>; Insert: Insert<IndustrialFacilityRow>; Update: Update<IndustrialFacilityRow>; Relationships: [] };
       industrial_equipment_inventory: { Row: Row<IndustrialEquipmentInventoryRow>; Insert: Insert<IndustrialEquipmentInventoryRow>; Update: Update<IndustrialEquipmentInventoryRow>; Relationships: [] };
+      business_model_canvases: { Row: Row<BusinessModelCanvasRow>; Insert: Insert<BusinessModelCanvasRow>; Update: Update<BusinessModelCanvasRow>; Relationships: [] };
       tasks:                 { Row: Row<TaskRow>;                 Insert: Insert<TaskRow>;                 Update: Update<TaskRow>; Relationships: [] };
       comments:              { Row: Row<CommentRow>;              Insert: Insert<CommentRow>;              Update: Update<CommentRow>; Relationships: [] };
       messages:              { Row: Row<MessageRow>;              Insert: Insert<MessageRow>;              Update: Update<MessageRow>; Relationships: [] };
