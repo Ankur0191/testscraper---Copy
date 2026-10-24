@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import random
 import re
 import stat
@@ -115,6 +116,157 @@ def _company_matches(requested: str, actual: str) -> bool:
     a = _normalize_company(requested)
     b = _normalize_company(actual)
     return bool(a and b and (a in b or b in a))
+
+
+def _schema_location_text(value):
+    if isinstance(value, str) and value.strip():
+        return re.sub(r"\s+", " ", value).strip()
+    if isinstance(value, dict):
+        for key in ("name", "@value", "value"):
+            result = _schema_location_text(value.get(key))
+            if result:
+                return result
+    return None
+
+
+def _format_schema_location(value):
+    if isinstance(value, list):
+        for item in value:
+            result = _format_schema_location(item)
+            if result:
+                return result
+        return None
+    if not isinstance(value, dict):
+        return _schema_location_text(value)
+
+    address = value.get("address") or value
+    if isinstance(address, str):
+        return _schema_location_text(address)
+    if not isinstance(address, dict):
+        return None
+
+    locality = _schema_location_text(address.get("addressLocality") or address.get("locality"))
+    region = _schema_location_text(address.get("addressRegion") or address.get("region"))
+    country = _schema_location_text(address.get("addressCountry") or address.get("country"))
+    country_map = {
+        "IN": "India", "IND": "India", "CN": "China", "CHN": "China",
+        "US": "United States", "USA": "United States",
+        "GB": "United Kingdom", "UK": "United Kingdom",
+        "SG": "Singapore", "SGP": "Singapore",
+        "CA": "Canada", "CAN": "Canada", "AU": "Australia", "AUS": "Australia",
+    }
+    if country:
+        country = country_map.get(country.upper(), country)
+
+    parts = []
+    for part in (locality, region, country):
+        if part and not any(part.casefold() == current.casefold() or part.casefold() in current.casefold() for current in parts):
+            parts.append(part)
+    return ", ".join(parts) if parts else None
+
+
+def _find_jobposting_location(value):
+    if isinstance(value, list):
+        for item in value:
+            result = _find_jobposting_location(item)
+            if result:
+                return result
+        return None
+    if not isinstance(value, dict):
+        return None
+
+    schema_type = value.get("@type")
+    types = schema_type if isinstance(schema_type, list) else [schema_type]
+    if any(str(item).casefold() == "jobposting" for item in types if item):
+        location = _format_schema_location(value.get("jobLocation"))
+        if location:
+            return location
+
+    for key, child in value.items():
+        if key != "jobLocation":
+            result = _find_jobposting_location(child)
+            if result:
+                return result
+    return None
+
+
+async def _extract_location_from_jsonld(page: Page):
+    try:
+        scripts = await page.locator("script[type='application/ld+json']").all_inner_texts()
+    except Exception:
+        return None
+    for script in scripts:
+        try:
+            parsed = json.loads(script)
+        except (TypeError, ValueError):
+            continue
+        location = _find_jobposting_location(parsed)
+        if location:
+            return location
+    return None
+
+
+def _extract_location_from_metadata(text: str, title: str, company: str):
+    """Extract geography from a job's top-card metadata without using the search filter."""
+    candidates = []
+    for line in _clean_lines((text or "").replace("•", "\n").replace("·", "\n")):
+        for part in re.split(r"\s*(?:·|•|\||\u2022)\s*", line):
+            candidate = re.sub(r"\s+", " ", part).strip(" ,")
+            low = candidate.casefold()
+            if not candidate or low in {title.strip().casefold(), company.strip().casefold()}:
+                continue
+            if any(low == item.casefold() for item in _EMPLOYMENT_TYPES + _ARRANGEMENTS):
+                continue
+            if re.search(r"\b(?:minute|hour|day|week|month|year)s?\s+ago\b|people clicked apply|applicants", low):
+                continue
+            candidates.append(candidate)
+
+    geography = re.compile(
+        r"\b(?:india|china|united states|united kingdom|canada|australia|singapore|"
+        r"germany|france|switzerland|united arab emirates|telangana|maharashtra|"
+        r"karnataka|tamil nadu|gujarat|haryana|hyderabad|mumbai|delhi|bengaluru|"
+        r"bangalore|pune|gurugram|gurgaon|noida|chennai|kolkata|secunderabad)\b",
+        re.I,
+    )
+    for candidate in candidates:
+        if geography.search(candidate):
+            return candidate, "high"
+    return (candidates[0], "medium") if candidates else (None, "none")
+
+
+async def _extract_location_from_page_metadata(page: Page, title: str, company: str, fallback: str = ""):
+    selectors = [
+        "[data-test-job-location]",
+        "[data-testid*='job-location' i]",
+        ".job-details-jobs-unified-top-card__subtitle",
+        ".job-details-jobs-unified-top-card__primary-description-without-tagline",
+        ".job-details-jobs-unified-top-card__primary-description",
+        ".job-details-jobs-unified-top-card__primary-description-container",
+        "[class*='jobs-unified-top-card'] [class*='location']",
+    ]
+    best = (None, "none")
+    for selector in selectors:
+        try:
+            elements = page.locator(selector)
+            for index in range(min(await elements.count(), 8)):
+                element = elements.nth(index)
+                if not await element.is_visible():
+                    continue
+                text = re.sub(r"\s+", " ", (await element.inner_text()).strip())
+                if not text:
+                    continue
+                location, confidence = _extract_location_from_metadata(text, title, company)
+                if location and confidence == "high":
+                    return location, confidence
+                if location and best[0] is None:
+                    best = (location, confidence)
+        except Exception:
+            continue
+    if fallback:
+        location, confidence = _extract_location_from_metadata(fallback, title, company)
+        if location and (confidence == "high" or best[0] is None):
+            return location, confidence
+    return best
 
 
 async def jitter_sleep(cfg: Config, factor: float = 1.0) -> None:
@@ -1118,26 +1270,18 @@ async def extract_selected_job_data(page: Page, cfg: Config) -> dict:
     with contextlib.suppress(Exception):
         body = await page.locator("body").inner_text()
 
-    location = None
-    location_confidence = "none"
-    match = re.search(
-        r"^(.+?)(?:\s*[·•]\s*\d+\s+(?:minute|hour|day|week|month|year)s?\s+ago|$)",
-        top_metadata,
-        re.I,
-    )
-    if match:
-        candidate = match.group(1).strip()
-        if candidate and candidate.lower() != (company or "").strip().lower():
-            location = candidate
-            location_confidence = "high"
+    location = await _extract_location_from_jsonld(page)
+    location_confidence = "high" if location else "none"
 
+    # A top-card selector may return just the company. Inspect location-specific
+    # and alternate metadata selectors before deciding the actual location is unknown.
     if not location:
-        for line in _clean_lines(body):
-            low = line.lower()
-            if len(line) < 220 and "people clicked apply" not in low and any(h in low for h in _LOCATION_HINTS):
-                location = line
-                location_confidence = "low"
-                break
+        location, location_confidence = await _extract_location_from_page_metadata(
+            page,
+            title or "",
+            company or "",
+            top_metadata,
+        )
 
     posted = None
     posted_match = re.search(

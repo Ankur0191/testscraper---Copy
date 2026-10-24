@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
-import { getHiringJobsForCompetitor, buildHiringSummary } from "@/lib/supabase/queries/hiring";
+import { getActualHiringLocation, getHiringJobsForCompetitor, buildHiringSummary } from "@/lib/supabase/queries/hiring";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import { fetchClientCached, readClientCache } from "@/lib/cache/clientDataCache";
 import type { HiringJobDisplay, HiringSummary } from "@/lib/supabase/queries/hiring";
@@ -60,7 +60,11 @@ export function normalizeHiringJobs(value: unknown): HiringJobDisplay[] {
     return [{
       id,
       title,
-      location: firstText(row.location),
+      location: getActualHiringLocation({
+        source_type: firstText(row.sourceType, row.source_type),
+        location: firstText(row.location),
+        raw_data: row.raw_data,
+      }),
       employmentType: firstText(row.employmentType, row.employment_type),
       workArrangement: firstText(row.workArrangement, row.work_arrangement),
       postedAt: firstText(row.postedAt, row.posted_at),
@@ -84,7 +88,8 @@ export function useHiring(
 ): UseHiringResult {
   const { organizationId: contextOrganizationId } = useOrgContext();
   const organizationId = organizationIdOverride !== undefined ? organizationIdOverride : contextOrganizationId;
-  const cacheKey = organizationId && competitorId ? `hiring:${organizationId}:${competitorId}` : "";
+  // Bump cache namespace because prior versions cached search-filter countries as job locations.
+  const cacheKey = organizationId && competitorId ? `hiring:v2:${organizationId}:${competitorId}` : "";
   const cachedAtMount = cacheKey ? readClientCache<unknown>(cacheKey) : null;
   const normalizedAtMount = normalizeHiringJobs(cachedAtMount?.value);
 

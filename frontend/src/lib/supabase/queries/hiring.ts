@@ -40,6 +40,73 @@ export type HiringSummary = {
   jobs: HiringJobDisplay[];
 };
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function cleanText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ") : null;
+}
+
+function sameLocation(left: string, right: string): boolean {
+  return left.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase()
+    === right.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
+/**
+ * LinkedIn search filters are not job locations. Older imports accidentally
+ * copied searched_location into the location column when extraction returned
+ * null. Suppress that legacy shape on every UI surface while retaining the
+ * actual location whenever source evidence exists.
+ */
+export function getActualHiringLocation(input: {
+  source_type?: unknown;
+  location?: unknown;
+  raw_data?: unknown;
+}): string | null {
+  const rowLocation = cleanText(input.location);
+  const raw = asRecord(input.raw_data);
+  const sourceType = String(input.source_type ?? "").toLocaleLowerCase();
+  const extractedLocation = cleanText(raw?.location);
+  const extractedConfidence = cleanText(raw?.location_confidence)?.toLocaleLowerCase();
+
+  const searchedLocations: string[] = [];
+  const oneSearch = cleanText(raw?.searched_location);
+  if (oneSearch) searchedLocations.push(oneSearch);
+  if (Array.isArray(raw?.searched_locations)) {
+    for (const item of raw.searched_locations) {
+      const value = cleanText(item);
+      if (value) searchedLocations.push(value);
+    }
+  }
+  const matchesSearchFilter = (value: string) =>
+    searchedLocations.some(searched => sameLocation(value, searched));
+
+  if (extractedLocation) {
+    // An unknown-confidence extraction that simply repeats the search filter
+    // is not enough evidence to call that the actual job location.
+    if (
+      sourceType === "linkedin" &&
+      matchesSearchFilter(extractedLocation) &&
+      !["high", "medium", "verified_external", "structured_data"].includes(extractedConfidence ?? "")
+    ) {
+      return null;
+    }
+    return extractedLocation;
+  }
+
+  if (!rowLocation) return null;
+  if (sourceType !== "linkedin") return rowLocation;
+
+  // Legacy ingests placed the search location in the canonical location field
+  // despite a null extracted location. Suppress that known bad shape.
+  if (matchesSearchFilter(rowLocation)) return null;
+
+  return rowLocation;
+}
+
 function toDisplay(row: HiringJobRow): HiringJobDisplay {
   // Normalize persisted rows at the query boundary so older ingestion payloads
   // cannot crash a panel during search, sorting or role-keyword summaries.
@@ -47,7 +114,7 @@ function toDisplay(row: HiringJobRow): HiringJobDisplay {
   return {
     id: String(row.id),
     title: typeof row.title === "string" && row.title.trim() ? row.title : "Untitled role",
-    location: row.location ?? null,
+    location: getActualHiringLocation(row),
     employmentType: row.employment_type ?? null,
     workArrangement: row.work_arrangement ?? null,
     postedAt: row.posted_at ?? null,
@@ -108,7 +175,13 @@ export async function getAllHiringJobs(
   }
 
   const { data, error } = await query;
-  return { data: data ?? [], error: error?.message ?? null };
+  return {
+    data: (data ?? []).map(row => ({
+      ...row,
+      location: getActualHiringLocation(row),
+    })),
+    error: error?.message ?? null,
+  };
 }
 
 /**

@@ -16,6 +16,7 @@ import type {
 import type { IntelligenceSignal } from "@/lib/types";
 import type { CompetitorRow, DevelopmentRow } from "@/lib/supabase/types";
 import { formatPublishedDate, isVerifiedPublicationDateSource } from "@/lib/dateFormat";
+import { getActualHiringLocation } from "@/lib/supabase/queries/hiring";
 
 type AnyRow = Record<string, any>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -301,13 +302,16 @@ export async function getCompetitorIntelligence(competitorIdOrSlug: string): Pro
     if (liveLinkedInCount > 0 || competitor.scrapingUrls?.linkedin?.companyUrl || competitor.scrapingUrls?.linkedin?.jobsUrl) {
       const recentJobs = jobs
         .filter(job => String(job.source_type ?? "").toLowerCase() === "linkedin")
-        .map(job => ({
-          id: job.id,
-          title: job.title,
-          ...(job.location ? { location: job.location } : {}),
-          ...(job.posted_at ? { postedAt: job.posted_at } : {}),
-          ...(job.canonical_url ? { url: job.canonical_url } : {}),
-        }));
+        .map(job => {
+          const actualLocation = getActualHiringLocation(job);
+          return {
+            id: job.id,
+            title: job.title,
+            ...(actualLocation ? { location: actualLocation } : {}),
+            ...(job.posted_at ? { postedAt: job.posted_at } : {}),
+            ...(job.canonical_url ? { url: job.canonical_url } : {}),
+          };
+        });
       linkedin = {
         recentJobs,
         recentPosts: [],
