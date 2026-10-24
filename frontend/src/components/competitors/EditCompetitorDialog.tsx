@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useTransition } from "react";
 import {
-  X, Globe, ChevronDown, ChevronUp, Loader2, CheckCircle2,
+  X, Globe, ChevronDown, ChevronUp, CheckCircle2,
   AlertCircle, BarChart3, Newspaper, Users, Link2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
