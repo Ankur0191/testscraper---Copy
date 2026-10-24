@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 
 export default function SignupPage() {
   const [fullName, setFullName] = useState("");
@@ -159,7 +160,7 @@ export default function SignupPage() {
               disabled={loading}
               className="w-full py-2.5 px-4 rounded-lg bg-[var(--color-brand-primary)] text-white text-sm font-bold hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm mt-2"
             >
-              {loading ? "Creating account…" : "Create account"}
+              {loading ? <><RivalMapLoader variant="inline" title="Creating account" /> Creating account…</> : "Create account"}
             </button>
           </form>
 
