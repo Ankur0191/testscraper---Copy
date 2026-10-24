@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -115,7 +116,7 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full py-2.5 px-4 rounded-lg bg-[var(--color-brand-primary)] text-white text-sm font-bold hover:opacity-90 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm mt-2"
             >
-              {loading ? "Signing in…" : "Sign in"}
+              {loading ? <><RivalMapLoader variant="inline" title="Signing in" /> Signing in…</> : "Sign in"}
             </button>
           </form>
 

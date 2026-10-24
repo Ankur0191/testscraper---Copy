@@ -19,6 +19,7 @@ import {
   PieChart, Pie, Cell, CartesianGrid, Area, AreaChart
 } from "recharts";
 import CompanyLogo from "@/components/ui/CompanyLogo";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
 import { MOCK_INTELLIGENCE as MOCK_INTEL } from "@/data/mockIntelligence";
 import type { Competitor } from "@/lib/competitors/types";
@@ -508,7 +509,7 @@ export default function NewsPage() {
         </div>
         <button onClick={load}
           className="flex items-center justify-center gap-2 px-5 py-2.5 border-2 border-slate-200 rounded-xl text-slate-600 hover:text-[#1BCFB4] hover:border-[#1BCFB4]/30 hover:bg-[#1BCFB4]/5 bg-white transition-all text-[13px] font-extrabold shadow-sm self-start md:self-auto">
-          <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
+          {loading ? <RivalMapLoader variant="inline" title="Refreshing news" /> : <RefreshCw className="w-4 h-4" />}
           Refresh Data
         </button>
       </div>
@@ -622,12 +623,11 @@ export default function NewsPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-32 bg-white rounded-3xl border border-slate-100 shadow-xl">
-            <div className="flex flex-col items-center gap-5">
-              <div className="w-12 h-12 border-4 border-[#1BCFB4]/20 border-t-[#1BCFB4] rounded-full animate-spin" />
-              <p className="text-[16px] font-extrabold text-slate-500">Compiling intelligence dashboard…</p>
-            </div>
-          </div>
+          <RivalMapLoader
+            variant="panel"
+            title="Aggregating company news"
+            subtitle="Collecting source-linked developments and arranging the latest market signals."
+          />
         ) : error ? (
           <div className="bg-white rounded-3xl border border-red-100 p-16 text-center shadow-xl">
             <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />

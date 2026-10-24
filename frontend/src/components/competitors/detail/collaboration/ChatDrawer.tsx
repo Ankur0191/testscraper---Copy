@@ -7,6 +7,7 @@ import { collaborationService } from "@/lib/collaboration/mockCollaborationServi
 import { CURRENT_MOCK_USER, MOCK_ORG_MEMBERS, type OrgMember } from "@/data/mockOrganizationMembers";
 import type { Message } from "@/lib/collaboration/CollaborationService";
 import { cn } from "@/lib/utils";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 
 type Props = {
   competitorId: string;
@@ -267,7 +268,7 @@ export default function ChatDrawer({ competitorId, competitorName, sectionType, 
 
           {/* ── Messages ── */}
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
-            {loading && <p className="text-[12px] text-gray-400 text-center py-8">Loading…</p>}
+            {loading && <div className="flex items-center justify-center gap-2 py-8 text-[12px] font-semibold text-slate-400"><RivalMapLoader variant="inline" title="Loading messages" /> Loading conversation…</div>}
             {!loading && messages.length === 0 && (
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <div className="w-10 h-10 bg-[#A05AFF]/10 rounded-full flex items-center justify-center mb-3">

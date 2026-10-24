@@ -36,6 +36,7 @@ import type {
   CompetitorRow,
 } from "@/lib/supabase/types";
 import { TechnologyNotificationFeed } from "@/components/notifications/NotificationCenter";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 
 type PillarTab = "overview" | "digital" | "industrial" | "operational";
 type ConfidenceFilter = "all" | "high" | "medium" | "low";
@@ -700,14 +701,11 @@ export default function TechnologyTerminal() {
 
   if (loading) {
     return (
-      <div className="min-h-full bg-[#F4F8FB] p-6">
-        <div className="mx-auto max-w-[1500px] animate-pulse space-y-5">
-          <div className="h-8 w-72 rounded-lg bg-slate-200" />
-          <div className="h-12 w-full rounded-2xl bg-white" />
-          <div className="grid gap-4 md:grid-cols-4"><div className="h-28 rounded-2xl bg-white" /><div className="h-28 rounded-2xl bg-white" /><div className="h-28 rounded-2xl bg-white" /><div className="h-28 rounded-2xl bg-white" /></div>
-          <div className="h-64 rounded-2xl bg-white" />
-        </div>
-      </div>
+      <RivalMapLoader
+        variant="page"
+        title="Mapping the technology landscape"
+        subtitle="Loading monitored assets, observed technologies and operating signals."
+      />
     );
   }
 
@@ -725,7 +723,7 @@ export default function TechnologyTerminal() {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-[9px] font-black uppercase tracking-wider text-slate-600"><ShieldCheck className="h-3.5 w-3.5" /> Workspace-scoped</span>
             <button type="button" onClick={() => void load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-extrabold text-slate-600 shadow-sm transition-colors hover:border-violet-200 hover:text-violet-700 disabled:opacity-60">
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh data
+              {refreshing ? <RivalMapLoader variant="inline" title="Refreshing technology intelligence" /> : <RefreshCw className="h-3.5 w-3.5" />} Refresh data
             </button>
           </div>
         </div>

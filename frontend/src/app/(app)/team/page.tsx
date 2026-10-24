@@ -3,12 +3,13 @@
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  UserPlus, Crown, Shield, User, Eye, Loader2,
+  UserPlus, Crown, Shield, User, Eye,
   Check, X, Mail, Trash2, Clock, Lock,
   ChevronDown, ChevronUp, BarChart3, Newspaper,
   Building2, Briefcase, Tag, Globe, FileText, Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -309,8 +310,12 @@ export default function TeamPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-6 h-6 animate-spin text-[#A05AFF]" />
+      <div className="mx-auto w-full max-w-5xl px-6 py-8">
+        <RivalMapLoader
+          variant="panel"
+          title="Loading your workspace team"
+          subtitle="Checking member roles, invitations and access permissions."
+        />
       </div>
     );
   }
@@ -400,7 +405,7 @@ export default function TeamPage() {
                 disabled={inviting || !inviteEmail.trim()}
                 className="flex items-center gap-2 px-5 py-3 bg-[#A05AFF] text-white text-[13px] font-bold rounded-xl hover:bg-[#A05AFF]/90 transition-all disabled:opacity-50 shadow-sm whitespace-nowrap"
               >
-                {inviting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+                {inviting ? <RivalMapLoader variant="inline" title="Sending invitation" /> : <UserPlus className="w-4 h-4" />}
                 Send Invite
               </button>
             </div>

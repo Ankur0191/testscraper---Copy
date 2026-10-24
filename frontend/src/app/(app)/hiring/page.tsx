@@ -18,6 +18,7 @@ import {
   PieChart, Pie, Cell, LineChart, Line, CartesianGrid, Area, AreaChart
 } from "recharts";
 import CompanyLogo from "@/components/ui/CompanyLogo";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
 
 const COLORS = ["#A05AFF", "#1BCFB4", "#F5A623", "#E91E63", "#4BCBEB", "#9C27B0", "#3F51B5", "#FF9800", "#009688"];
@@ -384,7 +385,7 @@ export default function HiringPage() {
         </div>
         <button onClick={load}
           className="flex items-center justify-center gap-2 px-5 py-2.5 border-2 border-slate-200 rounded-xl text-slate-600 hover:text-[#A05AFF] hover:border-[#A05AFF]/30 hover:bg-[#A05AFF]/5 bg-white transition-all text-[13px] font-extrabold shadow-sm self-start md:self-auto">
-          <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
+          {loading ? <RivalMapLoader variant="inline" title="Refreshing hiring signals" /> : <RefreshCw className="w-4 h-4" />}
           Refresh Data
         </button>
       </div>
@@ -431,12 +432,11 @@ export default function HiringPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center py-32 bg-white rounded-3xl border border-slate-100 shadow-xl">
-            <div className="flex flex-col items-center gap-5">
-              <div className="w-12 h-12 border-4 border-[#A05AFF]/20 border-t-[#A05AFF] rounded-full animate-spin" />
-              <p className="text-[16px] font-extrabold text-slate-500">Compiling premium intelligence dashboard…</p>
-            </div>
-          </div>
+          <RivalMapLoader
+            variant="panel"
+            title="Mapping the talent landscape"
+            subtitle="Aggregating active roles, hiring patterns and workforce signals across competitors."
+          />
         ) : error ? (
           <div className="bg-white rounded-3xl border border-red-100 p-16 text-center shadow-xl">
             <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
