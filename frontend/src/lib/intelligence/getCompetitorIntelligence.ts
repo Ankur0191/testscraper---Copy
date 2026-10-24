@@ -16,6 +16,7 @@ import type {
 import type { IntelligenceSignal } from "@/lib/types";
 import type { CompetitorRow, DevelopmentRow } from "@/lib/supabase/types";
 import { formatPublishedDate, isVerifiedPublicationDateSource } from "@/lib/dateFormat";
+import { getActualHiringLocation } from "@/lib/supabase/queries/hiring";
 
 type AnyRow = Record<string, any>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -304,7 +305,7 @@ export async function getCompetitorIntelligence(competitorIdOrSlug: string): Pro
         .map(job => ({
           id: job.id,
           title: job.title,
-          ...(job.location ? { location: job.location } : {}),
+          ...(getActualHiringLocation(job) ? { location: getActualHiringLocation(job) } : {}),
           ...(job.posted_at ? { postedAt: job.posted_at } : {}),
           ...(job.canonical_url ? { url: job.canonical_url } : {}),
         }));
