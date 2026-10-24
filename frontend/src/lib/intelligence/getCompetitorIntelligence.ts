@@ -302,13 +302,16 @@ export async function getCompetitorIntelligence(competitorIdOrSlug: string): Pro
     if (liveLinkedInCount > 0 || competitor.scrapingUrls?.linkedin?.companyUrl || competitor.scrapingUrls?.linkedin?.jobsUrl) {
       const recentJobs = jobs
         .filter(job => String(job.source_type ?? "").toLowerCase() === "linkedin")
-        .map(job => ({
-          id: job.id,
-          title: job.title,
-          ...(getActualHiringLocation(job) ? { location: getActualHiringLocation(job) } : {}),
-          ...(job.posted_at ? { postedAt: job.posted_at } : {}),
-          ...(job.canonical_url ? { url: job.canonical_url } : {}),
-        }));
+        .map(job => {
+          const actualLocation = getActualHiringLocation(job);
+          return {
+            id: job.id,
+            title: job.title,
+            ...(actualLocation ? { location: actualLocation } : {}),
+            ...(job.posted_at ? { postedAt: job.posted_at } : {}),
+            ...(job.canonical_url ? { url: job.canonical_url } : {}),
+          };
+        });
       linkedin = {
         recentJobs,
         recentPosts: [],
