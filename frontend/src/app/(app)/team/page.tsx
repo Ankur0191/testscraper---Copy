@@ -9,6 +9,7 @@ import {
   Building2, Briefcase, Tag, Globe, FileText, Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import RivalMapLoader from "@/components/ui/RivalMapLoader";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -309,8 +310,12 @@ export default function TeamPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-6 h-6 animate-spin text-[#A05AFF]" />
+      <div className="mx-auto w-full max-w-5xl px-6 py-8">
+        <RivalMapLoader
+          variant="panel"
+          title="Loading your workspace team"
+          subtitle="Checking member roles, invitations and access permissions."
+        />
       </div>
     );
   }
