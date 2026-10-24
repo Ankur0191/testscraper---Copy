@@ -10,7 +10,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   ClipboardList,
   Clock3,
   Cpu,
@@ -21,7 +20,6 @@ import {
   Globe2,
   Handshake,
   Layers,
-  Leaf,
   Loader2,
   MapPin,
   Pencil,
@@ -173,9 +171,14 @@ function normalizedList(values: unknown): string[] {
 
 function queryResult(result: any): QueryResult {
   if (!result) return { ...EMPTY_RESULT, error: "No response" };
+  const rows = Array.isArray(result.data)
+    ? result.data
+    : result.data && typeof result.data === "object"
+      ? [result.data]
+      : [];
   return {
-    rows: Array.isArray(result.data) ? result.data : [],
-    count: typeof result.count === "number" ? result.count : (Array.isArray(result.data) ? result.data.length : 0),
+    rows,
+    count: typeof result.count === "number" ? result.count : rows.length,
     error: result.error?.message ?? null,
   };
 }
@@ -527,9 +530,6 @@ function buildCanvasBlocks(company: Competitor, bundle: EvidenceBundle): Record<
     rows.find((row: any) => safeUrl(row.source_url))?.source_url,
     "GEOGRAPHY"
   ));
-  const jobSources = [...new Set(jobs.map((row: any) => asText(row.source_type)).filter(Boolean))];
-  jobSources.forEach((source, index) => addItem(blocks.channels, "channel-hiring-source:" + index, "Hiring discovery source: " + source, "Hiring inventory", null, "DATA SOURCE"));
-
   // Customer segments — declared markets, reported segmentations and observed lines.
   markets.forEach((market, index) => addItem(blocks.customer_segments, "market:" + index, market, "Competitor profile · key markets", website, "PROFILE"));
   financialSegments.forEach((row: any) => addItem(
@@ -862,6 +862,8 @@ export default function CanvasPage() {
       setLoadingEvidence(true);
       setSourceWarnings([]);
       setBundle(null);
+      setCustomizations({ ...EMPTY_CUSTOMIZATIONS, edits: {}, removed: [], added: {} });
+      setSavedSnapshot(JSON.stringify(EMPTY_CUSTOMIZATIONS));
       setEditingId(null);
       setEditingNewId(null);
       setExpandedBlocks({});
@@ -942,7 +944,7 @@ export default function CanvasPage() {
     }
     void loadEvidence();
     return () => { cancelled = true; };
-  }, [organizationId, activeCompanyId, activeCompany?.id]);
+  }, [organizationId, activeCompanyId, activeCompany]);
 
   const blockItems = useMemo(() => {
     if (!activeCompany || !bundle) return null;
