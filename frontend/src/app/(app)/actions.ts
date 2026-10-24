@@ -55,31 +55,86 @@ export async function fetchAllTechnologyData() {
   const chunkArray = <T,>(arr: T[], size: number): T[][] =>
     Array.from({ length: Math.ceil(arr.length / size) }, (_, i) => arr.slice(i * size, (i + 1) * size));
 
-  // Observations are fetched only for assets in this workspace, in small chunks to avoid URL limits.
-  let allObs: TechnologyObservationRow[] = [];
-  for (const chunk of chunkArray(assetIds, 50)) {
-    const { data, error } = await supabase
-      .from("technology_observations")
-      .select("id, asset_id, scan_id, observed_at, reachable, scheme, requested_url, final_url, status_code, content_type, content_length, server, powered_by, response_time_ms, body_truncated, observation_json, fingerprint_hash, created_at")
-      .in("asset_id", chunk)
-      .order("observed_at", { ascending: false });
-    if (error) throw new Error(error.message);
-    if (data) allObs = allObs.concat(data as TechnologyObservationRow[]);
-  }
+  // Keep the number of in-flight requests bounded. Sequential network round-trips
+  // for each ID chunk made this page wait tens of seconds from the Vercel region.
+  const readChunks = async <T,>(
+    chunks: string[][],
+    readChunk: (chunk: string[]) => Promise<T[]>,
+  ): Promise<T[]> => {
+    if (chunks.length === 0) return [];
+    const output: T[][] = new Array(chunks.length);
+    let nextIndex = 0;
+    const workerCount = Math.min(8, chunks.length);
 
-  const observationIds = allObs.map((observation) => observation.id);
-  let detections: TechnologyDetectionRow[] = [];
-  for (const chunk of chunkArray(observationIds, 50)) {
-    const { data, error } = await supabase
-      .from("technology_detections")
-      .select("*")
-      .in("observation_id", chunk)
-      .order("confidence", { ascending: false });
-    if (error) throw new Error(error.message);
-    if (data) detections = detections.concat(data as TechnologyDetectionRow[]);
-  }
+    await Promise.all(Array.from({ length: workerCount }, async () => {
+      while (true) {
+        const index = nextIndex++;
+        if (index >= chunks.length) return;
+        const chunk = chunks[index];
+        if (!chunk) continue;
+        output[index] = await readChunk(chunk);
+      }
+    }));
 
-  return { assets: assetsList, obs: allObs, dets: detections, competitors };
+    return output.flat();
+  };
+
+  // Read workspace observations in bounded batches and page them explicitly so
+  // PostgREST's per-request row limit cannot silently drop observations.
+  const allObs = await readChunks<TechnologyObservationRow>(
+    chunkArray(assetIds, 50),
+    async (chunk) => {
+      const rows: TechnologyObservationRow[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("technology_observations")
+          .select("id, asset_id, scan_id, observed_at, reachable, scheme, requested_url, final_url, status_code, content_type, content_length, server, powered_by, response_time_ms, body_truncated, observation_json, fingerprint_hash, created_at")
+          .in("asset_id", chunk)
+          .order("observed_at", { ascending: false })
+          .range(from, from + 999);
+        if (error) throw new Error(error.message);
+        const page = (data ?? []) as TechnologyObservationRow[];
+        rows.push(...page);
+        if (page.length < 1000) break;
+      }
+      return rows;
+    },
+  );
+
+  // The terminal only displays detections for each asset's most recent
+  // observation. Select those observations here instead of downloading history
+  // and discarding it in the browser.
+  const latestObservationByAsset = new Map<string, TechnologyObservationRow>();
+  for (const observation of allObs) {
+    const current = latestObservationByAsset.get(observation.asset_id);
+    if (!current || new Date(observation.observed_at).getTime() > new Date(current.observed_at).getTime()) {
+      latestObservationByAsset.set(observation.asset_id, observation);
+    }
+  }
+  const latestObservations = Array.from(latestObservationByAsset.values());
+  const latestObservationIds = latestObservations.map((observation) => observation.id);
+
+  const detections = await readChunks<TechnologyDetectionRow>(
+    chunkArray(latestObservationIds, 50),
+    async (chunk) => {
+      const rows: TechnologyDetectionRow[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from("technology_detections")
+          .select("*")
+          .in("observation_id", chunk)
+          .order("confidence", { ascending: false })
+          .range(from, from + 999);
+        if (error) throw new Error(error.message);
+        const page = (data ?? []) as TechnologyDetectionRow[];
+        rows.push(...page);
+        if (page.length < 1000) break;
+      }
+      return rows;
+    },
+  );
+
+  return { assets: assetsList, obs: latestObservations, dets: detections, competitors };
 }
 
 /** Workspace-scoped industrial and cross-pillar signal records for the intelligence terminal. */
