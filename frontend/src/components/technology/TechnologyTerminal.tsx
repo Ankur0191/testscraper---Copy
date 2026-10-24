@@ -723,7 +723,7 @@ export default function TechnologyTerminal() {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-[9px] font-black uppercase tracking-wider text-slate-600"><ShieldCheck className="h-3.5 w-3.5" /> Workspace-scoped</span>
             <button type="button" onClick={() => void load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-extrabold text-slate-600 shadow-sm transition-colors hover:border-violet-200 hover:text-violet-700 disabled:opacity-60">
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh data
+              {refreshing ? <RivalMapLoader variant="inline" title="Refreshing technology intelligence" /> : <RefreshCw className="h-3.5 w-3.5" />} Refresh data
             </button>
           </div>
         </div>
