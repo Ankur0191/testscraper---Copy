@@ -11,6 +11,8 @@ import Link from "next/link";
 
 type ExecutiveBriefProps = {
   intelligence: IntelligenceSignal[];
+  lastUpdatedAt?: string | null;
+  refreshError?: string | null;
   onSelectSignal?: (type: string) => void;
   onSelectCompetitor?: (name: string, signalType?: string) => void;
 };
@@ -59,7 +61,18 @@ function relativeDate(value: string | undefined) {
 
 type Point = { x: number; y: number; count: number; label: string };
 
-function SignalTrendChart({ signals }: { signals: IntelligenceSignal[] }) {
+function SignalTrendChart({
+  signals,
+  lastUpdatedAt,
+  refreshError,
+}: {
+  signals: IntelligenceSignal[];
+  lastUpdatedAt?: string | null;
+  refreshError?: string | null;
+}) {
+  const updatedLabel = lastUpdatedAt
+    ? new Date(lastUpdatedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : null;
   const valid = useMemo(() => signals
     .map((signal) => ({ signal, date: parseSignalDate(signal.date) }))
     .filter((item): item is { signal: IntelligenceSignal; date: Date } => Boolean(item.date))
@@ -107,7 +120,19 @@ function SignalTrendChart({ signals }: { signals: IntelligenceSignal[] }) {
             <h3 className="text-sm font-extrabold tracking-tight text-slate-900">Signal activity</h3>
             <span className="rounded-md border border-emerald-100 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-700">Trend</span>
           </div>
-          <p className="mt-1.5 pl-10 text-[11px] font-medium text-slate-500">Observed intelligence volume across the selected view</p>
+          <p className="mt-1.5 pl-10 text-[11px] font-medium text-slate-500">
+            Observed intelligence volume across the selected view
+            <span className="mx-1.5 text-slate-300">·</span>
+            {refreshError ? (
+              <span className="font-semibold text-amber-700" title={refreshError}>Refresh delayed</span>
+            ) : updatedLabel ? (
+              <span className="font-semibold text-emerald-700" title="Signal data refreshes automatically every minute and when you return to this tab">
+                Auto-updated {updatedLabel}
+              </span>
+            ) : (
+              <span className="text-slate-400">Loading live data…</span>
+            )}
+          </p>
         </div>
         <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold text-slate-500">{signals.length.toLocaleString()} matching records</span>
       </div>
@@ -230,7 +255,7 @@ function DetailDrawer({ signal, onClose, onSelectSignal, onSelectCompetitor }: {
   );
 }
 
-export default function ExecutiveBrief({ intelligence, onSelectSignal, onSelectCompetitor }: ExecutiveBriefProps) {
+export default function ExecutiveBrief({ intelligence, lastUpdatedAt, refreshError, onSelectSignal, onSelectCompetitor }: ExecutiveBriefProps) {
   const [selectedDevelopment, setSelectedDevelopment] = useState<IntelligenceSignal | null>(null);
 
   const sortedByDate = useMemo(() => [...intelligence].sort((a, b) => {
@@ -317,7 +342,7 @@ export default function ExecutiveBrief({ intelligence, onSelectSignal, onSelectC
       </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.85fr)]">
-        <SignalTrendChart signals={intelligence} />
+        <SignalTrendChart signals={intelligence} lastUpdatedAt={lastUpdatedAt} refreshError={refreshError} />
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
