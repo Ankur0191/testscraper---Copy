@@ -1,0 +1,312 @@
+{
+  "researched_at": "2026-10-27",
+  "platform_priority": ["x", "linkedin", "youtube", "instagram", "facebook"],
+  "verification_legend": {
+    "official_link_verified": "The company's official site or a company-controlled social link hub points to this account.",
+    "profile_exists": "A matching public profile was found, but an official company-site link was not established.",
+    "candidate": "A plausible profile URL exists, but account identity/activity was not confirmed.",
+    "regional_only": "A company-linked regional account; do not treat as the global corporate account.",
+    "not_confirmed": "No safe, reliable account URL was confirmed in this research pass. Use the included platform search URL."
+  },
+  "companies": [
+    {
+      "slug": "applus",
+      "name": "Applus+",
+      "socials": {
+        "x": {
+          "url": null,
+          "handle": null,
+          "status": "not_confirmed",
+          "search_url": "https://x.com/search?q=%22Applus%2B%22",
+          "evidence_url": "https://www.applus.com/",
+          "notes": "A corporate report indicates X is used as a social channel, but a current account handle could not be safely identified. Do not assume @applus or another guessed handle."
+        },
+        "linkedin": {
+          "url": "https://www.linkedin.com/company/applus/",
+          "status": "official_link_verified",
+          "scope": "global",
+          "evidence_url": "https://www.linkedin.com/company/applus/"
+        },
+        "youtube": {"url": null, "status": "not_confirmed", "search_url": "https://www.youtube.com/results?search_query=Applus%2B+official"},
+        "instagram": {"url": null, "status": "not_confirmed", "search_url": "https://www.instagram.com/"},
+        "facebook": {"url": null, "status": "not_confirmed", "search_url": "https://www.facebook.com/search/top?q=Applus%2B"}
+      },
+      "profiles": [
+        {"platform":"linkedin","handle":"applus","profile_url":"https://www.linkedin.com/company/applus/","account_scope":"global","verification_status":"official_link_verified","verification_source_url":"https://www.linkedin.com/company/applus/","verification_notes":"The company profile identifies Applus+ and links to applus.com.","is_enabled":false}
+      ]
+    },
+    {
+      "slug": "bureau-veritas",
+      "name": "Bureau Veritas",
+      "socials": {
+        "x": {
+          "url": "https://x.com/bureauveritas",
+          "handle": "bureauveritas",
+          "status": "candidate",
+          "search_url": "https://x.com/search?q=%22Bureau%20Veritas%22",
+          "evidence_url": "https://www.bureauveritas.com/",
+          "notes": "A Bureau Veritas publication references @bureauveritas, but a current account/profile match was not conclusively confirmed in this pass. Keep disabled until the X API lookup confirms the account and a company-owned source validates it."
+        },
+        "linkedin": {
+          "url": "https://www.linkedin.com/company/bureau-veritas-group/",
+          "status": "official_link_verified",
+          "scope": "global",
+          "evidence_url": "https://www.linkedin.com/company/bureau-veritas-group/"
+        },
+        "facebook": {
+          "url": "https://www.facebook.com/bureauveritasfrance",
+          "status": "regional_only",
+          "scope": "France",
+          "evidence_url": "https://www.linkedin.com/showcase/bureau-veritas-france/"
+        },
+        "instagram": {
+          "url": "https://www.instagram.com/bureauveritas.fr",
+          "status": "regional_only",
+          "scope": "France",
+          "evidence_url": "https://www.linkedin.com/showcase/bureau-veritas-france/"
+        },
+        "youtube": {
+          "url": "https://www.youtube.com/user/BureauVeritasGroup",
+          "status": "regional_only",
+          "scope": "link referenced by Bureau Veritas France",
+          "evidence_url": "https://www.linkedin.com/showcase/bureau-veritas-france/"
+        }
+      },
+      "profiles": [
+        {"platform":"x","handle":"bureauveritas","profile_url":"https://x.com/bureauveritas","account_scope":"global_candidate","verification_status":"candidate","verification_source_url":"https://www.bureauveritas.com/","verification_notes":"Historical company publication referenced @bureauveritas; current profile identity not yet confirmed.","is_enabled":false},
+        {"platform":"linkedin","handle":"bureau-veritas-group","profile_url":"https://www.linkedin.com/company/bureau-veritas-group/","account_scope":"global","verification_status":"official_link_verified","verification_source_url":"https://www.linkedin.com/company/bureau-veritas-group/","verification_notes":"Global corporate profile; current company information matches Bureau Veritas.","is_enabled":false}
+      ]
+    },
+    {
+      "slug": "cotecna",
+      "name": "Cotecna",
+      "socials": {
+        "x": {
+          "url": "https://x.com/cotecna",
+          "handle": "cotecna",
+          "status": "official_link_verified",
+          "scope": "global",
+          "evidence_url": "https://www.cotecna.com/",
+          "notes": "Cotecna's regional official site/privacy information lists twitter.com/cotecna."
+        },
+        "linkedin": {
+          "url": "https://www.linkedin.com/company/cotecna/",
+          "status": "official_link_verified",
+          "scope": "global",
+          "evidence_url": "https://www.linkedin.com/company/cotecna/"
+        },
+        "facebook": {
+          "url": "https://www.facebook.com/cotecna.inspection",
+          "status": "official_link_verified",
+          "scope": "company brand; referenced by Cotecna regional official pages",
+          "evidence_url": "https://www.cotecna.com/"
+        },
+        "instagram": {
+          "url": "https://www.instagram.com/cotecna_group/",
+          "status": "official_link_verified",
+          "scope": "company brand; referenced by Cotecna regional official pages",
+          "evidence_url": "https://www.cotecna.com/"
+        },
+        "youtube": {
+          "url": "https://www.youtube.com/channel/UC_WZF6nNv3l99haKYS6QuUw",
+          "status": "official_link_verified",
+          "scope": "company brand; referenced by Cotecna regional official pages",
+          "evidence_url": "https://www.cotecna.com/"
+        }
+      },
+      "profiles": [
+        {"platform":"x","handle":"cotecna","profile_url":"https://x.com/cotecna","account_scope":"global","verification_status":"official_link_verified","verification_source_url":"https://www.cotecna.com/","verification_notes":"Cotecna official regional pages list twitter.com/cotecna; run X API lookup to confirm current availability.","is_enabled":true},
+        {"platform":"linkedin","handle":"cotecna","profile_url":"https://www.linkedin.com/company/cotecna/","account_scope":"global","verification_status":"official_link_verified","verification_source_url":"https://www.linkedin.com/company/cotecna/","verification_notes":"Company profile matches Cotecna TIC business.","is_enabled":false}
+      ]
+    },
+    {
+      "slug": "dekra",
+      "name": "DEKRA",
+      "socials": {
+        "x": {
+          "url": "https://x.com/DEKRA_sa",
+          "handle": "DEKRA_sa",
+          "status": "regional_only",
+          "scope": "South Africa",
+          "global_status": "not_confirmed",
+          "search_url": "https://x.com/search?q=DEKRA",
+          "evidence_url": "https://x.com/DEKRA_sa",
+          "notes": "A public profile for DEKRA Automotive SA exists. It is regional and must not be treated as DEKRA's global corporate account."
+        },
+        "linkedin": {
+          "url": "https://www.linkedin.com/company/dekra/",
+          "status": "candidate",
+          "scope": "likely global; needs official-site confirmation",
+          "evidence_url": "https://www.dekra.com/"
+        },
+        "facebook": {"url": null, "status": "not_confirmed", "search_url": "https://www.facebook.com/search/top?q=DEKRA"},
+        "instagram": {"url": null, "status": "not_confirmed", "search_url": "https://www.instagram.com/"},
+        "youtube": {"url": null, "status": "not_confirmed", "search_url": "https://www.youtube.com/results?search_query=DEKRA+official"}
+      },
+      "profiles": [
+        {"platform":"x","handle":"DEKRA_sa","profile_url":"https://x.com/DEKRA_sa","account_scope":"regional_south_africa","verification_status":"regional_only","verification_source_url":"https://x.com/DEKRA_sa","verification_notes":"Public account identifies DEKRA Automotive SA; global DEKRA account was not confirmed. Disabled until reviewed.","is_enabled":false}
+      ]
+    },
+    {
+      "slug": "intertek",
+      "name": "Intertek",
+      "socials": {
+        "x": {
+          "url": null,
+          "handle": null,
+          "status": "not_confirmed",
+          "search_url": "https://x.com/search?q=Intertek",
+          "evidence_url": "https://www.intertek.com/",
+          "notes": "No current global X profile could be confidently associated with Intertek in this research pass. Do not guess @Intertek or @IntertekGroup."
+        },
+        "linkedin": {
+          "url": "https://www.linkedin.com/company/intertek/",
+          "status": "candidate",
+          "scope": "global; existing Supabase LinkedIn jobs URL is a related company URL",
+          "evidence_url": "https://www.linkedin.com/company/intertek/jobs/"
+        },
+        "facebook": {
+          "url": "https://www.facebook.com/intertek",
+          "status": "profile_exists",
+          "scope": "likely global; confirm against intertek.com",
+          "evidence_url": "https://www.facebook.com/intertek"
+        },
+        "instagram": {"url": null, "status": "not_confirmed", "search_url": "https://www.instagram.com/"},
+        "youtube": {"url": null, "status": "not_confirmed", "search_url": "https://www.youtube.com/results?search_query=Intertek+official"}
+      },
+      "profiles": [
+        {"platform":"linkedin","handle":"intertek","profile_url":"https://www.linkedin.com/company/intertek/","account_scope":"global_candidate","verification_status":"candidate","verification_source_url":"https://www.linkedin.com/company/intertek/jobs/","verification_notes":"Derived from the existing LinkedIn company jobs URL in Supabase; official parent-page linking needs confirmation.","is_enabled":false}
+      ]
+    },
+    {
+      "slug": "kiwa",
+      "name": "Kiwa",
+      "socials": {
+        "x": {
+          "url": null,
+          "handle": null,
+          "status": "not_confirmed",
+          "search_url": "https://x.com/search?q=Kiwa",
+          "evidence_url": "https://www.kiwa.com/",
+          "notes": "No current global X account was confidently identified. The string 'kiwa' also matches unrelated accounts; do not infer a handle."
+        },
+        "linkedin": {"url": null, "status": "not_confirmed", "search_url": "https://www.linkedin.com/search/results/companies/?keywords=Kiwa"},
+        "facebook": {"url": null, "status": "not_confirmed", "search_url": "https://www.facebook.com/search/top?q=Kiwa"},
+        "instagram": {"url": null, "status": "not_confirmed", "search_url": "https://www.instagram.com/"},
+        "youtube": {"url": null, "status": "not_confirmed", "search_url": "https://www.youtube.com/results?search_query=Kiwa+official"}
+      },
+      "profiles": []
+    },
+    {
+      "slug": "mistrasgroup",
+      "name": "MISTRAS Group",
+      "socials": {
+        "x": {
+          "url": "https://x.com/MISTRASGroup",
+          "handle": "MISTRASGroup",
+          "status": "profile_exists",
+          "scope": "appears global",
+          "evidence_url": "https://x.com/MISTRASGroup",
+          "notes": "Public X profile result uses the MISTRAS Group name and has recent activity; an official mistrasgroup.com link was not confirmed."
+        },
+        "linkedin": {
+          "url": "https://www.linkedin.com/company/mistras-group./",
+          "status": "profile_exists",
+          "scope": "likely company profile; external directory cross-reference",
+          "evidence_url": "https://app.dealroom.co/companies/mistras_group"
+        },
+        "facebook": {
+          "url": "https://www.facebook.com/mistrasgrouplimited",
+          "status": "profile_exists",
+          "scope": "listed by company directory; verify against official website",
+          "evidence_url": "https://app.dealroom.co/companies/mistras_group"
+        },
+        "instagram": {"url": null, "status": "not_confirmed", "search_url": "https://www.instagram.com/"},
+        "youtube": {"url": null, "status": "not_confirmed", "search_url": "https://www.youtube.com/results?search_query=MISTRAS+Group+official"}
+      },
+      "profiles": [
+        {"platform":"x","handle":"MISTRASGroup","profile_url":"https://x.com/MISTRASGroup","account_scope":"global_candidate","verification_status":"profile_exists","verification_source_url":"https://app.dealroom.co/companies/mistras_group","verification_notes":"A matching public profile was found and is referenced by a business directory, but an official company-site link was not established. Disabled pending review.","is_enabled":false},
+        {"platform":"linkedin","handle":"mistras-group.","profile_url":"https://www.linkedin.com/company/mistras-group./","account_scope":"global_candidate","verification_status":"profile_exists","verification_source_url":"https://app.dealroom.co/companies/mistras_group","verification_notes":"Company directory links to this profile; official-domain confirmation still recommended.","is_enabled":false}
+      ]
+    },
+    {
+      "slug": "sgs",
+      "name": "SGS",
+      "socials": {
+        "x": {
+          "url": "https://x.com/SGS_SA",
+          "handle": "SGS_SA",
+          "status": "official_link_verified",
+          "scope": "global",
+          "evidence_url": "https://lnk.bio/SGS_SA",
+          "notes": "Public X profile exists, identifies SGS as a TIC company, and the SGS-branded link hub cross-links corporate social channels."
+        },
+        "linkedin": {"url": "https://www.linkedin.com/company/sgs/", "status": "profile_exists", "scope": "global", "evidence_url": "https://www.linkedin.com/company/sgs/"},
+        "facebook": {"url": "https://www.facebook.com/sgs", "status": "profile_exists", "scope": "likely global", "evidence_url": "https://www.medintechs.com/e/medintechs-2025/partner/1af4f4d3-37b9-ef11-88cf-6045bd903ca2/sgs"},
+        "instagram": {"url": "https://www.instagram.com/sgsglobal/", "status": "profile_exists", "scope": "likely global", "evidence_url": "https://www.medintechs.com/e/medintechs-2025/partner/1af4f4d3-37b9-ef11-88cf-6045bd903ca2/sgs"},
+        "youtube": {"url": "https://www.youtube.com/user/sgseditor", "status": "profile_exists", "scope": "likely global", "evidence_url": "https://www.medintechs.com/e/medintechs-2025/partner/1af4f4d3-37b9-ef11-88cf-6045bd903ca2/sgs"}
+      },
+      "profiles": [
+        {"platform":"x","handle":"SGS_SA","profile_url":"https://x.com/SGS_SA","account_scope":"global","verification_status":"official_link_verified","verification_source_url":"https://lnk.bio/SGS_SA","verification_notes":"Public profile identifies SGS as a global testing, inspection and certification company; SGS-branded link hub includes corporate socials. Re-check via X API before collection.","is_enabled":true},
+        {"platform":"linkedin","handle":"sgs","profile_url":"https://www.linkedin.com/company/sgs/","account_scope":"global","verification_status":"profile_exists","verification_source_url":"https://www.linkedin.com/company/sgs/","verification_notes":"LinkedIn company profile matched SGS.","is_enabled":false}
+      ]
+    },
+    {
+      "slug": "tuv-rheinland",
+      "name": "TÜV Rheinland",
+      "socials": {
+        "x": {
+          "accounts": [
+            {
+              "url": "https://x.com/tuvcom_presse",
+              "handle": "tuvcom_presse",
+              "status": "official_link_verified",
+              "scope": "corporate press",
+              "evidence_url": "https://www.tuev.cn/world/en/imprint-wo.html"
+            },
+            {
+              "url": "https://x.com/tuvcom_products",
+              "handle": "tuvcom_products",
+              "status": "official_link_verified",
+              "scope": "product safety",
+              "evidence_url": "https://www.tuv.com/press/en/social-media/"
+            }
+          ],
+          "status": "official_link_verified",
+          "notes": "TÜV Rheinland's current official social page links the Product Safety account; its imprint links the corporate press account."
+        },
+        "linkedin": {"url": "https://www.linkedin.com/company/tuv-rheinland-group", "status": "official_link_verified", "scope": "global", "evidence_url": "https://www.tuv.com/press/en/social-media/"},
+        "youtube": {"url": "https://www.youtube.com/user/tuvrheinlandag", "status": "official_link_verified", "scope": "global brand channel", "evidence_url": "https://www.tuv.com/press/en/social-media/"},
+        "instagram": {"url": "https://www.instagram.com/tuv.rheinland/", "status": "official_link_verified", "scope": "global", "evidence_url": "https://www.tuv.com/press/en/social-media/"},
+        "facebook": {"url": "https://www.facebook.com/TUVRheinlandProductSafety/", "status": "official_link_verified", "scope": "product safety", "evidence_url": "https://www.tuv.com/press/en/social-media/"}
+      },
+      "profiles": [
+        {"platform":"x","handle":"tuvcom_presse","profile_url":"https://x.com/tuvcom_presse","account_scope":"corporate_press","verification_status":"official_link_verified","verification_source_url":"https://www.tuev.cn/world/en/imprint-wo.html","verification_notes":"TÜV Rheinland imprint explicitly lists this X account.","is_enabled":true},
+        {"platform":"x","handle":"tuvcom_products","profile_url":"https://x.com/tuvcom_products","account_scope":"product_safety","verification_status":"official_link_verified","verification_source_url":"https://www.tuv.com/press/en/social-media/","verification_notes":"Current official social media page explicitly links this X account.","is_enabled":true}
+      ]
+    },
+    {
+      "slug": "tuv-sud",
+      "name": "TÜV SÜD",
+      "socials": {
+        "x": {
+          "url": "https://x.com/tuvsudSASIA",
+          "handle": "tuvsudSASIA",
+          "status": "regional_only",
+          "scope": "South Asia",
+          "global_status": "not_confirmed",
+          "evidence_url": "https://www.tuvsud.com/en-in/-/media/regions/in/pdf-files/brochures-and-infosheet/sustainability-services-brochure-2024.pdf",
+          "notes": "An official TÜV SÜD South Asia brochure lists this Twitter handle; the current global social page lists LinkedIn, Instagram and YouTube but not X. Verify live account existence before enabling."
+        },
+        "linkedin": {"url": "https://www.linkedin.com/company/tuvsud/", "status": "official_link_verified", "scope": "global", "evidence_url": "https://www.tuvsud.com/en/newsroom/social-media"},
+        "instagram": {"url": "https://www.instagram.com/tuvsud/", "status": "official_link_verified", "scope": "global", "evidence_url": "https://www.tuvsud.com/en/newsroom/social-media"},
+        "youtube": {"url": "https://www.youtube.com/tuvsud", "status": "official_link_verified", "scope": "global", "evidence_url": "https://www.tuvsud.com/en/newsroom/social-media"},
+        "facebook": {"url": "https://fb.me/tuvsudSA", "status": "regional_only", "scope": "South Asia", "evidence_url": "https://www.tuvsud.com/en-in/-/media/regions/in/pdf-files/brochures-and-infosheet/sustainability-services-brochure-2024.pdf"}
+      },
+      "profiles": [
+        {"platform":"x","handle":"tuvsudSASIA","profile_url":"https://x.com/tuvsudSASIA","account_scope":"regional_south_asia","verification_status":"regional_only","verification_source_url":"https://www.tuvsud.com/en-in/-/media/regions/in/pdf-files/brochures-and-infosheet/sustainability-services-brochure-2024.pdf","verification_notes":"Official regional brochure lists the handle; current existence still requires an X API lookup. Disabled by default pending live verification.","is_enabled":false},
+        {"platform":"linkedin","handle":"tuvsud","profile_url":"https://www.linkedin.com/company/tuvsud/","account_scope":"global","verification_status":"official_link_verified","verification_source_url":"https://www.tuvsud.com/en/newsroom/social-media","verification_notes":"Listed on the current global social media page.","is_enabled":false}
+      ]
+    }
+  ]
+}
