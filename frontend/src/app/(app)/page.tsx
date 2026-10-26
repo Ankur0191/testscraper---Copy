@@ -23,6 +23,7 @@ import {
   normalizeSearchText,
   normalizeSignalType,
   normalizeThemeName,
+  parseSignalDate,
 } from "@/lib/intelligence/normalization";
 
 type DashboardCompetitor = {
@@ -85,6 +86,9 @@ function signalFromDevelopment(
   ) ?? MOCK_COMPETITORS.find((competitor) => normalizeSearchText(competitor.name) === normalizeSearchText(companyName));
 
   const rawType = development.event_type || development.category;
+  // Prefer a valid source-published date, but fall back to ingestion time when
+  // the source sends an empty or malformed published_at value.
+  const signalDate = parseSignalDate(development.published_at) ?? parseSignalDate(development.created_at);
   const signal: IntelligenceSignal = {
     id: development.id,
     company: {
@@ -97,11 +101,11 @@ function signalFromDevelopment(
     title: development.title,
     summary: development.summary || "",
     whyItMatters: development.why_it_matters || undefined,
-    date: new Date(development.published_at || development.created_at).toLocaleDateString("en-GB", {
+    date: signalDate?.toLocaleDateString("en-GB", {
       day: "2-digit",
       month: "short",
       year: "numeric",
-    }),
+    }) ?? "",
     geography: development.geography || undefined,
     businessLine: development.business_line || undefined,
     function: detailsString(development.details, ["function", "function_area", "business_function", "department"]),
@@ -140,40 +144,88 @@ export default function IntelPage() {
   const [trackedCompetitors, setTrackedCompetitors] = useState<DashboardCompetitor[]>(FALLBACK_COMPETITORS);
   const [allSignals, setAllSignals] = useState<IntelligenceSignal[]>(MOCK_INTELLIGENCE);
   const [loading, setLoading] = useState(true);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    let inFlight = false;
+    let lastAttemptAt = 0;
+
     async function loadData() {
+      if (!active || inFlight) return;
+      inFlight = true;
+      lastAttemptAt = Date.now();
+
       try {
-        const [developmentsResult, competitorsResult] = await Promise.all([
+        // Isolate the two reads: a competitor lookup problem should not stop
+        // fresh development records from reaching the activity graph.
+        const [developmentsResponse, competitorsResponse] = await Promise.allSettled([
           fetchAllDevelopments(),
           fetchAllCompetitors(organizationId),
         ]);
 
         if (!active) return;
-        const rows = (competitorsResult ?? []) as CompetitorRow[];
-        const dashboardCompetitors = rows.map((row) => ({
-          ...toDashboardCompetitor(row),
-          externalId: row.external_id ?? undefined,
-        }));
-        if (dashboardCompetitors.length > 0) setTrackedCompetitors(dashboardCompetitors);
 
-        if (developmentsResult && developmentsResult.length > 0) {
-          setAllSignals(developmentsResult.map((development) =>
-            signalFromDevelopment(development, dashboardCompetitors.length > 0 ? dashboardCompetitors : FALLBACK_COMPETITORS)
+        let dashboardCompetitors: (DashboardCompetitor & { externalId?: string })[] = FALLBACK_COMPETITORS;
+        if (competitorsResponse.status === "fulfilled") {
+          const rows = (competitorsResponse.value ?? []) as CompetitorRow[];
+          dashboardCompetitors = rows.map((row) => ({
+            ...toDashboardCompetitor(row),
+            externalId: row.external_id ?? undefined,
+          }));
+          if (dashboardCompetitors.length > 0) setTrackedCompetitors(dashboardCompetitors);
+        } else {
+          console.error("Failed to refresh intelligence competitors.", competitorsResponse.reason);
+        }
+
+        if (developmentsResponse.status === "rejected") {
+          throw developmentsResponse.reason;
+        }
+
+        const developments = developmentsResponse.value ?? [];
+        if (developments.length > 0) {
+          setAllSignals(developments.map((development) =>
+            signalFromDevelopment(
+              development,
+              dashboardCompetitors.length > 0 ? dashboardCompetitors : FALLBACK_COMPETITORS
+            )
           ));
         } else {
-          // Empty/unconfigured development tables should not blank a usable demo workspace.
+          // Keep the demo experience usable when the source table is genuinely empty.
           setAllSignals(MOCK_INTELLIGENCE);
         }
+
+        setLastRefreshedAt(new Date().toISOString());
+        setRefreshError(null);
       } catch (err) {
-        console.error("Failed to fetch intelligence for Intel page; using demo data.", err);
+        console.error("Failed to refresh intelligence for Intel page; keeping the last available data.", err);
+        if (active) setRefreshError("Latest refresh failed. Showing the last available signal data.");
       } finally {
+        inFlight = false;
         if (active) setLoading(false);
       }
     }
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastAttemptAt >= 15_000) {
+        void loadData();
+      }
+    };
+
     void loadData();
-    return () => { active = false; };
+    // Poll server-side reads so new rows arriving in Supabase also replot the
+    // chart, even when Postgres Realtime isn't enabled for the developments table.
+    const refreshTimer = window.setInterval(() => void loadData(), 60_000);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
   }, [organizationId]);
 
   useEffect(() => {
@@ -350,6 +402,8 @@ export default function IntelPage() {
           >
             <ExecutiveBrief
               intelligence={filteredIntelligence}
+              lastUpdatedAt={lastRefreshedAt}
+              refreshError={refreshError}
               onSelectSignal={selectSignal}
               onSelectCompetitor={selectCompetitor}
             />
