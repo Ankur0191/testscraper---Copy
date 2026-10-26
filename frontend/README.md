@@ -50,6 +50,8 @@ These values must point to the same Supabase project where the `intelligence_not
 
 The floating purple bell can be dragged anywhere within the viewport. Click it or the topbar bell to open the feed. Browser audio is blocked until a user gesture, so choose **Enable sound** once in the notification tray; new live notifications then play a short chime. Alerts are throttled to avoid playing a sound for every row during a large industrial discovery burst. The Technology page also shows recent Technology/Digital and Industrial updates with separate filters.
 
+Personal notification state (per-user dismissals and reminders) is defined in `20261026_notification_user_state.sql`. Apply that additive migration to the same Supabase project before enabling the updated notification UI. The table is protected by RLS and keeps shared intelligence records intact: **Remove** hides an alert only from the current user's inbox, while the Dismissed filter can restore it. Reminders are stored per user and trigger in-app while a RivalMap tab is open; they are not guaranteed to fire when the browser is fully closed. Sound profile and volume settings are saved locally in the current browser.
+
 Run the frontend checks from this directory:
 
 ```bash
