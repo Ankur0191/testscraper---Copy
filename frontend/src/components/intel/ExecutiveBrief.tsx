@@ -3,18 +3,23 @@
 import { useMemo, useState } from "react";
 import {
   Activity, ArrowUpRight, Building2, CalendarClock, ChartNoAxesCombined,
-  ChevronRight, ExternalLink, Layers3, Radar, X,
+  ChevronRight, ExternalLink, Layers3, Network, Radar, Search, X,
 } from "lucide-react";
 import type { IntelligenceSignal } from "@/lib/types";
 import { normalizeSignalType, normalizeThemeName, parseSignalDate } from "@/lib/intelligence/normalization";
 import Link from "next/link";
 
+type ActivityDateBasis = "detected" | "event";
+
 type ExecutiveBriefProps = {
   intelligence: IntelligenceSignal[];
+  dateBasis: ActivityDateBasis;
+  onDateBasisChange: (basis: ActivityDateBasis) => void;
   lastUpdatedAt?: string | null;
   refreshError?: string | null;
   onSelectSignal?: (type: string) => void;
   onSelectCompetitor?: (name: string, signalType?: string) => void;
+  onSelectDateRange?: (start: string, end: string) => void;
 };
 
 const PALETTE: Record<string, { color: string; soft: string; label: string }> = {
@@ -59,20 +64,42 @@ function relativeDate(value: string | undefined) {
   return parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 }
 
-type Point = { x: number; y: number; count: number; label: string };
+type ActivityDateBasis = "detected" | "event";
+type Point = {
+  x: number;
+  y: number;
+  count: number;
+  label: string;
+  startDate: string;
+  endDate: string;
+};
+
+function dateInputValue(value: Date) {
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+}
 
 function SignalTrendChart({
   signals,
+  dateBasis,
+  onDateBasisChange,
+  onSelectDateRange,
+  onShowExplorer,
   lastUpdatedAt,
   refreshError,
 }: {
   signals: IntelligenceSignal[];
+  dateBasis: ActivityDateBasis;
+  onDateBasisChange: (basis: ActivityDateBasis) => void;
+  onSelectDateRange?: (start: string, end: string) => void;
+  onShowExplorer?: () => void;
   lastUpdatedAt?: string | null;
   refreshError?: string | null;
 }) {
   const updatedLabel = lastUpdatedAt
     ? new Date(lastUpdatedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
     : null;
+
   const valid = useMemo(() => signals
     .map((signal) => ({ signal, date: parseSignalDate(signal.date) }))
     .filter((item): item is { signal: IntelligenceSignal; date: Date } => Boolean(item.date))
@@ -80,34 +107,60 @@ function SignalTrendChart({
 
   const points = useMemo(() => {
     if (valid.length === 0) return [] as Point[];
-    const first = valid[0].date.getTime();
-    const last = valid[valid.length - 1].date.getTime();
-    const span = Math.max(86_400_000, last - first);
-    const bucketCount = Math.min(12, Math.max(6, Math.ceil(span / (7 * 86_400_000))));
-    const buckets = Array.from({ length: bucketCount }, (_, index) => ({
-      index,
-      count: 0,
-      date: new Date(first + (span * index) / Math.max(1, bucketCount - 1)),
-    }));
+    const DAY = 86_400_000;
+    const first = new Date(valid[0].date);
+    first.setHours(0, 0, 0, 0);
+    const last = new Date(valid[valid.length - 1].date);
+    last.setHours(23, 59, 59, 999);
+    const totalDays = Math.max(1, Math.ceil((last.getTime() - first.getTime() + 1) / DAY));
+    const bucketCount = totalDays <= 2 ? 1 : Math.min(12, Math.max(6, Math.ceil(totalDays / 7)));
+    const daysPerBucket = Math.max(1, Math.ceil(totalDays / bucketCount));
+    const buckets = Array.from({ length: bucketCount }, (_, index) => {
+      const startMs = first.getTime() + index * daysPerBucket * DAY;
+      const endMs = Math.min(last.getTime(), startMs + daysPerBucket * DAY - 1);
+      return {
+        index,
+        startMs,
+        endMs,
+        count: 0,
+      };
+    });
+
     valid.forEach(({ date }) => {
-      const index = Math.min(bucketCount - 1, Math.floor(((date.getTime() - first) / span) * (bucketCount - 1)));
+      const index = Math.min(
+        bucketCount - 1,
+        Math.max(0, Math.floor((date.getTime() - first.getTime()) / (daysPerBucket * DAY)))
+      );
       buckets[index].count += 1;
     });
+
     const max = Math.max(1, ...buckets.map((bucket) => bucket.count));
-    return buckets.map((bucket, index) => ({
-      x: 22 + (index / Math.max(1, bucketCount - 1)) * 456,
-      y: 116 - (bucket.count / max) * 84,
-      count: bucket.count,
-      label: bucket.date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
-    }));
+    return buckets.map((bucket, index) => {
+      const start = new Date(bucket.startMs);
+      const end = new Date(Math.max(bucket.startMs, bucket.endMs));
+      return {
+        x: bucketCount === 1 ? 250 : 22 + (index / (bucketCount - 1)) * 456,
+        y: 116 - (bucket.count / max) * 84,
+        count: bucket.count,
+        label: start.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
+        startDate: dateInputValue(start),
+        endDate: dateInputValue(end),
+      };
+    });
   }, [valid]);
 
   const path = points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
   const area = points.length ? `${path} L ${points[points.length - 1].x} 128 L ${points[0].x} 128 Z` : "";
-
   const peak = points.reduce<Point | null>((best, point) => !best || point.count > best.count ? point : best, null);
   const latest = valid.length ? valid[valid.length - 1].date : null;
   const latestCount = latest ? valid.filter((item) => item.date.toDateString() === latest.toDateString()).length : 0;
+  const topCompany = useMemo(() => {
+    const counts = new Map<string, number>();
+    signals.forEach((signal) => counts.set(signal.company.name, (counts.get(signal.company.name) ?? 0) + 1));
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  }, [signals]);
+
+  const choosePoint = (point: Point) => onSelectDateRange?.(point.startDate, point.endDate);
 
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
@@ -121,12 +174,12 @@ function SignalTrendChart({
             <span className="rounded-md border border-emerald-100 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-emerald-700">Trend</span>
           </div>
           <p className="mt-1.5 pl-10 text-[11px] font-medium text-slate-500">
-            Observed intelligence volume across the selected view
+            Intelligence volume by {dateBasis === "detected" ? "when RivalMap detected it" : "source event date"}
             <span className="mx-1.5 text-slate-300">·</span>
             {refreshError ? (
               <span className="font-semibold text-amber-700" title={refreshError}>Refresh delayed</span>
             ) : updatedLabel ? (
-              <span className="font-semibold text-emerald-700" title="Signal data refreshes automatically every minute and when you return to this tab">
+              <span className="font-semibold text-emerald-700" title="Data refreshes automatically every minute and when you return to this tab">
                 Auto-updated {updatedLabel}
               </span>
             ) : (
@@ -134,7 +187,25 @@ function SignalTrendChart({
             )}
           </p>
         </div>
-        <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold text-slate-500">{signals.length.toLocaleString()} matching records</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Activity timeline date basis" className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+            <button
+              type="button"
+              aria-pressed={dateBasis === "detected"}
+              onClick={() => onDateBasisChange("detected")}
+              className={`rounded-md px-2.5 py-1.5 text-[10px] font-extrabold transition ${dateBasis === "detected" ? "bg-white text-violet-700 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-slate-800"}`}
+            >Detected</button>
+            <button
+              type="button"
+              aria-pressed={dateBasis === "event"}
+              onClick={() => onDateBasisChange("event")}
+              className={`rounded-md px-2.5 py-1.5 text-[10px] font-extrabold transition ${dateBasis === "event" ? "bg-white text-violet-700 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-slate-800"}`}
+            >Event date</button>
+          </div>
+          <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold text-slate-500">
+            {signals.length.toLocaleString()} {dateBasis === "detected" ? "detected" : "event"} records
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_170px]">
@@ -145,11 +216,12 @@ function SignalTrendChart({
               <p className="mt-1 text-2xl font-black leading-none tracking-tight tabular-nums text-slate-900">{signals.length.toLocaleString()}</p>
             </div>
             <div className="mb-0.5 inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Activity plotted from dated records
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Click any point to inspect that date window
             </div>
           </div>
 
-          <svg viewBox="0 0 500 155" role="img" aria-label="Signal activity trend chart" className="block h-[160px] w-full overflow-visible sm:h-[190px]">
+          <svg viewBox="0 0 500 155" role="group" aria-label="Interactive signal activity trend chart" className="block h-[160px] w-full overflow-visible sm:h-[190px]">
             <defs>
               <linearGradient id="intelTrendFill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#10B981" stopOpacity="0.2" />
@@ -164,10 +236,24 @@ function SignalTrendChart({
             {points.length > 1 && <path d={area} fill="url(#intelTrendFill)" />}
             {points.length > 1 && <path d={path} fill="none" stroke="url(#intelTrendLine)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />}
             {points.map((point, index) => (
-              <g key={`${point.label}-${index}`}>
-                <circle cx={point.x} cy={point.y} r="6" fill="#10B981" opacity="0.10" />
-                <circle cx={point.x} cy={point.y} r="3.1" fill="#FFFFFF" stroke="#059669" strokeWidth="2" />
-                <title>{`${point.label}: ${point.count} signals`}</title>
+              <g
+                key={`${point.label}-${index}`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${point.label}: ${point.count} signals. Filter this date range.`}
+                className="cursor-pointer outline-none"
+                onClick={() => choosePoint(point)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    choosePoint(point);
+                  }
+                }}
+              >
+                <title>{`${point.label}: ${point.count} signals — click to filter`}</title>
+                <circle cx={point.x} cy={point.y} r="9" fill="#10B981" fillOpacity="0.08" />
+                <circle cx={point.x} cy={point.y} r="4" fill="#FFFFFF" stroke="#059669" strokeWidth="2" />
+                <circle cx={point.x} cy={point.y} r="8" fill="transparent" stroke="transparent" className="focus:stroke-violet-500" />
               </g>
             ))}
             {points.filter((_, index) => index === 0 || index === points.length - 1 || index === Math.floor(points.length / 2)).map((point, index) => (
@@ -175,24 +261,28 @@ function SignalTrendChart({
             ))}
             {points.length === 0 && <text x="250" y="76" textAnchor="middle" fill="#94A3B8" fontSize="12">No dated signals in this view</text>}
           </svg>
+          <p className="mt-1 text-[10px] text-slate-400">Each point opens the exact date window represented by that bucket. Your time filter and results update together.</p>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-1 xl:content-start">
-          <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-            <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400"><Activity className="h-3 w-3 text-emerald-600" /> Peak bucket</div>
+          <button type="button" onClick={() => peak && choosePoint(peak)} disabled={!peak} title="Filter to the period with the most signals" className="rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-left transition hover:border-emerald-200 hover:bg-emerald-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:cursor-default">
+            <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400"><Activity className="h-3 w-3 text-emerald-600" /> Peak bucket <ArrowUpRight className="ml-auto h-3 w-3" /></div>
             <p className="mt-2 text-xl font-black leading-none tabular-nums text-slate-900">{peak?.count ?? 0}</p>
             <p className="mt-1 text-[10px] font-semibold text-slate-500">{peak?.label ?? "No date data"}</p>
-          </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
-            <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400"><Building2 className="h-3 w-3 text-violet-600" /> Active firms</div>
+            <p className="mt-1 text-[9px] font-bold text-emerald-700">Filter this window</p>
+          </button>
+          <button type="button" onClick={onShowExplorer} title="Jump to the interactive intelligence tree" className="rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-left transition hover:border-violet-200 hover:bg-violet-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+            <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400"><Building2 className="h-3 w-3 text-violet-600" /> Active firms <ArrowUpRight className="ml-auto h-3 w-3" /></div>
             <p className="mt-2 text-xl font-black leading-none tabular-nums text-slate-900">{new Set(signals.map((signal) => signal.company.name)).size}</p>
             <p className="mt-1 text-[10px] font-semibold text-slate-500">With matching signals</p>
-          </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3 sm:col-span-1 xl:col-span-1">
-            <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400"><CalendarClock className="h-3 w-3 text-sky-600" /> Most recent</div>
+            <p className="mt-1 text-[9px] font-bold text-violet-700">{topCompany ? `Top: ${topCompany[0]}` : "Explore firms"}</p>
+          </button>
+          <button type="button" onClick={() => latest && onSelectDateRange?.(dateInputValue(latest), dateInputValue(latest))} disabled={!latest} title="Filter to the latest signal date" className="rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-left transition hover:border-sky-200 hover:bg-sky-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-default">
+            <div className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-slate-400"><CalendarClock className="h-3 w-3 text-sky-600" /> Most recent <ArrowUpRight className="ml-auto h-3 w-3" /></div>
             <p className="mt-2 text-[15px] font-black leading-none text-slate-900">{latest ? latest.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "—"}</p>
             <p className="mt-1 text-[10px] font-semibold text-slate-500">{latestCount} signal{latestCount === 1 ? "" : "s"} on latest date</p>
-          </div>
+            <p className="mt-1 text-[9px] font-bold text-sky-700">Inspect newest window</p>
+          </button>
         </div>
       </div>
     </section>
@@ -214,8 +304,9 @@ function MiniSparkline({ values, color }: { values: number[]; color: string }) {
   );
 }
 
-function DetailDrawer({ signal, onClose, onSelectSignal, onSelectCompetitor }: {
+function DetailDrawer({ signal, dateBasis, onClose, onSelectSignal, onSelectCompetitor }: {
   signal: IntelligenceSignal;
+  dateBasis: ActivityDateBasis;
   onClose: () => void;
   onSelectSignal?: (type: string) => void;
   onSelectCompetitor?: (name: string, signalType?: string) => void;
@@ -228,7 +319,8 @@ function DetailDrawer({ signal, onClose, onSelectSignal, onSelectCompetitor }: {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-md px-2 py-1 text-[10px] font-black uppercase tracking-[0.12em]" style={{ background: color.soft, color: color.color }}>{themeOf(signal)}</span>
-              <span className="text-[10px] font-bold text-slate-500">{formatDate(signal.date)}</span>
+              <span className="text-[10px] font-bold text-slate-500">{dateBasis === "detected" ? "Detected " : "Event "}{formatDate(signal.date)}</span>
+              {dateBasis === "detected" && parseSignalDate(signal.source?.publishedAt) && <span className="rounded-md bg-white/80 px-2 py-1 text-[10px] font-bold text-slate-500">Published {formatDate(signal.source?.publishedAt)}</span>}
               {signal.geography && <span className="rounded-md bg-white/80 px-2 py-1 text-[10px] font-bold text-slate-500">{signal.geography}</span>}
             </div>
             <h3 id="intel-development-title" className="mt-3 text-lg font-extrabold leading-snug tracking-tight text-slate-900 sm:text-xl">{signal.title}</h3>
@@ -255,8 +347,11 @@ function DetailDrawer({ signal, onClose, onSelectSignal, onSelectCompetitor }: {
   );
 }
 
-export default function ExecutiveBrief({ intelligence, lastUpdatedAt, refreshError, onSelectSignal, onSelectCompetitor }: ExecutiveBriefProps) {
+export default function ExecutiveBrief({ intelligence, dateBasis, onDateBasisChange, lastUpdatedAt, refreshError, onSelectSignal, onSelectCompetitor, onSelectDateRange }: ExecutiveBriefProps) {
   const [selectedDevelopment, setSelectedDevelopment] = useState<IntelligenceSignal | null>(null);
+  const [treeQuery, setTreeQuery] = useState("");
+  const [expandedThemes, setExpandedThemes] = useState<Record<string, boolean>>({});
+  const [expandedCompanies, setExpandedCompanies] = useState<Record<string, boolean>>({});
 
   const sortedByDate = useMemo(() => [...intelligence].sort((a, b) => {
     const aDate = parseSignalDate(a.date)?.getTime() ?? 0;
@@ -272,6 +367,41 @@ export default function ExecutiveBrief({ intelligence, lastUpdatedAt, refreshErr
     });
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [intelligence]);
+
+  const explorerTree = useMemo(() => {
+    const query = normalizeSearchText(treeQuery);
+    return themeCounts.map(([theme]) => {
+      const allThemeSignals = intelligence.filter((signal) => themeOf(signal) === theme);
+      const matchingSignals = query
+        ? allThemeSignals.filter((signal) => normalizeSearchText([
+            theme,
+            normalizeSignalType(theme),
+            signal.company.name,
+            signal.title,
+            signal.summary,
+            signal.type,
+          ].join(" ")).includes(query))
+        : allThemeSignals;
+      const byCompany = new Map<string, IntelligenceSignal[]>();
+      for (const signal of matchingSignals) {
+        const current = byCompany.get(signal.company.name) ?? [];
+        current.push(signal);
+        byCompany.set(signal.company.name, current);
+      }
+      return {
+        theme,
+        count: matchingSignals.length,
+        companies: [...byCompany.entries()]
+          .map(([name, signals]) => ({
+            name,
+            signals: [...signals].sort((a, b) =>
+              (parseSignalDate(b.date)?.getTime() ?? 0) - (parseSignalDate(a.date)?.getTime() ?? 0)
+            ),
+          }))
+          .sort((a, b) => b.signals.length - a.signals.length || a.name.localeCompare(b.name)),
+      };
+    }).filter((node) => node.count > 0);
+  }, [intelligence, themeCounts, treeQuery]);
 
   const companies = useMemo(() => {
     const counts = new Map<string, number>();
@@ -342,7 +472,15 @@ export default function ExecutiveBrief({ intelligence, lastUpdatedAt, refreshErr
       </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.85fr)]">
-        <SignalTrendChart signals={intelligence} lastUpdatedAt={lastUpdatedAt} refreshError={refreshError} />
+        <SignalTrendChart
+          signals={intelligence}
+          dateBasis={dateBasis}
+          onDateBasisChange={onDateBasisChange}
+          onSelectDateRange={onSelectDateRange}
+          onShowExplorer={() => document.getElementById("intel-explorer")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          lastUpdatedAt={lastUpdatedAt}
+          refreshError={refreshError}
+        />
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
@@ -378,6 +516,141 @@ export default function ExecutiveBrief({ intelligence, lastUpdatedAt, refreshErr
           </div>
         </section>
       </div>
+
+      <section id="intel-explorer" className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><Network className="h-4 w-4" /></span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-extrabold tracking-tight text-slate-900">Intelligence explorer</h3>
+                <span className="rounded-md border border-indigo-100 bg-indigo-50 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-indigo-700">Interactive tree</span>
+              </div>
+              <p className="mt-1 text-[11px] font-medium text-slate-500">Browse theme → competitor → signal. Expand branches or open any finding for evidence and next actions.</p>
+            </div>
+          </div>
+          <label className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 sm:max-w-sm focus-within:border-violet-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-violet-100">
+            <Search className="h-4 w-4 shrink-0 text-slate-400" />
+            <input
+              value={treeQuery}
+              onChange={(event) => setTreeQuery(event.target.value)}
+              placeholder="Search themes, companies, signal titles…"
+              aria-label="Search intelligence tree"
+              className="min-w-0 flex-1 bg-transparent text-xs font-medium text-slate-700 outline-none placeholder:text-slate-400"
+            />
+            {treeQuery && <button type="button" onClick={() => setTreeQuery("")} aria-label="Clear intelligence tree search" className="rounded-md p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>}
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 gap-0 divide-y divide-slate-100 lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)] lg:divide-x lg:divide-y-0">
+          <div className="p-4 sm:p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">Signal taxonomy</p>
+              <span className="text-[10px] font-bold text-slate-400">{explorerTree.length} themes · {intelligence.length} signals</span>
+            </div>
+            {explorerTree.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center">
+                <Search className="mx-auto h-5 w-5 text-slate-300" />
+                <p className="mt-2 text-xs font-bold text-slate-500">No matching nodes</p>
+                <p className="mt-1 text-[10px] text-slate-400">Try a company name, event theme, or word from a headline.</p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {explorerTree.map((themeNode) => {
+                  const themeColor = colorOf(themeNode.theme);
+                  const themeOpen = Boolean(expandedThemes[themeNode.theme] || treeQuery.trim());
+                  return (
+                    <div key={themeNode.theme} className="min-w-0">
+                      <div className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 transition ${themeOpen ? "border-violet-100 bg-violet-50/60" : "border-transparent hover:border-slate-100 hover:bg-slate-50"}`}>
+                        <button
+                          type="button"
+                          aria-expanded={themeOpen}
+                          onClick={() => setExpandedThemes((current) => ({ ...current, [themeNode.theme]: !themeOpen }))}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        >
+                          <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${themeOpen ? "rotate-90" : ""}`} />
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: themeColor.color }} />
+                          <span className="truncate text-xs font-extrabold text-slate-800">{themeNode.theme}</span>
+                          <span className="ml-auto rounded-md bg-white px-2 py-0.5 text-[10px] font-black tabular-nums text-slate-500">{themeNode.count}</span>
+                        </button>
+                        <button type="button" onClick={() => onSelectSignal?.(themeNode.theme)} title={`Filter dashboard to ${themeNode.theme}`} className="rounded-lg p-1.5 text-violet-600 transition hover:bg-white hover:text-violet-800" aria-label={`Filter to ${themeNode.theme}`}><ArrowUpRight className="h-3.5 w-3.5" /></button>
+                      </div>
+
+                      {themeOpen && (
+                        <div className="ml-5 mt-1 space-y-1 border-l border-slate-200 pl-3">
+                          {themeNode.companies.map((companyNode) => {
+                            const key = `${themeNode.theme}::${companyNode.name}`;
+                            const companyOpen = Boolean(expandedCompanies[key] || treeQuery.trim());
+                            return (
+                              <div key={key} className="min-w-0">
+                                <div className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-slate-50">
+                                  <button
+                                    type="button"
+                                    aria-expanded={companyOpen}
+                                    onClick={() => setExpandedCompanies((current) => ({ ...current, [key]: !companyOpen }))}
+                                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                  >
+                                    <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${companyOpen ? "rotate-90" : ""}`} />
+                                    <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                    <span className="truncate text-[11px] font-bold text-slate-700">{companyNode.name}</span>
+                                    <span className="ml-auto text-[10px] font-black tabular-nums text-slate-400">{companyNode.signals.length}</span>
+                                  </button>
+                                  <button type="button" onClick={() => onSelectCompetitor?.(companyNode.name)} title={`Filter dashboard to ${companyNode.name}`} className="rounded-md p-1.5 text-slate-400 transition hover:bg-violet-50 hover:text-violet-700" aria-label={`Filter to ${companyNode.name}`}><ArrowUpRight className="h-3 w-3" /></button>
+                                </div>
+
+                                {companyOpen && (
+                                  <div className="ml-5 space-y-1 border-l border-dashed border-slate-200 py-1 pl-3">
+                                    {companyNode.signals.slice(0, 12).map((signal) => {
+                                      const signalColor = colorOf(themeOf(signal));
+                                      return (
+                                        <button
+                                          type="button"
+                                          key={signal.id}
+                                          onClick={() => setSelectedDevelopment(signal)}
+                                          className="group flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left transition hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+                                        >
+                                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: signalColor.color }} />
+                                          <span className="min-w-0 flex-1">
+                                            <span className="block line-clamp-2 text-[11px] font-semibold leading-snug text-slate-700 group-hover:text-violet-800">{signal.title}</span>
+                                            <span className="mt-1 block text-[9px] font-medium text-slate-400">{formatDate(signal.date)}{signal.geography ? ` · ${signal.geography}` : ""}</span>
+                                          </span>
+                                          <ChevronRight className="mt-1 h-3 w-3 shrink-0 text-slate-300 group-hover:text-violet-600" />
+                                        </button>
+                                      );
+                                    })}
+                                    {companyNode.signals.length > 12 && <p className="px-2.5 py-1 text-[10px] font-semibold text-slate-400">Showing 12 of {companyNode.signals.length}; refine search to narrow the tree.</p>}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <aside className="bg-slate-50/50 p-4 sm:p-5">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-violet-700 shadow-sm"><Layers3 className="h-3.5 w-3.5" /></span>
+              <h4 className="text-xs font-extrabold text-slate-800">How to explore</h4>
+            </div>
+            <ol className="mt-3 space-y-3">
+              <li className="flex gap-2.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-violet-100 text-[10px] font-black text-violet-700">1</span><span className="text-[11px] leading-relaxed text-slate-600">Expand a theme to see which competitors are generating signals in that area.</span></li>
+              <li className="flex gap-2.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-violet-100 text-[10px] font-black text-violet-700">2</span><span className="text-[11px] leading-relaxed text-slate-600">Expand a competitor to browse its findings. Select a finding to open its context and source.</span></li>
+              <li className="flex gap-2.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-violet-100 text-[10px] font-black text-violet-700">3</span><span className="text-[11px] leading-relaxed text-slate-600">Use the arrow beside a node to filter the dashboard to that theme or company.</span></li>
+            </ol>
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+              <p className="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">Current timeline</p>
+              <p className="mt-1 text-xs font-extrabold text-slate-800">{dateBasis === "detected" ? "Detection date" : "Source event date"}</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-slate-500">Change the timeline basis above to compare when RivalMap discovered a signal with when the underlying event was published.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.035)]">
@@ -446,7 +719,7 @@ export default function ExecutiveBrief({ intelligence, lastUpdatedAt, refreshErr
         </section>
       </div>
 
-      {selectedDevelopment && <DetailDrawer signal={selectedDevelopment} onClose={() => setSelectedDevelopment(null)} onSelectSignal={onSelectSignal} onSelectCompetitor={onSelectCompetitor} />}
+      {selectedDevelopment && <DetailDrawer signal={selectedDevelopment} dateBasis={dateBasis} onClose={() => setSelectedDevelopment(null)} onSelectSignal={onSelectSignal} onSelectCompetitor={onSelectCompetitor} />}
     </div>
   );
 }
