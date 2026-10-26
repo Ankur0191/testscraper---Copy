@@ -601,6 +601,17 @@ export type IntelligenceNotificationRow = {
   created_at: string;
 };
 
+export type IntelligenceNotificationUserStateRow = {
+  notification_id: string;
+  organization_id: string;
+  user_id: string;
+  dismissed_at: string | null;
+  reminder_at: string | null;
+  reminder_fired_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 // ── Cross-pillar intelligence (workspace-scoped) ───────────────────────────────
 export type TechnologyIntelligenceFindingRow = {
   id: string;
