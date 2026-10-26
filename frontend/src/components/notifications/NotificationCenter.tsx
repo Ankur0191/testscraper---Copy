@@ -631,11 +631,11 @@ function FloatingNotificationBubble() {
 
       {isOpen && (
         <section
-          className="fixed z-[80] flex max-h-[min(470px,calc(100vh-24px))] w-[min(352px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_22px_70px_rgba(17,24,39,0.24)]"
-          style={position ? { left: panelLeft ?? undefined, top: panelTop ?? undefined } : { right: 16, bottom: 84 }}
-          aria-label="Intelligence notifications"
+          className="fixed z-[80] flex max-h-[min(780px,calc(100vh-48px))] w-[min(820px,calc(100vw-48px))] flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-[0_32px_100px_rgba(17,24,39,0.28)]"
+          style={{ left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
+          aria-label="Intelligence notifications dialog" role="dialog" aria-modal="true"
         >
-          <header className="border-b border-gray-100 bg-white px-4 pb-3 pt-3.5">
+          <header className="border-b border-gray-100 bg-white px-6 pb-5 pt-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -663,7 +663,7 @@ function FloatingNotificationBubble() {
               </button>
             </div>
 
-            <div className="mt-3 flex items-center justify-between gap-2">
+            <div className="mt-4 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={toggleSound}
@@ -699,7 +699,7 @@ function FloatingNotificationBubble() {
             ) : notifications.map((notification) => (
               <article
                 key={notification.id}
-                className={`border-b border-gray-50 px-4 py-3 transition-colors hover:bg-gray-50/80 ${
+                className={`border-b border-gray-100 px-6 py-4 transition-colors hover:bg-gray-50/80 ${
                   notification.is_new ? "bg-violet-50/35" : "bg-white"
                 }`}
               >
@@ -728,12 +728,12 @@ function FloatingNotificationBubble() {
                     <button
                       type="button"
                       onClick={() => void markRead(notification.id)}
-                      className="mt-1 block w-full text-left text-[11px] font-extrabold leading-snug text-gray-900 hover:text-violet-700"
+                      className="mt-1 block w-full text-left text-[13px] font-extrabold leading-snug text-gray-900 hover:text-violet-700"
                     >
                       {notification.title}
                     </button>
                     {notification.summary && (
-                      <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-gray-500">
+                      <p className="mt-1 line-clamp-3 text-[12px] leading-relaxed text-gray-500">
                         {notification.summary}
                       </p>
                     )}
@@ -757,7 +757,7 @@ function FloatingNotificationBubble() {
             ))}
           </div>
 
-          <footer className="flex items-center justify-between border-t border-gray-100 bg-gray-50/70 px-4 py-2">
+          <footer className="flex items-center justify-between border-t border-gray-100 bg-gray-50/70 px-6 py-3">
             <span className="text-[9px] font-semibold text-gray-400">
               {unreadCount > 0 ? unreadCount + " unread" : "All caught up"} · {notifications.length} recent
             </span>
