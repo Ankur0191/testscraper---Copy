@@ -255,7 +255,7 @@ function DetailDrawer({ signal, onClose, onSelectSignal, onSelectCompetitor }: {
   );
 }
 
-export default function ExecutiveBrief({ intelligence, onSelectSignal, onSelectCompetitor }: ExecutiveBriefProps) {
+export default function ExecutiveBrief({ intelligence, lastUpdatedAt, refreshError, onSelectSignal, onSelectCompetitor }: ExecutiveBriefProps) {
   const [selectedDevelopment, setSelectedDevelopment] = useState<IntelligenceSignal | null>(null);
 
   const sortedByDate = useMemo(() => [...intelligence].sort((a, b) => {
