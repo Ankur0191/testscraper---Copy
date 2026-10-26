@@ -6,7 +6,7 @@ import {
   ChevronRight, ExternalLink, Layers3, Network, Radar, Search, X,
 } from "lucide-react";
 import type { IntelligenceSignal } from "@/lib/types";
-import { normalizeSignalType, normalizeThemeName, parseSignalDate } from "@/lib/intelligence/normalization";
+import { normalizeSearchText, normalizeSignalType, normalizeThemeName, parseSignalDate } from "@/lib/intelligence/normalization";
 import Link from "next/link";
 
 type ActivityDateBasis = "detected" | "event";
