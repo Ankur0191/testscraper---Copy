@@ -601,6 +601,17 @@ export type IntelligenceNotificationRow = {
   created_at: string;
 };
 
+export type IntelligenceNotificationUserStateRow = {
+  notification_id: string;
+  organization_id: string;
+  user_id: string;
+  dismissed_at: string | null;
+  reminder_at: string | null;
+  reminder_fired_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 // ── Cross-pillar intelligence (workspace-scoped) ───────────────────────────────
 export type TechnologyIntelligenceFindingRow = {
   id: string;
@@ -761,6 +772,7 @@ export type Database = {
       competitors:           { Row: Row<CompetitorRow>;           Insert: Insert<CompetitorRow>;           Update: Update<CompetitorRow>; Relationships: [] };
       intelligence_sources:  { Row: Row<IntelligenceSourceRow>;   Insert: Insert<IntelligenceSourceRow>;   Update: Update<IntelligenceSourceRow>; Relationships: [] };
       intelligence_notifications: { Row: Row<IntelligenceNotificationRow>; Insert: Insert<IntelligenceNotificationRow>; Update: Update<IntelligenceNotificationRow>; Relationships: [] };
+      intelligence_notification_user_state: { Row: Row<IntelligenceNotificationUserStateRow>; Insert: Insert<IntelligenceNotificationUserStateRow>; Update: Update<IntelligenceNotificationUserStateRow>; Relationships: [] };
       governance_board_members: { Row: Row<GovernanceBoardMemberRow>; Insert: Insert<GovernanceBoardMemberRow>; Update: Update<GovernanceBoardMemberRow>; Relationships: [] };
       governance_executives: { Row: Row<GovernanceExecutiveRow>;  Insert: Insert<GovernanceExecutiveRow>;  Update: Update<GovernanceExecutiveRow>; Relationships: [] };
       governance_shareholders: { Row: Row<GovernanceShareholderRow>; Insert: Insert<GovernanceShareholderRow>; Update: Update<GovernanceShareholderRow>; Relationships: [] };

@@ -14,19 +14,31 @@ import {
 import {
   Activity,
   Bell,
+  BellRing,
+  CalendarClock,
+  Check,
   CheckCheck,
+  Clock3,
   Cpu,
   ExternalLink,
   Factory,
+  RotateCcw,
+  SlidersHorizontal,
+  Trash2,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import { useOrgContext } from "@/lib/context/OrgContext";
-import type { IntelligenceNotificationRow } from "@/lib/supabase/types";
+import type {
+  IntelligenceNotificationRow,
+  IntelligenceNotificationUserStateRow,
+} from "@/lib/supabase/types";
 
 type ConnectionState = "connecting" | "live" | "offline";
+type SoundPreset = "chime" | "soft" | "pulse";
+type TrayFilter = "all" | "unread" | "reminders" | "dismissed";
 
 type CompetitorReference = { name: string; domain: string | null };
 type PillarUnreadCounts = Record<"digital" | "industrial" | "operational", number>;
@@ -39,12 +51,22 @@ type NotificationContextValue = {
   connectionState: ConnectionState;
   connectionMessage: string | null;
   soundEnabled: boolean;
+  soundPreset: SoundPreset;
+  soundVolume: number;
+  notificationUserStates: Record<string, IntelligenceNotificationUserStateRow>;
   isOpen: boolean;
   latestIncoming: IntelligenceNotificationRow | null;
+  latestIncomingIsReminder: boolean;
   setIsOpen: (open: boolean) => void;
   toggleSound: () => void;
+  setSoundPreset: (preset: SoundPreset) => void;
+  setSoundVolume: (volume: number) => void;
+  testSound: () => void;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
+  dismissNotification: (id: string) => Promise<boolean>;
+  restoreNotification: (id: string) => Promise<boolean>;
+  setReminder: (id: string, reminderAt: string | null) => Promise<boolean>;
   dismissIncoming: () => void;
 };
 
@@ -76,6 +98,23 @@ function formatTime(value: string) {
   });
 }
 
+function toDateTimeLocalValue(value: Date) {
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return value.getFullYear() + "-" + pad(value.getMonth() + 1) + "-" +
+    pad(value.getDate()) + "T" + pad(value.getHours()) + ":" + pad(value.getMinutes());
+}
+
+function reminderDateLabel(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Reminder scheduled";
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 function pillarLabel(pillar: IntelligenceNotificationRow["pillar"]) {
   if (pillar === "digital") return "Digital";
   if (pillar === "industrial") return "Industrial";
@@ -89,8 +128,9 @@ function PillarIcon({ pillar }: { pillar: IntelligenceNotificationRow["pillar"] 
 }
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
-  const { organizationId } = useOrgContext();
+  const { organizationId, userId } = useOrgContext();
   const [notifications, setNotifications] = useState<IntelligenceNotificationRow[]>([]);
+  const [notificationUserStates, setNotificationUserStates] = useState<Record<string, IntelligenceNotificationUserStateRow>>({});
   const [competitorsById, setCompetitorsById] = useState<Record<string, CompetitorReference>>({});
   const [unreadCountsByPillar, setUnreadCountsByPillar] = useState<PillarUnreadCounts>({
     digital: 0,
@@ -103,11 +143,16 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [connectionOrganizationId, setConnectionOrganizationId] = useState<string | null>(null);
   const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundPreset, setSoundPreset] = useState<SoundPreset>("chime");
+  const [soundVolume, setSoundVolume] = useState(42);
   const [soundPreferenceLoaded, setSoundPreferenceLoaded] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [latestIncoming, setLatestIncoming] = useState<IntelligenceNotificationRow | null>(null);
+  const [latestIncomingIsReminder, setLatestIncomingIsReminder] = useState(false);
   const [latestIncomingOrganizationId, setLatestIncomingOrganizationId] = useState<string | null>(null);
   const soundEnabledRef = useRef(false);
+  const soundPresetRef = useRef<SoundPreset>("chime");
+  const soundVolumeRef = useRef(42);
   const audioContextRef = useRef<AudioContext | null>(null);
   const lastSoundAtRef = useRef(0);
 
@@ -119,48 +164,87 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       audioContextRef.current = context;
       if (context.state === "suspended") void context.resume();
 
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
+      const preset = soundPresetRef.current;
+      const patterns: Record<SoundPreset, Array<{ frequency: number; offset: number; duration: number }>> = {
+        chime: [
+          { frequency: 659.25, offset: 0, duration: 0.16 },
+          { frequency: 880, offset: 0.105, duration: 0.18 },
+          { frequency: 1174.66, offset: 0.22, duration: 0.28 },
+        ],
+        soft: [
+          { frequency: 523.25, offset: 0, duration: 0.22 },
+          { frequency: 659.25, offset: 0.15, duration: 0.25 },
+        ],
+        pulse: [
+          { frequency: 784, offset: 0, duration: 0.11 },
+          { frequency: 784, offset: 0.19, duration: 0.11 },
+          { frequency: 1046.5, offset: 0.38, duration: 0.2 },
+        ],
+      };
       const now = context.currentTime;
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(740, now);
-      oscillator.frequency.setValueAtTime(980, now + 0.09);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.055, now + 0.018);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(now);
-      oscillator.stop(now + 0.24);
+      const volume = Math.max(0, Math.min(100, soundVolumeRef.current)) / 100;
+      const peakGain = Math.max(0.0001, 0.065 * volume);
+
+      for (const note of patterns[preset]) {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const start = now + note.offset;
+        const end = start + note.duration;
+        oscillator.type = preset === "pulse" ? "triangle" : "sine";
+        oscillator.frequency.setValueAtTime(note.frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(peakGain, start + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.0001, end);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(start);
+        oscillator.stop(end + 0.02);
+      }
     } catch (error) {
       console.warn("[RivalMap] Could not play notification sound.", error);
     }
   }, []);
 
   useEffect(() => {
-    let saved = false;
+    let savedEnabled = false;
+    let savedPreset: SoundPreset = "chime";
+    let savedVolume = 42;
     try {
-      saved = window.localStorage.getItem("rivalmap.notificationSoundEnabled") === "true";
+      savedEnabled = window.localStorage.getItem("rivalmap.notificationSoundEnabled") === "true";
+      const presetValue = window.localStorage.getItem("rivalmap.notificationSoundPreset");
+      if (presetValue === "soft" || presetValue === "pulse" || presetValue === "chime") savedPreset = presetValue;
+      const volumeValue = Number(window.localStorage.getItem("rivalmap.notificationSoundVolume"));
+      if (Number.isFinite(volumeValue)) savedVolume = Math.max(0, Math.min(100, volumeValue));
     } catch {
       // Storage can be unavailable in private browsing; keep the session usable.
     }
-    soundEnabledRef.current = saved;
-    // localStorage is browser-only; load the persisted preference after hydration.
+    soundEnabledRef.current = savedEnabled;
+    soundPresetRef.current = savedPreset;
+    soundVolumeRef.current = savedVolume;
+    // localStorage is browser-only; load preferences after hydration.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSoundEnabled(saved);
+    setSoundEnabled(savedEnabled);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSoundPreset(savedPreset);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSoundVolume(savedVolume);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSoundPreferenceLoaded(true);
   }, []);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
+    soundPresetRef.current = soundPreset;
+    soundVolumeRef.current = soundVolume;
     if (!soundPreferenceLoaded) return;
     try {
       window.localStorage.setItem("rivalmap.notificationSoundEnabled", String(soundEnabled));
+      window.localStorage.setItem("rivalmap.notificationSoundPreset", soundPreset);
+      window.localStorage.setItem("rivalmap.notificationSoundVolume", String(soundVolume));
     } catch {
-      // The toggle still works for this page session if storage is blocked.
+      // Preferences remain usable for this page session if storage is blocked.
     }
-  }, [soundEnabled, soundPreferenceLoaded]);
+  }, [soundEnabled, soundPreset, soundVolume, soundPreferenceLoaded]);
 
   // Browsers may suspend Web Audio after a full page reload. A real user gesture
   // resumes the already-enabled context; it does not require toggling sound off/on.
@@ -192,12 +276,23 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
 
     const activeOrganizationId = organizationId;
+    const activeUserId = userId;
     let alive = true;
     const supabase = createClient();
 
     async function loadRecentNotifications() {
       const pillars = ["digital", "industrial", "operational"] as const;
-      const [listResults, unreadResults, competitorsResult] = await Promise.all([
+      const userStateQuery = activeUserId
+        ? supabase
+            .from("intelligence_notification_user_state")
+            .select("*")
+            .eq("organization_id", activeOrganizationId)
+            .eq("user_id", activeUserId)
+            .or("dismissed_at.not.is.null,reminder_at.not.is.null")
+            .order("updated_at", { ascending: false })
+            .limit(1000)
+        : Promise.resolve({ data: [], error: null });
+      const [listResults, unreadResults, competitorsResult, userStateResult] = await Promise.all([
         Promise.all(pillars.map((pillar) =>
           supabase
             .from("intelligence_notifications")
@@ -219,6 +314,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           .from("competitors")
           .select("id, name, domain")
           .eq("organization_id", activeOrganizationId),
+        userStateQuery,
       ]);
 
       if (!alive) return;
@@ -231,15 +327,41 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       }
 
       // Query each pillar independently so an industrial scan burst never hides digital or operational signals.
-      const combined = listResults
+      const recentNotifications = listResults
         .flatMap((result) => (result.data ?? []) as IntelligenceNotificationRow[])
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
         .slice(0, NOTIFICATION_LIMIT * pillars.length);
+      const stateRows = (userStateResult.data ?? []) as IntelligenceNotificationUserStateRow[];
+      if (userStateResult.error) {
+        setConnectionMessage("Your alerts loaded, but personal reminders and dismissals are unavailable. Apply the notification user-state migration.");
+      }
+      const knownIds = new Set(recentNotifications.map((item) => item.id));
+      const relatedIds = stateRows.map((state) => state.notification_id).filter((id) => !knownIds.has(id));
+      const relatedResult = relatedIds.length
+        ? await supabase
+            .from("intelligence_notifications")
+            .select("*")
+            .eq("organization_id", activeOrganizationId)
+            .in("id", relatedIds)
+        : { data: [], error: null };
+      if (!alive) return;
+      const combined = [...recentNotifications, ...((relatedResult.data ?? []) as IntelligenceNotificationRow[])]
+        .filter((item, index, items) => items.findIndex((candidate) => candidate.id === item.id) === index)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+      const userStateMap: Record<string, IntelligenceNotificationUserStateRow> = {};
+      for (const state of stateRows) userStateMap[state.notification_id] = state;
       const unreadByPillar: PillarUnreadCounts = {
         digital: unreadResults[0].error ? 0 : (unreadResults[0].count ?? 0),
         industrial: unreadResults[1].error ? 0 : (unreadResults[1].count ?? 0),
         operational: unreadResults[2].error ? 0 : (unreadResults[2].count ?? 0),
       };
+      // Dismissal is per-user: subtract only that user's dismissed unread rows from the shared totals.
+      for (const state of stateRows) {
+        if (!state.dismissed_at) continue;
+        const row = combined.find((item) => item.id === state.notification_id);
+        if (row?.is_new) unreadByPillar[row.pillar] = Math.max(0, unreadByPillar[row.pillar] - 1);
+      }
       const competitorMap: Record<string, CompetitorReference> = {};
       if (!competitorsResult.error) {
         for (const competitor of competitorsResult.data ?? []) {
@@ -248,6 +370,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       }
 
       setNotifications(combined);
+      setNotificationUserStates(userStateMap);
       setCompetitorsById(competitorMap);
       setDataOrganizationId(activeOrganizationId);
       setUnreadCountsByPillar(unreadByPillar);
@@ -290,6 +413,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           });
           setDataOrganizationId(activeOrganizationId);
           setLatestIncomingOrganizationId(activeOrganizationId);
+          setLatestIncomingIsReminder(false);
           if (notification.is_new) {
             setUnreadCount((current) => current + 1);
             setUnreadCountsByPillar((current) => ({
@@ -325,7 +449,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       alive = false;
       void supabase.removeChannel(channel);
     };
-  }, [organizationId, playNotificationSound]);
+  }, [organizationId, userId, playNotificationSound]);
 
   const toggleSound = useCallback(() => {
     const next = !soundEnabledRef.current;
@@ -336,6 +460,84 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       playNotificationSound();
     }
   }, [playNotificationSound]);
+
+  const testSound = useCallback(() => {
+    playNotificationSound();
+  }, [playNotificationSound]);
+
+  const persistNotificationUserState = useCallback(async (
+    notificationId: string,
+    patch: Partial<Pick<IntelligenceNotificationUserStateRow, "dismissed_at" | "reminder_at" | "reminder_fired_at">>
+  ) => {
+    if (!organizationId || !userId || !SUPABASE_CONFIGURED) {
+      console.error("[RivalMap] Personal notification actions require an authenticated workspace.");
+      return false;
+    }
+    const existing = notificationUserStates[notificationId];
+    const now = new Date().toISOString();
+    const payload: Omit<IntelligenceNotificationUserStateRow, "created_at" | "updated_at"> = {
+      notification_id: notificationId,
+      organization_id: organizationId,
+      user_id: userId,
+      dismissed_at: existing?.dismissed_at ?? null,
+      reminder_at: existing?.reminder_at ?? null,
+      reminder_fired_at: existing?.reminder_fired_at ?? null,
+      ...patch,
+    };
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("intelligence_notification_user_state")
+      .upsert({ ...payload, updated_at: now }, { onConflict: "notification_id,user_id" })
+      .select("*")
+      .single();
+    if (error || !data) {
+      console.error("[RivalMap] Could not save personal notification state.", error?.message ?? "No row returned");
+      return false;
+    }
+    setNotificationUserStates((current) => ({
+      ...current,
+      [notificationId]: data as IntelligenceNotificationUserStateRow,
+    }));
+    return true;
+  }, [organizationId, userId, notificationUserStates]);
+
+  const dismissNotification = useCallback(async (id: string) => {
+    const notification = notifications.find((item) => item.id === id);
+    const existing = notificationUserStates[id];
+    if (!await persistNotificationUserState(id, { dismissed_at: new Date().toISOString() })) return false;
+    if (!existing?.dismissed_at && notification?.is_new) {
+      setUnreadCount((count) => Math.max(0, count - 1));
+      setUnreadCountsByPillar((current) => ({
+        ...current,
+        [notification.pillar]: Math.max(0, current[notification.pillar] - 1),
+      }));
+    }
+    return true;
+  }, [notifications, notificationUserStates, persistNotificationUserState]);
+
+  const restoreNotification = useCallback(async (id: string) => {
+    const notification = notifications.find((item) => item.id === id);
+    const existing = notificationUserStates[id];
+    if (!existing?.dismissed_at) return true;
+    if (!await persistNotificationUserState(id, { dismissed_at: null })) return false;
+    if (notification?.is_new) {
+      setUnreadCount((count) => count + 1);
+      setUnreadCountsByPillar((current) => ({
+        ...current,
+        [notification.pillar]: current[notification.pillar] + 1,
+      }));
+    }
+    return true;
+  }, [notifications, notificationUserStates, persistNotificationUserState]);
+
+  const setReminder = useCallback(async (id: string, reminderAt: string | null) => {
+    const patch: Partial<Pick<IntelligenceNotificationUserStateRow, "dismissed_at" | "reminder_at" | "reminder_fired_at">> = {
+      reminder_at: reminderAt,
+      reminder_fired_at: null,
+    };
+    if (reminderAt) patch.dismissed_at = null;
+    return persistNotificationUserState(id, patch);
+  }, [persistNotificationUserState]);
 
   const markRead = useCallback(async (id: string) => {
     if (!organizationId || !SUPABASE_CONFIGURED) return;
@@ -398,8 +600,77 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   }, [organizationId, unreadCount, unreadCountsByPillar]);
 
+  useEffect(() => {
+    if (!SUPABASE_CONFIGURED || !organizationId || !userId) return;
+
+    let alive = true;
+    const supabase = createClient();
+    const checkDueReminders = async () => {
+      const now = new Date().toISOString();
+      const { data: dueRows, error } = await supabase
+        .from("intelligence_notification_user_state")
+        .select("*")
+        .eq("organization_id", organizationId)
+        .eq("user_id", userId)
+        .not("reminder_at", "is", null)
+        .is("reminder_fired_at", null)
+        .lte("reminder_at", now)
+        .order("reminder_at", { ascending: true })
+        .limit(10);
+      if (!alive || error || !dueRows?.length) return;
+
+      for (const due of dueRows as IntelligenceNotificationUserStateRow[]) {
+        const claimedAt = new Date().toISOString();
+        const { data: claimed, error: claimError } = await supabase
+          .from("intelligence_notification_user_state")
+          .update({ reminder_fired_at: claimedAt, updated_at: claimedAt })
+          .eq("organization_id", organizationId)
+          .eq("user_id", userId)
+          .eq("notification_id", due.notification_id)
+          .is("reminder_fired_at", null)
+          .lte("reminder_at", claimedAt)
+          .select("*");
+        if (!alive || claimError || !claimed?.length) continue;
+
+        setNotificationUserStates((current) => ({
+          ...current,
+          [due.notification_id]: claimed[0] as IntelligenceNotificationUserStateRow,
+        }));
+        let notification = notifications.find((item) => item.id === due.notification_id);
+        if (!notification) {
+          const { data } = await supabase
+            .from("intelligence_notifications")
+            .select("*")
+            .eq("organization_id", organizationId)
+            .eq("id", due.notification_id)
+            .maybeSingle();
+          if (!alive || !data) continue;
+          notification = data as IntelligenceNotificationRow;
+          setNotifications((current) => [notification!, ...current.filter((item) => item.id !== notification!.id)]
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
+        }
+        setLatestIncoming(notification);
+        setLatestIncomingIsReminder(true);
+        setLatestIncomingOrganizationId(organizationId);
+        const currentTime = Date.now();
+        if (soundEnabledRef.current && currentTime - lastSoundAtRef.current > 2200) {
+          lastSoundAtRef.current = currentTime;
+          playNotificationSound();
+        }
+      }
+    };
+
+    void checkDueReminders();
+    const intervalId = window.setInterval(() => void checkDueReminders(), 30_000);
+    return () => {
+      alive = false;
+      window.clearInterval(intervalId);
+    };
+  }, [organizationId, userId, notifications, playNotificationSound]);
+
   const dismissIncoming = useCallback(() => {
     setLatestIncoming(null);
+    setLatestIncomingIsReminder(false);
     setLatestIncomingOrganizationId(null);
   }, []);
 
@@ -412,6 +683,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       : { digital: 0, industrial: 0, operational: 0 };
   const workspaceCompetitorsById =
     hasActiveWorkspace && dataOrganizationId === organizationId ? competitorsById : {};
+  const workspaceNotificationUserStates =
+    hasActiveWorkspace && dataOrganizationId === organizationId ? notificationUserStates : {};
   const workspaceConnectionState: ConnectionState = !hasActiveWorkspace
     ? "offline"
     : connectionOrganizationId === organizationId
@@ -436,12 +709,22 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     connectionState: workspaceConnectionState,
     connectionMessage: workspaceConnectionMessage,
     soundEnabled,
+    soundPreset,
+    soundVolume,
+    notificationUserStates: workspaceNotificationUserStates,
     isOpen,
     latestIncoming: workspaceLatestIncoming,
+    latestIncomingIsReminder,
     setIsOpen,
     toggleSound,
+    setSoundPreset,
+    setSoundVolume,
+    testSound,
     markRead,
     markAllRead,
+    dismissNotification,
+    restoreNotification,
+    setReminder,
     dismissIncoming,
   }), [
     workspaceNotifications,
@@ -451,11 +734,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     workspaceConnectionState,
     workspaceConnectionMessage,
     soundEnabled,
+    soundPreset,
+    soundVolume,
+    workspaceNotificationUserStates,
     isOpen,
     workspaceLatestIncoming,
+    latestIncomingIsReminder,
     toggleSound,
+    testSound,
     markRead,
     markAllRead,
+    dismissNotification,
+    restoreNotification,
+    setReminder,
     dismissIncoming,
   ]);
 
@@ -512,19 +803,42 @@ function FloatingNotificationBubble() {
     connectionState,
     connectionMessage,
     soundEnabled,
+    soundPreset,
+    soundVolume,
+    notificationUserStates,
     isOpen,
     latestIncoming,
+    latestIncomingIsReminder,
     setIsOpen,
     toggleSound,
+    setSoundPreset,
+    setSoundVolume,
+    testSound,
     markRead,
     markAllRead,
+    dismissNotification,
+    restoreNotification,
+    setReminder,
     dismissIncoming,
   } = useNotificationContext();
 
   const [position, setPosition] = useState<BubblePosition | null>(null);
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
+  const [feedFilter, setFeedFilter] = useState<TrayFilter>("all");
+  const [reminderTargetId, setReminderTargetId] = useState<string | null>(null);
+  const [reminderDateTime, setReminderDateTime] = useState("");
+  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const dragState = useRef<DragState | null>(null);
   const didDrag = useRef(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, setIsOpen]);
 
   useEffect(() => {
     const updateViewport = () => {
@@ -581,8 +895,6 @@ function FloatingNotificationBubble() {
     if (next) dismissIncoming();
   };
 
-  const panelLeft = position ? Math.max(12, Math.min(position.x + 58 - 352, viewport.width - 364)) : null;
-  const panelTop = position ? Math.max(12, Math.min(position.y - 450, viewport.height - 472)) : null;
   const toastLeft = position ? Math.max(12, Math.min(position.x - 266, viewport.width - 310)) : null;
   const toastTop = position
     ? position.y < viewport.height / 2
@@ -605,17 +917,28 @@ function FloatingNotificationBubble() {
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center gap-1.5">
                 <span className="text-[9px] font-black uppercase tracking-widest text-violet-600">
-                  New {pillarLabel(latestIncoming.pillar)} intelligence
+                  {latestIncomingIsReminder ? "Reminder due" : "New " + pillarLabel(latestIncoming.pillar) + " intelligence"}
                 </span>
               </div>
-              <p className="line-clamp-2 text-[12px] font-extrabold leading-snug text-gray-900">
+              <button
+                type="button"
+                onClick={() => {
+                  setFeedFilter(notificationUserStates[latestIncoming.id]?.dismissed_at ? "dismissed" : latestIncomingIsReminder ? "reminders" : "all");
+                  setIsOpen(true);
+                  void markRead(latestIncoming.id);
+                  dismissIncoming();
+                }}
+                className="block text-left text-[12px] font-extrabold leading-snug text-gray-900 hover:text-violet-700"
+              >
                 {latestIncoming.title}
-              </p>
-              {latestIncoming.summary && (
+              </button>
+              {latestIncomingIsReminder ? (
+                <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">Your scheduled reminder is due. Open the alert to review the source and context.</p>
+              ) : latestIncoming.summary ? (
                 <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">
                   {latestIncoming.summary}
                 </p>
-              )}
+              ) : null}
             </div>
             <button
               type="button"
@@ -630,11 +953,18 @@ function FloatingNotificationBubble() {
       )}
 
       {isOpen && (
-        <section
-          className="fixed z-[80] flex max-h-[min(780px,calc(100vh-48px))] w-[min(820px,calc(100vw-48px))] flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-[0_32px_100px_rgba(17,24,39,0.28)]"
-          style={{ left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
-          aria-label="Intelligence notifications dialog" role="dialog" aria-modal="true"
-        >
+        <>
+          <button
+            type="button"
+            aria-label="Close notifications dialog"
+            className="fixed inset-0 z-[88] cursor-default bg-slate-950/25 backdrop-blur-[2px]"
+            onClick={() => setIsOpen(false)}
+          />
+          <section
+            className="fixed z-[90] flex max-h-[min(780px,calc(100dvh-48px))] w-[min(820px,calc(100vw-48px))] flex-col overflow-visible rounded-3xl border border-gray-200 bg-white shadow-[0_32px_100px_rgba(17,24,39,0.28)]"
+            style={{ left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
+            aria-label="Intelligence notifications dialog" role="dialog" aria-modal="true"
+          >
           <header className="border-b border-gray-100 bg-white px-6 pb-5 pt-5">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -663,40 +993,127 @@ function FloatingNotificationBubble() {
               </button>
             </div>
 
-            <div className="mt-4 flex items-center justify-between gap-2">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={toggleSound}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition-colors ${
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                   soundEnabled
                     ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                     : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
                 }`}
                 title={soundEnabled ? "Turn alert sound off" : "Enable sound for incoming alerts"}
               >
-                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                 {soundEnabled ? "Sound on" : "Enable sound"}
               </button>
-              <button
-                type="button"
-                onClick={() => void markAllRead()}
-                disabled={unreadCount === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[10px] font-bold text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <CheckCheck className="h-3.5 w-3.5" />
-                Mark all read
-              </button>
+              <div className="flex items-center gap-2">
+                <details className="relative">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50">
+                    <SlidersHorizontal className="h-4 w-4" /> Sound settings
+                  </summary>
+                  <div className="absolute right-0 top-full z-[100] mt-2 w-[min(300px,calc(100vw-56px))] rounded-2xl border border-gray-200 bg-white p-4 shadow-xl">
+                    <label className="block text-xs font-bold text-gray-700" htmlFor="rivalmap-sound-preset">Sound profile</label>
+                    <select
+                      id="rivalmap-sound-preset"
+                      value={soundPreset}
+                      onChange={(event) => setSoundPreset(event.target.value as SoundPreset)}
+                      className="mt-2 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700"
+                    >
+                      <option value="chime">Premium chime</option>
+                      <option value="soft">Soft / minimal</option>
+                      <option value="pulse">Distinct pulse</option>
+                    </select>
+                    <div className="mt-4 flex items-center justify-between gap-3">
+                      <label htmlFor="rivalmap-sound-volume" className="text-xs font-bold text-gray-700">Volume</label>
+                      <span className="text-xs tabular-nums text-gray-500">{soundVolume}%</span>
+                    </div>
+                    <input
+                      id="rivalmap-sound-volume"
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={soundVolume}
+                      onChange={(event) => setSoundVolume(Number(event.target.value))}
+                      className="mt-2 w-full accent-violet-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={testSound}
+                      className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-700 hover:bg-violet-100"
+                    >
+                      <BellRing className="h-4 w-4" /> Preview sound
+                    </button>
+                    <p className="mt-2 text-[10px] leading-relaxed text-gray-400">Sound settings are saved in this browser.</p>
+                  </div>
+                </details>
+                <button
+                  type="button"
+                  onClick={() => void markAllRead()}
+                  disabled={unreadCount === 0}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <CheckCheck className="h-4 w-4" /> Mark all read
+                </button>
+              </div>
             </div>
+            <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-gray-100 pt-3">
+              {([
+                ["all", "All"],
+                ["unread", "Unread"],
+                ["reminders", "Reminders"],
+                ["dismissed", "Dismissed"],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setFeedFilter(value)}
+                  className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                    feedFilter === value ? "bg-violet-600 text-white shadow-sm" : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                  }`}
+                >
+                  {label}
+                  {value === "unread" && unreadCount > 0 && <span className="ml-1.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px]">{unreadCount}</span>}
+                </button>
+              ))}
+              <span className="ml-auto text-[10px] font-semibold text-gray-400">{notifications.length} loaded</span>
+            </div>
+            {actionFeedback && <p role="status" className="mt-2 text-xs font-semibold text-violet-700">{actionFeedback}</p>}
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {notifications.length === 0 ? (
-              <div className="px-5 py-12 text-center">
-                <Bell className="mx-auto h-6 w-6 text-gray-200" />
-                <p className="mt-2 text-[12px] font-extrabold text-gray-700">You’re all caught up</p>
-                <p className="mt-1 text-[11px] text-gray-400">New technology and industrial findings will appear here.</p>
+              <div className="px-6 py-14 text-center">
+                <Bell className="mx-auto h-7 w-7 text-gray-200" />
+                <p className="mt-3 text-sm font-extrabold text-gray-700">You’re all caught up</p>
+                <p className="mt-1 text-xs text-gray-400">New technology, industrial, and operational findings will appear here.</p>
               </div>
-            ) : notifications.map((notification) => (
+            ) : notifications.filter((notification) => {
+              const personalState = notificationUserStates[notification.id];
+              if (feedFilter === "unread") return notification.is_new && !personalState?.dismissed_at;
+              if (feedFilter === "reminders") return !!personalState?.reminder_at && !personalState?.dismissed_at;
+              if (feedFilter === "dismissed") return !!personalState?.dismissed_at;
+              return !personalState?.dismissed_at;
+            }).length === 0 ? (
+              <div className="px-6 py-12 text-center">
+                <Bell className="mx-auto h-7 w-7 text-gray-200" />
+                <p className="mt-3 text-sm font-extrabold text-gray-700">
+                  {feedFilter === "dismissed" ? "No dismissed alerts" : feedFilter === "reminders" ? "No scheduled reminders" : feedFilter === "unread" ? "All caught up" : "No recent alerts"}
+                </p>
+                <p className="mt-1 text-xs text-gray-400">
+                  {feedFilter === "dismissed" ? "Alerts you remove from the inbox can be restored here." : feedFilter === "reminders" ? "Set a reminder on any alert to bring it back to your attention." : "New competitive signals will appear here as they arrive."}
+                </p>
+              </div>
+            ) : notifications.filter((notification) => {
+              const personalState = notificationUserStates[notification.id];
+              if (feedFilter === "unread") return notification.is_new && !personalState?.dismissed_at;
+              if (feedFilter === "reminders") return !!personalState?.reminder_at && !personalState?.dismissed_at;
+              if (feedFilter === "dismissed") return !!personalState?.dismissed_at;
+              return !personalState?.dismissed_at;
+            }).map((notification) => {
+              const personalState = notificationUserStates[notification.id];
+              return (
               <article
                 key={notification.id}
                 className={`border-b border-gray-100 px-6 py-4 transition-colors hover:bg-gray-50/80 ${
@@ -737,27 +1154,125 @@ function FloatingNotificationBubble() {
                         {notification.summary}
                       </p>
                     )}
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-[9px] font-medium text-gray-400">{formatTime(notification.created_at)}</span>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <span className="text-[10px] font-medium text-gray-400">{formatTime(notification.created_at)}</span>
                       {notification.source_url && (
                         <a
                           href={notification.source_url}
                           target="_blank"
                           rel="noreferrer"
                           onClick={() => void markRead(notification.id)}
-                          className="inline-flex items-center gap-1 text-[9px] font-bold text-violet-600 hover:text-violet-800"
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-violet-600 hover:text-violet-800"
                         >
                           Source <ExternalLink className="h-3 w-3" />
                         </a>
                       )}
+                      {personalState?.reminder_at && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">
+                          <Clock3 className="h-3 w-3" />
+                          {personalState.reminder_fired_at ? "Reminder fired" : "Remind " + reminderDateLabel(personalState.reminder_at)}
+                        </span>
+                      )}
                     </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {feedFilter !== "dismissed" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReminderTargetId(reminderTargetId === notification.id ? null : notification.id);
+                            setReminderDateTime(personalState?.reminder_at
+                              ? toDateTimeLocalValue(new Date(personalState.reminder_at))
+                              : toDateTimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-gray-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          {personalState?.reminder_at ? "Change reminder" : "Remind me"}
+                        </button>
+                      )}
+                      {personalState?.reminder_at && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await setReminder(notification.id, null);
+                            setActionFeedback(ok ? "Reminder cancelled." : "Could not cancel reminder. Please retry.");
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold text-gray-500 hover:bg-gray-100"
+                        >
+                          <X className="h-3.5 w-3.5" /> Cancel reminder
+                        </button>
+                      )}
+                      {feedFilter === "dismissed" ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await restoreNotification(notification.id);
+                            setActionFeedback(ok ? "Alert restored to your inbox." : "Could not restore alert. Please retry.");
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> Restore
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await dismissNotification(notification.id);
+                            setActionFeedback(ok ? "Alert removed from your inbox. You can restore it from Dismissed." : "Could not remove alert. Please retry.");
+                            if (ok && reminderTargetId === notification.id) setReminderTargetId(null);
+                          }}
+                          aria-label="Remove notification from your inbox"
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] font-bold text-gray-500 hover:bg-rose-50 hover:text-rose-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Remove
+                        </button>
+                      )}
+                    </div>
+                    {reminderTargetId === notification.id && feedFilter !== "dismissed" && (
+                      <div className="mt-3 rounded-xl border border-violet-100 bg-violet-50/60 p-3">
+                        <label htmlFor={"reminder-" + notification.id} className="block text-[10px] font-extrabold text-gray-700">
+                          Remind me at
+                        </label>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <input
+                            id={"reminder-" + notification.id}
+                            type="datetime-local"
+                            min={toDateTimeLocalValue(new Date(Date.now() + 60_000))}
+                            value={reminderDateTime}
+                            onChange={(event) => setReminderDateTime(event.target.value)}
+                            className="min-w-[210px] flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700"
+                          />
+                          <button
+                            type="button"
+                            disabled={!reminderDateTime || new Date(reminderDateTime).getTime() <= Date.now()}
+                            onClick={async () => {
+                              const ok = await setReminder(notification.id, new Date(reminderDateTime).toISOString());
+                              setActionFeedback(ok ? "Reminder saved. It will alert you while RivalMap is open." : "Could not save reminder. Please retry.");
+                              if (ok) setReminderTargetId(null);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Check className="h-3.5 w-3.5" /> Save reminder
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReminderTargetId(null)}
+                            className="rounded-lg px-3 py-2 text-xs font-bold text-gray-500 hover:bg-white"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                        <p className="mt-2 text-[10px] leading-relaxed text-gray-500">Reminders are saved to your workspace account and fire in-app while a RivalMap tab is open.</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
 
-          <footer className="flex items-center justify-between border-t border-gray-100 bg-gray-50/70 px-6 py-3">
+          <footer className="flex items-center justify-between rounded-b-3xl border-t border-gray-100 bg-gray-50/70 px-6 py-3">
             <span className="text-[9px] font-semibold text-gray-400">
               {unreadCount > 0 ? unreadCount + " unread" : "All caught up"} · {notifications.length} recent
             </span>
@@ -770,7 +1285,8 @@ function FloatingNotificationBubble() {
               {connectionState === "live" ? "Live" : "Offline"}
             </span>
           </footer>
-        </section>
+          </section>
+        </>
       )}
 
       <button
