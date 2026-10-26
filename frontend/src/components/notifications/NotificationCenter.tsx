@@ -920,9 +920,18 @@ function FloatingNotificationBubble() {
                   {latestIncomingIsReminder ? "Reminder due" : "New " + pillarLabel(latestIncoming.pillar) + " intelligence"}
                 </span>
               </div>
-              <p className="line-clamp-2 text-[12px] font-extrabold leading-snug text-gray-900">
+              <button
+                type="button"
+                onClick={() => {
+                  setFeedFilter(notificationUserStates[latestIncoming.id]?.dismissed_at ? "dismissed" : latestIncomingIsReminder ? "reminders" : "all");
+                  setIsOpen(true);
+                  void markRead(latestIncoming.id);
+                  dismissIncoming();
+                }}
+                className="block text-left text-[12px] font-extrabold leading-snug text-gray-900 hover:text-violet-700"
+              >
                 {latestIncoming.title}
-              </p>
+              </button>
               {latestIncomingIsReminder ? (
                 <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">Your scheduled reminder is due. Open the alert to review the source and context.</p>
               ) : latestIncoming.summary ? (
@@ -952,7 +961,7 @@ function FloatingNotificationBubble() {
             onClick={() => setIsOpen(false)}
           />
           <section
-            className="fixed z-[90] flex max-h-[min(780px,calc(100dvh-48px))] w-[min(820px,calc(100vw-48px))] flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-[0_32px_100px_rgba(17,24,39,0.28)]"
+            className="fixed z-[90] flex max-h-[min(780px,calc(100dvh-48px))] w-[min(820px,calc(100vw-48px))] flex-col overflow-visible rounded-3xl border border-gray-200 bg-white shadow-[0_32px_100px_rgba(17,24,39,0.28)]"
             style={{ left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
             aria-label="Intelligence notifications dialog" role="dialog" aria-modal="true"
           >
@@ -1263,7 +1272,7 @@ function FloatingNotificationBubble() {
             })}
           </div>
 
-          <footer className="flex items-center justify-between border-t border-gray-100 bg-gray-50/70 px-6 py-3">
+          <footer className="flex items-center justify-between rounded-b-3xl border-t border-gray-100 bg-gray-50/70 px-6 py-3">
             <span className="text-[9px] font-semibold text-gray-400">
               {unreadCount > 0 ? unreadCount + " unread" : "All caught up"} · {notifications.length} recent
             </span>
