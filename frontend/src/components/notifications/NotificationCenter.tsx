@@ -449,7 +449,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       alive = false;
       void supabase.removeChannel(channel);
     };
-  }, [organizationId, playNotificationSound]);
+  }, [organizationId, userId, playNotificationSound]);
 
   const toggleSound = useCallback(() => {
     const next = !soundEnabledRef.current;
@@ -895,8 +895,6 @@ function FloatingNotificationBubble() {
     if (next) dismissIncoming();
   };
 
-  const panelLeft = position ? Math.max(12, Math.min(position.x + 58 - 352, viewport.width - 364)) : null;
-  const panelTop = position ? Math.max(12, Math.min(position.y - 450, viewport.height - 472)) : null;
   const toastLeft = position ? Math.max(12, Math.min(position.x - 266, viewport.width - 310)) : null;
   const toastTop = position
     ? position.y < viewport.height / 2
