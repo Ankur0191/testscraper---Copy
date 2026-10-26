@@ -180,12 +180,32 @@ export async function fetchPillarIntelligenceData() {
 
 export async function fetchAllDevelopments() {
   const supabase = await createServiceRoleClient();
-  const { data, error } = await supabase
-    .from("developments")
-    .select("*")
-    .order("published_at", { ascending: false })
-    .limit(2000);
-  
-  if (error) throw new Error(error.message);
-  return data as DevelopmentRow[];
+
+  // Load both sides of the timeline: recent discoveries can refer to older
+  // articles, while recent publication dates may have been ingested earlier.
+  // Merging both bounded sets prevents a publish-date sort from hiding newly
+  // discovered back-catalog records once the table grows beyond a small demo.
+  const [detectedResult, publishedResult] = await Promise.all([
+    supabase
+      .from("developments")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(2000),
+    supabase
+      .from("developments")
+      .select("*")
+      .order("published_at", { ascending: false })
+      .limit(2000),
+  ]);
+
+  if (detectedResult.error) throw new Error("Could not load recently detected signals: " + detectedResult.error.message);
+  if (publishedResult.error) throw new Error("Could not load recently published signals: " + publishedResult.error.message);
+
+  const byId = new Map<string, DevelopmentRow>();
+  for (const row of [...(detectedResult.data ?? []), ...(publishedResult.data ?? [])] as DevelopmentRow[]) {
+    byId.set(row.id, row);
+  }
+  return [...byId.values()].sort((a, b) =>
+    new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
 }

@@ -41,6 +41,8 @@ export type IntelligenceSignal = {
   whyItMatters?: string;
 
   date: string;
+  /** Timestamp when RivalMap first ingested this signal, distinct from its source event date. */
+  detectedAt?: string;
   geography?: string;
   businessLine?: string;
   function?: string;

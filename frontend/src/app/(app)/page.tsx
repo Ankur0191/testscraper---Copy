@@ -106,6 +106,7 @@ function signalFromDevelopment(
       month: "short",
       year: "numeric",
     }) ?? "",
+    detectedAt: development.created_at || undefined,
     geography: development.geography || undefined,
     businessLine: development.business_line || undefined,
     function: detailsString(development.details, ["function", "function_area", "business_function", "department"]),
@@ -129,6 +130,9 @@ export default function IntelPage() {
     function: [],
     time: "Last 90 Days",
   });
+  // Default to when RivalMap discovered the signal so newly ingested records are visible;
+  // users can switch to source event date to analyze when the underlying event happened.
+  const [dateBasis, setDateBasis] = useState<"detected" | "event">("detected");
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
   const [globalSearchQuery, setGlobalSearchQuery] = useState("");
@@ -240,8 +244,13 @@ export default function IntelPage() {
   }, []);
 
   const filteredIntelligence = useMemo(() => {
+    const dateForBasis = (item: IntelligenceSignal) => {
+      if (dateBasis === "detected") return item.detectedAt ?? item.date;
+      return parseSignalDate(item.source?.publishedAt) ? item.source?.publishedAt as string : item.date;
+    };
+
     return allSignals.filter((item) => {
-      if (!isWithinTimeFilter(item.date, filters.time, customStartDate, customEndDate)) return false;
+      if (!isWithinTimeFilter(dateForBasis(item), filters.time, customStartDate, customEndDate)) return false;
 
       const query = normalizeSearchText(globalSearchQuery);
       if (query) {
@@ -274,8 +283,17 @@ export default function IntelPage() {
       )) return false;
 
       return true;
+    }).map((item) => {
+      // Keep all dashboard components consistent with the active date basis.
+      // The original publication timestamp remains preserved in source.publishedAt.
+      const activeDate = dateForBasis(item);
+      const parsed = parseSignalDate(activeDate);
+      return parsed ? {
+        ...item,
+        date: parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      } : item;
     });
-  }, [allSignals, filters, customStartDate, customEndDate, globalSearchQuery]);
+  }, [allSignals, filters, customStartDate, customEndDate, globalSearchQuery, dateBasis]);
 
   const trackedCompetitorCount = trackedCompetitors.filter((competitor) =>
     competitor.isTracked && !competitor.isPrimary
@@ -321,9 +339,9 @@ export default function IntelPage() {
       function: [],
     }));
     setAllSections(true);
-    window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       document.getElementById("feed")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    }));
   };
 
   const selectCompetitor = (name: string, signalType?: string) => {
@@ -338,9 +356,19 @@ export default function IntelPage() {
       function: [],
     }));
     setAllSections(true);
-    window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       document.getElementById("feed")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    }));
+  };
+
+  const selectDateRange = (start: string, end: string) => {
+    setCustomStartDate(start);
+    setCustomEndDate(end);
+    setFilters((previous) => ({ ...previous, time: "Custom" }));
+    setAllSections(true);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      document.getElementById("feed")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
   };
 
   return (
@@ -402,10 +430,13 @@ export default function IntelPage() {
           >
             <ExecutiveBrief
               intelligence={filteredIntelligence}
+              dateBasis={dateBasis}
+              onDateBasisChange={setDateBasis}
               lastUpdatedAt={lastRefreshedAt}
               refreshError={refreshError}
               onSelectSignal={selectSignal}
               onSelectCompetitor={selectCompetitor}
+              onSelectDateRange={selectDateRange}
             />
           </CollapsibleSection>
 
