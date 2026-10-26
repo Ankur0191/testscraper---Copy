@@ -64,7 +64,6 @@ function relativeDate(value: string | undefined) {
   return parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 }
 
-type ActivityDateBasis = "detected" | "event";
 type Point = {
   x: number;
   y: number;
