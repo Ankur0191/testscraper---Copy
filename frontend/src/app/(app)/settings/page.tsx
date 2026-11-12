@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ElementType } from "react";
 import {
   Bell, Check, ChevronDown, Globe2, Palette, RotateCcw, Save,
-  Settings2, SlidersHorizontal, Sparkles, Activity,
+  Settings2, SlidersHorizontal, Activity,
 } from "lucide-react";
 import {
   applyWorkspaceTheme,
@@ -21,7 +22,7 @@ import {
 const STORAGE_KEY = "rivalmap:workspace-settings-cache";
 
 function SectionHeading({ icon: Icon, eyebrow, title, description }: {
-  icon: React.ElementType; eyebrow: string; title: string; description: string;
+  icon: ElementType; eyebrow: string; title: string; description: string;
 }) {
   return (
     <div className="mb-5 flex items-start gap-3">
@@ -50,6 +51,7 @@ function ToggleRow({ title, description, checked, onChange }: {
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={title}
         onClick={() => onChange(!checked)}
         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 ${checked ? "bg-[var(--accent)]" : "bg-slate-300"}`}
       >
@@ -99,7 +101,7 @@ export default function WorkspaceSettingsPage() {
     const current = settings[key];
     if (current.includes(id) && current.length === 1) return;
     const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
-    update({ [key]: next } as Pick<WorkspaceSettings, typeof key>);
+    update({ [key]: next } as Partial<WorkspaceSettings>);
   };
 
   const chooseTheme = (theme: WorkspaceThemeId) => {
