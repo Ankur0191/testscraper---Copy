@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ArrowUpRight, Search, Save, Download, TrendingUp, Users, Layers, X } from "lucide-react";
+import { ArrowUpRight, Search, Save, Download, TrendingUp, Users, Layers, X, Globe2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TIME_FILTERS } from "@/lib/constants";
 import dynamic from "next/dynamic";
@@ -44,6 +44,7 @@ export default function IntelHeader({
   intelligence = MOCK_INTELLIGENCE,
   competitors = DEFAULT_HEADER_COMPETITORS,
   trackedCompetitorCount,
+  totalSignalCount,
   loading = false,
   customStartDate = "",
   customEndDate = "",
@@ -64,6 +65,7 @@ export default function IntelHeader({
   intelligence?: IntelligenceSignal[];
   competitors?: PulseCompetitor[];
   trackedCompetitorCount?: number;
+  totalSignalCount?: number;
   loading?: boolean;
   customStartDate?: string;
   customEndDate?: string;
@@ -319,7 +321,7 @@ export default function IntelHeader({
           filters={filters}
           setFilters={onRestoreFilters}
           resultCount={intelligence.length}
-          totalCount={intelligence.length}
+          totalCount={totalSignalCount ?? intelligence.length}
         />
       )}
 
