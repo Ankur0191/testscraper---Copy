@@ -80,19 +80,19 @@ type Particle = {
 };
 
 const COMPETITOR_POSITIONS = [
-  { angle: -72, radius: 0.38 },
-  { angle: -25, radius: 0.39 },
-  { angle: 25, radius: 0.39 },
-  { angle: 72, radius: 0.38 },
-  { angle: 125, radius: 0.39 },
-  { angle: 172, radius: 0.38 },
-  { angle: -128, radius: 0.39 },
-  { angle: -178, radius: 0.38 },
-  { angle: -48, radius: 0.51 },
-  { angle: 48, radius: 0.51 },
+  { angle: -90, radius: 1 },
+  { angle: -54, radius: 1 },
+  { angle: -18, radius: 1 },
+  { angle: 18, radius: 1 },
+  { angle: 54, radius: 1 },
+  { angle: 90, radius: 1 },
+  { angle: 126, radius: 1 },
+  { angle: 162, radius: 1 },
+  { angle: 198, radius: 1 },
+  { angle: 234, radius: 1 },
 ];
 
-type PanelTab = "Overview" | "Developments" | "Company";
+type PanelTab = "Overview" | "Developments" | "Analysis";
 
 interface CompetitivePulseProps {
   timeFilter: string;
@@ -169,7 +169,7 @@ export default function CompetitivePulse({
   const { w, h } = dims;
   const cx = w * 0.49;
   const cy = h * 0.49;
-  const orbitalRadius = Math.min(w, h) * 0.39;
+  const orbitalRadius = Math.min(w, h) * 0.38;
 
   const nodes = useMemo<NodeData[]>(() => {
     const makeNode = (
@@ -215,6 +215,18 @@ export default function CompetitivePulse({
     });
     return [primary, ...peers];
   }, [cx, cy, orbitalRadius, primaryCompetitor, trackedCompetitors, signalMap]);
+
+  useEffect(() => {
+    if (selectedNodeId || nodes.length <= 1) return;
+    const preferred = nodes.find((node) => node.slug.toLowerCase() === "sgs") ??
+      nodes.find((node) => !node.isPrimary && node.signalCount > 0) ??
+      nodes.find((node) => !node.isPrimary) ??
+      nodes[0];
+    if (preferred) {
+      setSelectedNodeId(preferred.id);
+      setSelectedTab("Overview");
+    }
+  }, [nodes, selectedNodeId]);
 
   const nodeMap = useMemo(
     () => Object.fromEntries(nodes.map((node) => [node.id, node])) as Record<string, NodeData>,
@@ -370,12 +382,12 @@ export default function CompetitivePulse({
 
   return (
     <div
-      className="relative flex w-full min-h-[430px] flex-col overflow-hidden bg-[#08142D] text-white lg:h-[480px] lg:min-h-[480px] lg:flex-row"
+      className="relative flex w-full min-h-[560px] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-[#08142D] text-white shadow-[0_12px_40px_rgba(15,23,42,0.12)] lg:h-[min(68vh,680px)] lg:min-h-[560px] lg:flex-row"
       data-time-filter={timeFilter}
     >
       <div
         ref={mapRef}
-        className="relative min-h-[430px] min-w-0 flex-1 overflow-hidden lg:min-h-0"
+        className="relative min-h-[560px] min-w-0 flex-1 overflow-hidden lg:min-h-0"
         style={{
           background:
             "radial-gradient(ellipse at 48% 48%, rgba(85,76,190,0.18), transparent 45%), radial-gradient(ellipse at 85% 12%, rgba(35,174,216,0.08), transparent 35%), #08142D",
@@ -687,163 +699,177 @@ export default function CompetitivePulse({
       </div>
 
       {selectedNode && (
-        <aside className="relative z-20 flex max-h-[520px] w-full shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101E3A] text-white lg:h-full lg:max-h-none lg:w-[350px] lg:border-l lg:border-t-0 xl:w-[380px]">
-          <div className="flex items-start gap-3 border-b border-white/10 px-4 pb-3 pt-4">
-            <div className="rounded-xl bg-white p-1.5 shadow-md">
+        <aside className="relative z-20 flex max-h-[620px] w-full shrink-0 flex-col overflow-hidden border-t border-slate-200 bg-white text-slate-900 shadow-2xl lg:h-full lg:max-h-none lg:w-[390px] lg:border-l lg:border-t-0 xl:w-[420px]">
+          <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3.5">
+            <div className="rounded-xl border border-slate-100 bg-white p-1 shadow-sm">
               <CompanyLogo
                 name={selectedNode.name}
                 domain={selectedNode.domain ?? undefined}
                 logoUrl={selectedNode.logoUrl ?? undefined}
-                size={42}
+                size={46}
                 compact
                 className="!rounded-lg !border-0 !bg-white !shadow-none"
               />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="truncate text-[14px] font-black text-white">{selectedNode.name}</h3>
-                <span className="rounded-full border border-violet-300/20 bg-violet-300/10 px-2 py-0.5 text-[8px] font-extrabold text-violet-200">
-                  {selectedNode.isPrimary ? "YOUR COMPANY" : "TRACKED"}
+                <h3 className="truncate text-[14px] font-black tracking-tight text-slate-950">{selectedNode.name}</h3>
+                <span className="rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-violet-700">
+                  {selectedNode.isPrimary ? "Your company" : "Tracked"}
                 </span>
               </div>
-              <p className="mt-1 truncate text-[9px] text-slate-400">{selectedNode.domain || selectedNode.description || "Competitive intelligence profile"}</p>
-              <p className="mt-1 text-[9px] font-semibold text-slate-300">{selectedSignals.length} signals in {timeFilter.toLowerCase()}</p>
+              <p className="mt-1 truncate text-[9px] font-medium text-slate-500">
+                {selectedNode.coreBusiness?.slice(0, 3).join(" · ") || selectedNode.domain || "Competitive intelligence profile"}
+              </p>
+              <p className="mt-1 text-[9px] font-semibold text-slate-400">{selectedSignals.length} signals in {timeFilter.toLowerCase()}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setSelectedNodeId(null)}
-              aria-label="Close competitor details"
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
-            >
+            <button type="button" onClick={() => setSelectedNodeId(null)} aria-label="Close competitor details" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="grid grid-cols-3 border-b border-white/10 px-2 py-2">
-            {(["Overview", "Developments", "Company"] as PanelTab[]).map((tab) => (
+          <div className="grid grid-cols-3 border-b border-slate-200 px-3 py-2">
+            {(["Overview", "Developments", "Analysis"] as PanelTab[]).map((tab) => (
               <button
                 type="button"
                 key={tab}
                 onClick={() => setSelectedTab(tab)}
                 className={
-                  "rounded-lg px-1.5 py-2 text-[9px] font-extrabold transition " +
+                  "rounded-lg px-2 py-2 text-[9px] font-extrabold transition " +
                   (selectedTab === tab
-                    ? "bg-violet-500/20 text-violet-200 ring-1 ring-violet-300/20"
-                    : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-200")
+                    ? "bg-violet-50 text-violet-700 ring-1 ring-violet-200"
+                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-800")
                 }
               >
-                {tab === "Developments" ? "Signals (" + selectedSignals.length + ")" : tab}
+                {tab === "Developments" ? "Developments (" + selectedSignals.length + ")" : tab}
               </button>
             ))}
           </div>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50/60 p-3.5">
             {selectedTab === "Overview" && (
               <>
-                <section className="rounded-xl border border-white/10 bg-white/[0.045] p-3">
-                  <div className="mb-3 flex items-center justify-between">
-                    <p className="text-[10px] font-extrabold text-white">Signal distribution</p>
-                    <span className="text-[8px] text-slate-400">Selected period</span>
+                <section className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.035)]">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-extrabold text-slate-900">Signal distribution</p>
+                    <span className="text-[8px] font-semibold text-slate-400">Selected period</span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="relative h-[82px] w-[82px] shrink-0 rounded-full p-[9px]" style={distributionStyle}>
-                      <div className="flex h-full w-full flex-col items-center justify-center rounded-full border border-white/10 bg-[#101E3A]">
-                        <span className="text-[19px] font-black tabular-nums text-white">{selectedSignals.length}</span>
-                        <span className="text-[7px] font-bold uppercase tracking-wider text-slate-400">Signals</span>
-                      </div>
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      {selectedCategories.slice(0, 6).map((category) => (
-                        <div key={category.key} className="flex items-center justify-between gap-2">
-                          <span className="flex min-w-0 items-center gap-1.5 text-[8px] font-semibold text-slate-300">
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: category.color }} />
-                            <span className="truncate">{category.key}</span>
-                          </span>
-                          <span className="text-[8px] font-black tabular-nums text-white">{category.count}</span>
-                        </div>
+                  {selectedCategoryTotal > 0 ? (
+                    <div className="mb-3 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      {selectedCategories.map((category) => (
+                        <span
+                          key={category.key}
+                          title={category.key + ": " + category.count}
+                          style={{ width: ((category.count / selectedCategoryTotal) * 100) + "%", background: category.color }}
+                        />
                       ))}
-                      {selectedCategories.length === 0 && <p className="text-[9px] text-slate-400">No matching developments.</p>}
                     </div>
+                  ) : (
+                    <div className="mb-3 h-2.5 rounded-full bg-slate-100" />
+                  )}
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                    {selectedCategories.slice(0, 8).map((category) => (
+                      <div key={category.key} className="flex min-w-0 items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5 text-[8px] font-semibold text-slate-500">
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: category.color }} />
+                          <span className="truncate">{category.key}</span>
+                        </span>
+                        <span className="text-[9px] font-black tabular-nums text-slate-800">{category.count}</span>
+                      </div>
+                    ))}
+                    {selectedCategories.length === 0 && <p className="col-span-2 py-2 text-[9px] text-slate-400">No matching developments in this period.</p>}
+                  </div>
+                  <div className="mt-3 border-t border-slate-100 pt-2 text-[9px] font-semibold text-slate-400">
+                    {selectedCategoryTotal} total matching signal{selectedCategoryTotal === 1 ? "" : "s"}
                   </div>
                 </section>
 
-                <section>
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-[10px] font-extrabold text-white">Latest developments</p>
-                    <button type="button" onClick={() => setSelectedTab("Developments")} className="inline-flex items-center gap-1 text-[8px] font-bold text-violet-300 hover:text-white">
+                <section className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.035)]">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-extrabold text-slate-900">Latest developments</p>
+                    <button type="button" onClick={() => setSelectedTab("Developments")} className="inline-flex items-center gap-1 text-[8px] font-extrabold text-violet-700 hover:text-violet-900">
                       View all <ChevronRight className="h-3 w-3" />
                     </button>
                   </div>
-                  <div className="space-y-2">
-                    {topRecent.map((signal) => {
+                  <div className="space-y-2.5">
+                    {topRecent.slice(0, 3).map((signal) => {
                       const category = getCategoryConfig(normalizeSignalType(signal.type, signal.category));
                       return (
-                        <article key={signal.id} className="rounded-xl border border-white/[0.08] bg-white/[0.035] p-2.5">
+                        <article key={signal.id} className="border-b border-slate-100 pb-2.5 last:border-0 last:pb-0">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[8px] font-extrabold" style={{ background: category.color + "20", color: category.color }}>
+                            <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[8px] font-extrabold" style={{ background: category.color + "18", color: category.color }}>
+                              <span className="h-1.5 w-1.5 rounded-full" style={{ background: category.color }} />
                               {normalizeSignalType(signal.type, signal.category)}
                             </span>
-                            <span className="shrink-0 text-[8px] text-slate-500">{signal.date || "Date unavailable"}</span>
+                            <span className="shrink-0 text-[8px] font-medium text-slate-400">{signal.date || "Date unavailable"}</span>
                           </div>
-                          <p className="text-[9px] font-extrabold leading-relaxed text-slate-100">{signal.title}</p>
-                          {signal.summary && <p className="mt-1 line-clamp-2 text-[8px] leading-relaxed text-slate-400">{signal.summary}</p>}
-                          <div className="mt-2 flex items-center gap-1.5 truncate text-[8px] text-slate-500">
+                          <p className="text-[9px] font-extrabold leading-relaxed text-slate-900">{signal.title}</p>
+                          {signal.summary && <p className="mt-1 line-clamp-2 text-[8px] leading-relaxed text-slate-500">{signal.summary}</p>}
+                          <div className="mt-1.5 flex min-w-0 items-center gap-1.5 truncate text-[8px] text-slate-400">
                             <Globe2 className="h-3 w-3 shrink-0" />
                             <span className="truncate">{signal.source?.name || "Source not specified"}</span>
+                            {signal.source?.url && <a href={signal.source.url} target="_blank" rel="noreferrer" className="ml-auto inline-flex shrink-0 items-center gap-1 font-bold text-violet-700 hover:text-violet-900">Source <ExternalLink className="h-2.5 w-2.5" /></a>}
                           </div>
                         </article>
                       );
                     })}
                     {selectedSignals.length === 0 && (
-                      <div className="rounded-xl border border-dashed border-white/15 px-3 py-7 text-center">
-                        <Building2 className="mx-auto h-5 w-5 text-slate-500" />
-                        <p className="mt-2 text-[9px] font-bold text-slate-300">No signals in this date range</p>
-                        <p className="mt-1 text-[8px] text-slate-500">Try a wider timeframe or open the full company profile.</p>
+                      <div className="rounded-xl border border-dashed border-slate-200 px-3 py-6 text-center">
+                        <Building2 className="mx-auto h-5 w-5 text-slate-300" />
+                        <p className="mt-2 text-[9px] font-bold text-slate-600">No signals in this date range</p>
+                        <p className="mt-1 text-[8px] text-slate-400">Try a wider timeframe or open the full company profile.</p>
                       </div>
                     )}
+                  </div>
+                </section>
+
+                <section className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.035)]">
+                  <p className="mb-3 text-[10px] font-extrabold text-slate-900">Competitor snapshot</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div><p className="text-[8px] font-semibold text-slate-400">Signals</p><p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{selectedSignals.length}</p></div>
+                    <div><p className="text-[8px] font-semibold text-slate-400">Categories</p><p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{selectedCategories.length}</p></div>
+                    <div><p className="text-[8px] font-semibold text-slate-400">Markets</p><p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{selectedNode.keyMarkets?.length ?? 0}</p></div>
                   </div>
                 </section>
               </>
             )}
 
             {selectedTab === "Developments" && (
-              <section className="space-y-2">
+              <section className="space-y-2.5">
                 <div className="mb-2 flex items-center justify-between">
-                  <p className="text-[10px] font-extrabold text-white">All matching signals</p>
-                  <span className="text-[8px] text-slate-400">{selectedSignals.length} records</span>
+                  <p className="text-[10px] font-extrabold text-slate-900">All matching developments</p>
+                  <span className="text-[8px] font-semibold text-slate-400">{selectedSignals.length} records</span>
                 </div>
-                {topRecent.map((signal) => {
+                {selectedSignals.map((signal) => {
                   const category = getCategoryConfig(normalizeSignalType(signal.type, signal.category));
                   return (
-                    <article key={signal.id} className="rounded-xl border border-white/[0.08] bg-white/[0.04] p-3">
+                    <article key={signal.id} className="rounded-xl border border-slate-200 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.025)]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="rounded-full px-2 py-0.5 text-[8px] font-extrabold" style={{ background: category.color + "20", color: category.color }}>
+                        <span className="rounded-full px-2 py-0.5 text-[8px] font-extrabold" style={{ background: category.color + "18", color: category.color }}>
                           {normalizeSignalType(signal.type, signal.category)}
                         </span>
-                        <span className="text-[8px] text-slate-500">{signal.date || "Date unavailable"}</span>
+                        <span className="text-[8px] text-slate-400">{signal.date || "Date unavailable"}</span>
                       </div>
-                      <h4 className="mt-2 text-[9px] font-extrabold leading-relaxed text-white">{signal.title}</h4>
-                      <p className="mt-1 text-[8px] leading-relaxed text-slate-400">{signal.summary}</p>
-                      {signal.whyItMatters && <p className="mt-2 border-l-2 border-violet-400/60 pl-2 text-[8px] leading-relaxed text-violet-100/80">{signal.whyItMatters}</p>}
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[8px] text-slate-500">
+                      <h4 className="mt-2 text-[9px] font-extrabold leading-relaxed text-slate-900">{signal.title}</h4>
+                      <p className="mt-1 text-[8px] leading-relaxed text-slate-500">{signal.summary}</p>
+                      {signal.whyItMatters && <p className="mt-2 border-l-2 border-violet-300 pl-2 text-[8px] leading-relaxed text-violet-800">{signal.whyItMatters}</p>}
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[8px] text-slate-400">
                         <span>{signal.source?.name || "Source not specified"}</span>
-                        {signal.source?.url && <a href={signal.source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-cyan-300 hover:text-white">Source <ExternalLink className="h-2.5 w-2.5" /></a>}
+                        {signal.source?.url && <a href={signal.source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-violet-700 hover:text-violet-900">Open source <ExternalLink className="h-2.5 w-2.5" /></a>}
                       </div>
                     </article>
                   );
                 })}
-                {selectedSignals.length === 0 && <p className="rounded-xl border border-dashed border-white/15 px-3 py-8 text-center text-[9px] text-slate-400">No developments for this company in the selected timeframe.</p>}
+                {selectedSignals.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-8 text-center text-[9px] text-slate-400">No developments for this company in the selected timeframe.</p>}
               </section>
             )}
 
-            {selectedTab === "Company" && (
+            {selectedTab === "Analysis" && (
               <section className="space-y-3">
-                {selectedNode.description && (
-                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-                    <p className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Company overview</p>
-                    <p className="mt-2 text-[9px] leading-relaxed text-slate-200">{selectedNode.description}</p>
-                  </div>
-                )}
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                  <p className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Company overview</p>
+                  <p className="mt-2 text-[9px] leading-relaxed text-slate-600">{selectedNode.description || "A company overview has not been added for this competitor yet."}</p>
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: "Revenue", value: selectedNode.revenue },
@@ -851,54 +877,51 @@ export default function CompetitivePulse({
                     { label: "Growth", value: selectedNode.growth },
                     { label: "Domain", value: selectedNode.domain },
                   ].filter((item) => item.value).map((item) => (
-                    <div key={item.label} className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-                      <p className="text-[8px] font-bold uppercase tracking-wider text-slate-500">{item.label}</p>
-                      <p className="mt-1 break-words text-[10px] font-extrabold text-white">{item.value}</p>
+                    <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-3">
+                      <p className="text-[8px] font-bold uppercase tracking-wider text-slate-400">{item.label}</p>
+                      <p className="mt-1 break-words text-[10px] font-extrabold text-slate-900">{item.value}</p>
                     </div>
                   ))}
                 </div>
                 {selectedNode.coreBusiness && selectedNode.coreBusiness.length > 0 && (
-                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-                    <p className="mb-2 text-[9px] font-extrabold text-white">Core capabilities</p>
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="mb-2 text-[9px] font-extrabold text-slate-900">Core capabilities</p>
                     <div className="flex flex-wrap gap-1.5">
-                      {selectedNode.coreBusiness.map((item) => <span key={item} className="rounded-full bg-white/[0.08] px-2 py-1 text-[8px] font-semibold text-slate-300">{item}</span>)}
+                      {selectedNode.coreBusiness.map((item) => <span key={item} className="rounded-full bg-slate-100 px-2 py-1 text-[8px] font-semibold text-slate-600">{item}</span>)}
                     </div>
                   </div>
                 )}
                 {selectedNode.keyMarkets && selectedNode.keyMarkets.length > 0 && (
-                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-                    <p className="mb-2 text-[9px] font-extrabold text-white">Key markets</p>
+                  <div className="rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="mb-2 text-[9px] font-extrabold text-slate-900">Key markets</p>
                     <div className="flex flex-wrap gap-1.5">
-                      {selectedNode.keyMarkets.map((item) => <span key={item} className="rounded-full bg-white/[0.08] px-2 py-1 text-[8px] font-semibold text-slate-300">{item}</span>)}
+                      {selectedNode.keyMarkets.map((item) => <span key={item} className="rounded-full bg-slate-100 px-2 py-1 text-[8px] font-semibold text-slate-600">{item}</span>)}
                     </div>
                   </div>
-                )}
-                {!selectedNode.description && !selectedNode.revenue && !selectedNode.employees && !selectedNode.coreBusiness?.length && !selectedNode.keyMarkets?.length && (
-                  <p className="rounded-xl border border-dashed border-white/15 px-3 py-8 text-center text-[9px] text-slate-400">Company profile attributes have not been populated for this competitor yet.</p>
                 )}
               </section>
             )}
           </div>
 
-          <div className="border-t border-white/10 p-3">
+          <div className="border-t border-slate-200 bg-white p-3">
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => onSelectCompetitor?.(selectedNode.name)}
-                className="flex-1 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2.5 text-[9px] font-extrabold text-slate-200 transition hover:bg-white/10"
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[9px] font-extrabold text-slate-600 transition hover:bg-slate-50"
               >
                 Filter dashboard
               </button>
               <Link
                 href={"/competitors/" + encodeURIComponent(selectedNode.slug)}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-violet-500 px-3 py-2.5 text-[9px] font-extrabold text-white shadow-lg shadow-violet-950/20 transition hover:bg-violet-400"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2.5 text-[9px] font-extrabold text-white shadow-sm transition hover:bg-violet-700"
               >
                 Full profile <ArrowUpRight className="h-3 w-3" />
               </Link>
             </div>
           </div>
         </aside>
-      )}
+      )}}
     </div>
   );
 }
