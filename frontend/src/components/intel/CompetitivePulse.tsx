@@ -288,12 +288,6 @@ export default function CompetitivePulse({
     .filter((category) => category.count > 0)
     .sort((a, b) => b.count - a.count);
 
-  const categorySegments = selectedCategoryTotal > 0
-    ? selectedCategories.map((category) => {
-        const segment = ((category.count / selectedCategoryTotal) * 100).toFixed(2);
-        return category.color + " 0 " + segment + "%";
-      })
-    : [];
 
   const distributionStyle = selectedCategoryTotal > 0
     ? {
@@ -314,7 +308,6 @@ export default function CompetitivePulse({
     .sort((a, b) => b.count - a.count);
   const globalSignalCount = intelligence.length;
 
-  const selectedName = selectedNode?.name ?? "";
   const selectNode = (node: NodeData) => {
     setSelectedNodeId(node.id);
     setSelectedTab("Overview");
