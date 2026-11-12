@@ -301,19 +301,6 @@ export default function CompetitivePulse({
     .sort((a, b) => b.count - a.count);
 
 
-  const distributionStyle = selectedCategoryTotal > 0
-    ? {
-        background: "conic-gradient(" + (() => {
-          let cursor = 0;
-          return selectedCategories.map((category) => {
-            const start = cursor;
-            cursor += (category.count / selectedCategoryTotal) * 100;
-            return category.color + " " + start.toFixed(2) + "% " + cursor.toFixed(2) + "%";
-          }).join(", ");
-        })() + ")",
-      }
-    : { background: "#334155" };
-
   const globalCategories = SIGNAL_CATEGORIES
     .map((category) => ({ ...category, count: categoryTotals[category.key] ?? 0 }))
     .filter((category) => category.count > 0)
@@ -921,7 +908,7 @@ export default function CompetitivePulse({
             </div>
           </div>
         </aside>
-      )}}
+      )}
     </div>
   );
 }
