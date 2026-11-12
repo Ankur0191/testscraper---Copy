@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import IntelHeader from "@/components/intel/IntelHeader";
-import IntelFilters from "@/components/intel/IntelFilters";
 import WhatChanged from "@/components/intel/WhatChanged";
 import ExecutiveBrief from "@/components/intel/ExecutiveBrief";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
@@ -395,6 +394,7 @@ export default function IntelPage() {
         intelligence={filteredIntelligence}
         competitors={trackedCompetitors}
         trackedCompetitorCount={trackedCompetitorCount}
+        totalSignalCount={allSignals.length}
         loading={loading}
         filters={filters}
         onRestoreFilters={setFilters}
@@ -429,13 +429,6 @@ export default function IntelPage() {
           </button>
         </div>
       )}
-      <IntelFilters
-        filters={filters}
-        setFilters={setFilters}
-        resultCount={filteredIntelligence.length}
-        totalCount={allSignals.length}
-      />
-
       <div className="flex-1 bg-[#F7F9FC] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
         <div className="space-y-4">
           <CollapsibleSection
