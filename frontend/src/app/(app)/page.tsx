@@ -32,6 +32,12 @@ type DashboardCompetitor = {
   name: string;
   domain?: string | null;
   logoUrl?: string | null;
+  description?: string | null;
+  revenue?: string | null;
+  employees?: string | null;
+  growth?: string | null;
+  coreBusiness?: string[];
+  keyMarkets?: string[];
   isPrimary: boolean;
   isTracked: boolean;
 };
@@ -44,6 +50,12 @@ function toDashboardCompetitor(row: Partial<CompetitorRow> & { id: string; slug:
     name: row.name,
     domain: row.domain ?? null,
     logoUrl: extended.logo_url ?? extended.logoUrl ?? null,
+    description: row.description ?? null,
+    revenue: row.revenue ?? null,
+    employees: row.employees ?? null,
+    growth: row.growth ?? null,
+    coreBusiness: row.core_business ?? [],
+    keyMarkets: row.key_markets ?? [],
     isPrimary: Boolean(row.is_primary),
     isTracked: Boolean(row.is_tracked),
   };
@@ -56,6 +68,12 @@ const FALLBACK_COMPETITORS: DashboardCompetitor[] = MOCK_COMPETITORS.map((compet
   domain: competitor.domain ?? null,
   logoUrl: (competitor as typeof competitor & { logoUrl?: string; logo_url?: string }).logoUrl ??
     (competitor as typeof competitor & { logo_url?: string }).logo_url ?? null,
+  description: competitor.description ?? null,
+  revenue: competitor.revenue ?? null,
+  employees: competitor.employees ?? null,
+  growth: competitor.growth ?? null,
+  coreBusiness: competitor.coreBusiness ?? [],
+  keyMarkets: competitor.keyMarkets ?? [],
   isPrimary: Boolean(competitor.isPrimary),
   isTracked: Boolean(competitor.isTracked),
 }));
