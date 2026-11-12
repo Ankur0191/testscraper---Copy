@@ -10,6 +10,7 @@ import { MOCK_INTELLIGENCE } from "@/data/mockIntelligence";
 import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
 import type { PulseCompetitor } from "./CompetitivePulse";
 import { normalizeThemeName } from "@/lib/intelligence/normalization";
+import IntelFilters from "@/components/intel/IntelFilters";
 
 const CompetitivePulse = dynamic(
   () => import("@/components/intel/CompetitivePulse"),
@@ -38,7 +39,7 @@ export default function IntelHeader({
   onExpandAll,
   timeFilter,
   setTimeFilter,
-  title = "Intel",
+  title = "Executive Intelligence",
   subtitle = "The latest developments across Bureau Veritas and its competitive landscape.",
   intelligence = MOCK_INTELLIGENCE,
   competitors = DEFAULT_HEADER_COMPETITORS,
@@ -147,6 +148,7 @@ export default function IntelHeader({
   const activeSignals = intelligence.length;
   const competitorsCt = trackedCompetitorCount ?? competitors.filter((competitor) => !competitor.isPrimary && competitor.isTracked).length;
   const keyThemes = new Set(intelligence.map((signal) => normalizeThemeName(signal.category, signal.type))).size;
+  const geographyCount = new Set(intelligence.map((signal) => signal.geography?.trim()).filter(Boolean)).size;
 
   // Export handler
   const handleExport = () => {
@@ -165,249 +167,213 @@ export default function IntelHeader({
   };
 
   const heroMetrics = [
-    { value: activeSignals, label: "Active Signals", sublabel: loading ? "loading intelligence" : "matching items", color: "#A05AFF", bg: "from-[#A05AFF]/10 to-[#A05AFF]/5", border: "border-[#A05AFF]/15", icon: TrendingUp },
-    { value: competitorsCt, label: "Competitors", sublabel: "actively tracked", color: "#1BCFB4", bg: "from-[#1BCFB4]/10 to-[#1BCFB4]/5", border: "border-[#1BCFB4]/15", icon: Users },
-    { value: keyThemes, label: "Key Themes", sublabel: "signal categories", color: "#4BCBEB", bg: "from-[#4BCBEB]/10 to-[#4BCBEB]/5", border: "border-[#4BCBEB]/15", icon: Layers },
+    { value: activeSignals, label: "Active Signals", sublabel: loading ? "loading intelligence" : "matching items", color: "#8B5CF6", bg: "from-violet-50 to-white", border: "border-violet-100", icon: TrendingUp, action: "signals" as const },
+    { value: competitorsCt, label: "Competitors", sublabel: "actively tracked", color: "#0FAD91", bg: "from-emerald-50 to-white", border: "border-emerald-100", icon: Users, action: "competitors" as const },
+    { value: keyThemes, label: "Signal Categories", sublabel: "distinct intelligence themes", color: "#22A9D3", bg: "from-sky-50 to-white", border: "border-sky-100", icon: Layers, action: "themes" as const },
+    { value: geographyCount, label: "Geographies", sublabel: "markets represented", color: "#E59A2F", bg: "from-amber-50 to-white", border: "border-amber-100", icon: Globe2 },
   ];
 
   return (
-    <div className="bg-white border-b border-gray-200/80 shrink-0">
-
-      {/* ── Hero ── */}
-      <div className="flex flex-col lg:flex-row">
-
-        {/* ── Left: Info Panel ── */}
-        <div className="flex flex-col px-5 lg:px-8 pt-6 pb-5 lg:w-[380px] xl:w-[420px] shrink-0 gap-5">
-
-          {/* Live badge */}
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#A05AFF] bg-[#A05AFF]/8 border border-[#A05AFF]/15 px-2.5 py-1 rounded-full uppercase tracking-wider self-start">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#A05AFF] animate-pulse" />
-            Live Intelligence
+    <div className="flex shrink-0 flex-col bg-white">
+      {/* Executive title and at-a-glance metrics */}
+      <section className="flex flex-col gap-5 border-b border-slate-100 bg-white px-5 py-5 sm:px-6 xl:flex-row xl:items-center xl:gap-7 xl:px-8">
+        <div className="min-w-0 xl:w-[31%] xl:shrink-0">
+          <span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-violet-700">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-500" />
+            Live intelligence
           </span>
+          <h1 className="mt-2.5 font-display text-[27px] font-black leading-[1.04] tracking-[-0.055em] text-slate-950 sm:text-[32px]">
+            {title === "Executive Intelligence" ? (
+              <>Executive <span className="bg-gradient-to-r from-violet-700 via-violet-600 to-indigo-500 bg-clip-text text-transparent">Intelligence.</span></>
+            ) : title}
+          </h1>
+          <p className="mt-2 max-w-[430px] text-[11px] leading-relaxed text-slate-500 sm:text-[12px]">
+            {subtitle}
+          </p>
 
-          {/* Title + action buttons inline */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-3 flex-wrap">
-              <h1 className="font-display text-[32px] font-bold tracking-[-0.045em] text-slate-950 leading-none lg:text-[38px]">
-                {title}
-              </h1>
-
-              {/* ── Action buttons inline with title ── */}
-              <div className="flex items-center gap-1.5 ml-auto">
-
-                {/* Search button + dropdown */}
-                <div className="relative" ref={searchRef}>
-                  <button
-                    onClick={() => setSearchOpen(v => !v)}
-                    className={cn(
-                      "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-all border",
-                      searchOpen
-                        ? "bg-[#A05AFF]/10 border-[#A05AFF]/30 text-[#A05AFF]"
-                        : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300"
-                    )}
-                  >
-                    <Search className="w-3 h-3" />
-                    <span className="hidden sm:inline">Search</span>
-                  </button>
-
-                  {/* Search dropdown */}
-                  {searchOpen && (
-                    <div className="absolute left-0 top-full mt-2 w-[320px] bg-white rounded-xl shadow-xl border border-gray-200 z-50 overflow-hidden">
-                      <div className="flex items-center gap-2 px-3 py-2.5 border-b border-gray-100">
-                        <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                        <input
-                          ref={inputRef}
-                          type="text"
-                          value={searchQuery}
-                          onChange={e => setSearchQuery(e.target.value)}
-                          placeholder="Search signals, companies, themes…"
-                          className="flex-1 text-[13px] font-medium outline-none text-gray-800 placeholder-gray-400"
-                        />
-                        {searchQuery && (
-                          <button onClick={() => setSearchQuery("")}>
-                            <X className="w-3.5 h-3.5 text-gray-400 hover:text-gray-600" />
-                          </button>
-                        )}
-                      </div>
-                      {searchResults.length > 0 ? (
-                        <div className="divide-y divide-gray-50">
-                          {searchResults.map(r => (
-                            <button
-                              type="button"
-                              key={r.id}
-                              onClick={() => {
-                                onSelectCompetitor?.(r.company.name, r.type);
-                                setSearchOpen(false);
-                                setSearchQuery("");
-                              }}
-                              className="w-full text-left px-4 py-2.5 hover:bg-gray-50 cursor-pointer transition-colors">
-                              <div className="flex items-center gap-2 mb-0.5">
-                                <span className="text-[11px] font-black text-[#A05AFF] bg-[#A05AFF]/10 px-1.5 py-0.5 rounded uppercase tracking-wide">{r.type}</span>
-                                <span className="text-[11px] font-semibold text-gray-500">{r.company.name}</span>
-                              </div>
-                              <p className="text-[12px] font-semibold text-gray-800 line-clamp-1">{r.title}</p>
-                            </button>
-                          ))}
-                        </div>
-                      ) : searchQuery.length > 1 ? (
-                        <div className="px-4 py-5 text-center text-[13px] text-gray-400 font-medium">No results found</div>
-                      ) : (
-                        <div className="px-4 py-3 text-[12px] text-gray-400 font-medium">Start typing to search intelligence…</div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  onClick={() => {
-                    try {
-                      localStorage.setItem("rivalmap.intel.savedView", JSON.stringify({
-                        timeFilter: currentFilter,
-                        customStartDate,
-                        customEndDate,
-                        filters,
-                        savedAt: new Date().toISOString(),
-                      }));
-                      setHasSavedView(true);
-                      setSavedViewMessage("View saved in this browser");
-                    } catch {
-                      setSavedViewMessage("This browser blocked local storage");
-                    }
-                  }}
-                  title={savedViewMessage || "Save this date-range view on this browser"}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[12px] font-semibold text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition-all"
-                >
-                  <Save className="w-3 h-3" />
-                  <span className="hidden sm:inline">{savedViewMessage.startsWith("View saved") ? "Saved" : "Save View"}</span>
-                </button>
-                {hasSavedView && (
-                  <button
-                    type="button"
-                    onClick={loadSavedView}
-                    title="Restore the last saved date range and dashboard filters"
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-violet-200 rounded-lg text-[12px] font-semibold text-violet-700 hover:bg-violet-50 transition-all"
-                  >
-                    <ArrowUpRight className="w-3 h-3" />
-                    <span className="hidden sm:inline">Load View</span>
-                  </button>
-                )}
-
-                <button
-                  onClick={handleExport}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 bg-[var(--color-brand-primary)] text-white rounded-lg text-[12px] font-semibold hover:opacity-90 transition-all shadow-sm"
-                >
-                  <Download className="w-3 h-3" />
-                  <span className="hidden sm:inline">Export</span>
-                </button>
-              </div>
-            </div>
-
-            <p className="text-[13px] text-gray-500 leading-relaxed font-medium">
-              {subtitle}
-            </p>
-          </div>
-
-          {/* Metric cards */}
-          <div className="grid grid-cols-3 gap-2">
-            {heroMetrics.map((m) => {
-              const Icon = m.icon;
-              const metricKey = m.label === "Active Signals" ? "signals" : m.label === "Competitors" ? "competitors" : "themes";
-              return (
-                <button
-                  type="button"
-                  key={m.label}
-                  onClick={() => onMetricClick?.(metricKey)}
-                  aria-label={"Open " + m.label + " details"}
-                  className={cn(
-                    "group relative overflow-hidden rounded-xl border p-3 bg-gradient-to-b flex flex-col gap-1.5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.035)] hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A05AFF] transition-all cursor-pointer",
-                    m.bg, m.border
-                  )}
-                >
-                  <span className="flex w-full items-center justify-between"><Icon className="h-4 w-4" style={{ color: m.color }} strokeWidth={2.5} /><ArrowUpRight className="h-3 w-3 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></span>
-                  <span className="font-display text-[27px] font-bold leading-none tracking-[-0.045em] tabular-nums" style={{ color: m.color }}>
-                    {m.value}
-                  </span>
-                  <span className="text-[10px] font-extrabold text-slate-800 leading-tight">{m.label}</span>
-                  <span className="text-[10px] text-gray-400 leading-tight hidden sm:block">{m.sublabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* ── Right: Visualization ── */}
-        <div className="relative flex-1 min-h-[430px] lg:min-h-[480px] border-t border-gray-100 lg:border-t-0 lg:border-l lg:border-gray-100 overflow-hidden bg-[#08142D]">
-          <div
-            className="absolute inset-0 opacity-[0.015]"
-            style={{ backgroundImage: "radial-gradient(circle at 1px 1px, #000 1px, transparent 0)", backgroundSize: "28px 28px" }}
-          />
-          <CompetitivePulse
-            timeFilter={currentFilter}
-            intelligence={intelligence}
-            competitors={competitors}
-            onSelectCompetitor={onSelectCompetitor}
-            onSelectSignal={onSelectSignal}
-          />
-        </div>
-      </div>
-
-      {/* ── Time filter bar ── */}
-      <div className="px-4 lg:px-8 py-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/50">
-        <div className="inline-flex items-center p-0.5 bg-white rounded-lg border border-gray-200 shrink-0 shadow-sm">
-          {TIME_FILTERS.map((filter) => {
-            const isActive = currentFilter === filter;
-            return (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <div className="relative" ref={searchRef}>
               <button
-                key={filter}
-                onClick={() => setFilter(filter)}
+                type="button"
+                onClick={() => setSearchOpen((value) => !value)}
                 className={cn(
-                  "px-3 py-1.5 rounded-md text-[12px] font-bold transition-all whitespace-nowrap",
-                  isActive ? "bg-[var(--color-brand-primary)] text-white shadow-sm" : "text-gray-500 hover:text-gray-800"
+                  "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition",
+                  searchOpen ? "border-violet-300 bg-violet-50 text-violet-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
                 )}
               >
-                {filter}
+                <Search className="h-3 w-3" /> Search intelligence
               </button>
+              {searchOpen && (
+                <div className="absolute left-0 top-full z-50 mt-2 w-[min(340px,calc(100vw-36px))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+                  <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2.5">
+                    <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                      placeholder="Search signals, companies, themes…"
+                      className="min-w-0 flex-1 text-[12px] font-medium text-slate-800 outline-none placeholder:text-slate-400"
+                    />
+                    {searchQuery && <button type="button" onClick={() => setSearchQuery("")} aria-label="Clear search"><X className="h-3.5 w-3.5 text-slate-400" /></button>}
+                  </div>
+                  {searchResults.length > 0 ? (
+                    <div className="divide-y divide-slate-100">
+                      {searchResults.map((signal) => (
+                        <button
+                          type="button"
+                          key={signal.id}
+                          onClick={() => {
+                            onSelectCompetitor?.(signal.company.name, signal.type);
+                            setSearchOpen(false);
+                            setSearchQuery("");
+                          }}
+                          className="w-full px-3.5 py-2.5 text-left transition hover:bg-slate-50"
+                        >
+                          <div className="mb-0.5 flex items-center gap-2">
+                            <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[9px] font-black uppercase text-violet-700">{signal.type}</span>
+                            <span className="text-[10px] font-semibold text-slate-500">{signal.company.name}</span>
+                          </div>
+                          <p className="line-clamp-1 text-[11px] font-bold text-slate-800">{signal.title}</p>
+                        </button>
+                      ))}
+                    </div>
+                  ) : searchQuery.length > 1 ? (
+                    <div className="px-4 py-5 text-center text-[11px] text-slate-400">No matching intelligence found</div>
+                  ) : (
+                    <div className="px-4 py-3 text-[10px] text-slate-400">Start typing to search across intelligence.</div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  localStorage.setItem("rivalmap.intel.savedView", JSON.stringify({
+                    timeFilter: currentFilter, customStartDate, customEndDate, filters, savedAt: new Date().toISOString(),
+                  }));
+                  setHasSavedView(true);
+                  setSavedViewMessage("View saved in this browser");
+                } catch {
+                  setSavedViewMessage("This browser blocked local storage");
+                }
+              }}
+              title={savedViewMessage || "Save this dashboard view in this browser"}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+            >
+              <Save className="h-3 w-3" /> {savedViewMessage.startsWith("View saved") ? "Saved" : "Save view"}
+            </button>
+            {hasSavedView && (
+              <button
+                type="button"
+                onClick={loadSavedView}
+                title="Restore the saved dashboard view"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-[10px] font-bold text-violet-700"
+              >
+                <ArrowUpRight className="h-3 w-3" /> Load view
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[10px] font-extrabold text-white shadow-sm transition hover:bg-violet-700"
+            >
+              <Download className="h-3 w-3" /> Export
+            </button>
+          </div>
+        </div>
+
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4 xl:gap-3">
+          {heroMetrics.map((metric) => {
+            const Icon = metric.icon;
+            const content = (
+              <>
+                <span className="flex w-full items-center justify-between">
+                  <Icon className="h-4 w-4" style={{ color: metric.color }} strokeWidth={2.4} />
+                  <ArrowUpRight className="h-3 w-3 text-slate-300" />
+                </span>
+                <span className="mt-1 font-display text-[25px] font-black leading-none tracking-[-0.05em] tabular-nums text-slate-950 sm:text-[29px]">{metric.value}</span>
+                <span className="mt-1 text-[10px] font-extrabold leading-tight text-slate-800">{metric.label}</span>
+                <span className="text-[9px] leading-tight text-slate-400">{metric.sublabel}</span>
+              </>
+            );
+            const className = cn(
+              "flex min-h-[104px] flex-col items-start rounded-xl border bg-gradient-to-b p-3 text-left shadow-[0_1px_3px_rgba(15,23,42,0.035)] transition sm:min-h-[116px] sm:p-3.5",
+              metric.bg, metric.border,
+              metric.action ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400" : ""
+            );
+            return metric.action ? (
+              <button type="button" key={metric.label} onClick={() => onMetricClick?.(metric.action)} aria-label={"Open " + metric.label + " details"} className={className}>{content}</button>
+            ) : (
+              <div key={metric.label} className={className}>{content}</div>
             );
           })}
         </div>
+      </section>
 
-        {(onCollapseAll || onExpandAll) && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button onClick={onCollapseAll} className="px-2.5 py-1.5 text-[11px] font-semibold text-gray-500 hover:text-gray-800 bg-white border border-gray-200 rounded-lg hover:border-gray-300 transition-colors">
-              Collapse All
+      {/* Cross-dashboard filters: placed before the intelligence field, not below it. */}
+      {filters && onRestoreFilters && (
+        <IntelFilters
+          filters={filters}
+          setFilters={onRestoreFilters}
+          resultCount={intelligence.length}
+          totalCount={intelligence.length}
+        />
+      )}
+
+      {/* Timeframe and section controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2 sm:px-6 lg:px-8">
+        <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
+          {TIME_FILTERS.map((filter) => (
+            <button
+              type="button"
+              key={filter}
+              onClick={() => setFilter(filter)}
+              className={cn(
+                "whitespace-nowrap rounded-md px-3 py-1.5 text-[10px] font-extrabold transition sm:text-[11px]",
+                currentFilter === filter ? "bg-violet-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+              )}
+            >
+              {filter}
             </button>
-            <button onClick={onExpandAll} className="px-2.5 py-1.5 text-[11px] font-semibold text-gray-500 hover:text-gray-800 bg-white border border-gray-200 rounded-lg hover:border-gray-300 transition-colors">
-              Expand All
-            </button>
-          </div>
-        )}
+          ))}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {(onCollapseAll || onExpandAll) && (
+            <>
+              <button type="button" onClick={onCollapseAll} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800">Collapse all</button>
+              <button type="button" onClick={onExpandAll} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800">Expand all</button>
+            </>
+          )}
+        </div>
       </div>
+
       {currentFilter === "Custom" && (
-        <div className="flex flex-wrap items-end gap-3 border-t border-gray-100 bg-white px-4 lg:px-8 py-3">
-          <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">
+        <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 bg-white px-5 py-3 sm:px-6">
+          <label className="flex flex-col gap-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-500">
             From
-            <input
-              type="date"
-              value={customStartDate}
-              max={customEndDate || undefined}
-              onChange={(event) => onCustomStartDateChange?.(event.target.value)}
-              className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-[12px] font-semibold normal-case tracking-normal text-gray-700 outline-none focus:border-[#A05AFF]"
-            />
+            <input type="date" value={customStartDate} max={customEndDate || undefined} onChange={(event) => onCustomStartDateChange?.(event.target.value)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-violet-400" />
           </label>
-          <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-wider text-gray-500">
+          <label className="flex flex-col gap-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-500">
             To
-            <input
-              type="date"
-              value={customEndDate}
-              min={customStartDate || undefined}
-              max={new Date().toISOString().slice(0, 10)}
-              onChange={(event) => onCustomEndDateChange?.(event.target.value)}
-              className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-[12px] font-semibold normal-case tracking-normal text-gray-700 outline-none focus:border-[#A05AFF]"
-            />
+            <input type="date" value={customEndDate} min={customStartDate || undefined} max={new Date().toISOString().slice(0, 10)} onChange={(event) => onCustomEndDateChange?.(event.target.value)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-violet-400" />
           </label>
-          <span className="pb-2 text-[11px] text-gray-400">Select either date or both. Clear both to show all available history.</span>
+          <span className="pb-2 text-[10px] text-slate-400">Choose a custom intelligence window.</span>
         </div>
       )}
+
+      {/* Primary visual workspace: wide atlas plus its always-visible competitor context. */}
+      <div className="px-4 pb-5 pt-4 sm:px-5 lg:px-6">
+        <CompetitivePulse
+          timeFilter={currentFilter}
+          intelligence={intelligence}
+          competitors={competitors}
+          onSelectCompetitor={onSelectCompetitor}
+          onSelectSignal={onSelectSignal}
+        />
+      </div>
     </div>
   );
 }
