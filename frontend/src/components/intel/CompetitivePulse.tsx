@@ -640,8 +640,7 @@ export default function CompetitivePulse({
           })()}
         </svg>
 
-        {!selectedNode && (
-          <div className="absolute bottom-3 right-3 z-20 w-[min(220px,45%)] rounded-2xl border border-white/10 bg-[#142342]/90 p-3 shadow-2xl backdrop-blur-xl">
+        <div className="absolute bottom-3 right-3 z-20 w-[min(220px,45%)] rounded-2xl border border-white/10 bg-[#142342]/90 p-3 shadow-2xl backdrop-blur-xl">
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-[9px] font-black uppercase tracking-[0.14em] text-slate-200">Global signal activity</p>
               <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-black text-white">{globalSignalCount}</span>
@@ -666,7 +665,6 @@ export default function CompetitivePulse({
               {globalCategories.length === 0 && <p className="text-[9px] text-slate-400">No signals in this date range.</p>}
             </div>
           </div>
-        )}
 
         <div className="absolute bottom-3 left-4 z-10 flex max-w-[65%] flex-wrap items-center gap-x-3 gap-y-1.5">
           {globalCategories.slice(0, 6).map((category) => (
