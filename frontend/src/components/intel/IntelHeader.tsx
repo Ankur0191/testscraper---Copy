@@ -23,6 +23,12 @@ const DEFAULT_HEADER_COMPETITORS: PulseCompetitor[] = MOCK_COMPETITORS.map((comp
   domain: competitor.domain ?? null,
   logoUrl: (competitor as typeof competitor & { logoUrl?: string; logo_url?: string }).logoUrl ??
     (competitor as typeof competitor & { logo_url?: string }).logo_url ?? null,
+  description: competitor.description ?? null,
+  revenue: competitor.revenue ?? null,
+  employees: competitor.employees ?? null,
+  growth: competitor.growth ?? null,
+  coreBusiness: competitor.coreBusiness ?? [],
+  keyMarkets: competitor.keyMarkets ?? [],
   isPrimary: Boolean(competitor.isPrimary),
   isTracked: Boolean(competitor.isTracked),
 }));
@@ -330,7 +336,7 @@ export default function IntelHeader({
         </div>
 
         {/* ── Right: Visualization ── */}
-        <div className="relative flex-1 min-h-[240px] lg:min-h-[300px] border-t border-gray-100 lg:border-t-0 lg:border-l lg:border-gray-100 overflow-hidden bg-gradient-to-br from-gray-50/50 to-white">
+        <div className="relative flex-1 min-h-[430px] lg:min-h-[480px] border-t border-gray-100 lg:border-t-0 lg:border-l lg:border-gray-100 overflow-hidden bg-[#08142D]">
           <div
             className="absolute inset-0 opacity-[0.015]"
             style={{ backgroundImage: "radial-gradient(circle at 1px 1px, #000 1px, transparent 0)", backgroundSize: "28px 28px" }}
