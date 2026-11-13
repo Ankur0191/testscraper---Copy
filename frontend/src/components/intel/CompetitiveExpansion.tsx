@@ -2,19 +2,19 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowUpRight, Building2, ChevronRight, Globe2, MapPin, Radio, Sparkles, Users } from "lucide-react";
+import { Activity, ArrowUpRight, Globe2, MapPin, Radio, Users } from "lucide-react";
 import { FilterState } from "@/lib/types";
 import { MOCK_EXPANSION_EVENTS, ExpansionEvent } from "@/data/mockExpansion";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import ExpansionMap, { ExpansionRegion } from "./ExpansionMap";
 
 const REGION_META: Record<string, { coordinates: [number, number]; color: string }> = {
-  "North America": { coordinates: [-101, 37], color: "#43D7FF" },
-  Europe: { coordinates: [14, 49], color: "#B56CFF" },
-  "Middle East": { coordinates: [47, 27], color: "#F6AD55" },
-  APAC: { coordinates: [121, 9], color: "#D86BFF" },
-  India: { coordinates: [78, 21], color: "#35D6C8" },
-  "Latin America": { coordinates: [-61, -15], color: "#FF7DAD" },
+  "North America": { coordinates: [-101, 37], color: "#7EA5D8" },
+  Europe: { coordinates: [14, 49], color: "#9B8BD8" },
+  "Middle East": { coordinates: [47, 27], color: "#E5AC59" },
+  APAC: { coordinates: [121, 9], color: "#75AC8C" },
+  India: { coordinates: [78, 21], color: "#58C5D2" },
+  "Latin America": { coordinates: [-61, -15], color: "#D98C7C" },
 };
 
 function formatType(type: string) {
@@ -33,6 +33,13 @@ function getRegionSummary(events: ExpansionEvent[], competitors: Array<{ slug: s
     : locations.join(", ");
   return events.length + " signals across " + competitors.length + " competitors. Recent activity spans " +
     locationText + " and includes " + activityTypes.slice(0, 3).join(", ") + ".";
+}
+
+function compactDate(value: string) {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 export default function CompetitiveExpansion({
@@ -88,7 +95,7 @@ export default function CompetitiveExpansion({
       const competitorMap = new Map<string, { slug: string; name: string }>();
       events.forEach((event) => competitorMap.set(event.companySlug, { slug: event.companySlug, name: event.companyName }));
       const competitors = Array.from(competitorMap.values()).sort((a, b) => a.name.localeCompare(b.name));
-      const meta = REGION_META[name] ?? { coordinates: [0, 0] as [number, number], color: "#B56CFF" };
+      const meta = REGION_META[name] ?? { coordinates: [0, 0] as [number, number], color: "#9AAAB6" };
 
       return {
         name,
@@ -108,8 +115,9 @@ export default function CompetitiveExpansion({
   const activeCompetitorCount = new Set(filteredEvents.map((event) => event.companySlug)).size;
   const activeCountryCount = new Set(filteredEvents.map((event) => event.geography.country)).size;
   const topRegion = regions[0];
+
   const executiveTakeaway = topRegion
-    ? topRegion.name + " currently leads the tracked footprint with " + topRegion.events.length +
+    ? topRegion.name + " leads tracked expansion with " + topRegion.events.length +
       " signals across " + topRegion.competitors.length + " competitors."
     : "No expansion signals match the current filters.";
 
@@ -119,10 +127,10 @@ export default function CompetitiveExpansion({
   };
 
   const metricCards = [
-    { label: "Expanding competitors", value: activeCompetitorCount, icon: Users, accent: "#B56CFF" },
-    { label: "Expansion signals", value: filteredEvents.length, icon: Radio, accent: "#43D7FF" },
-    { label: "Active regions", value: regions.length, icon: MapPin, accent: "#35D6C8" },
-    { label: "Countries covered", value: activeCountryCount, icon: Globe2, accent: "#F6AD55" },
+    { label: "Expanding competitors", value: activeCompetitorCount, icon: Users },
+    { label: "Expansion signals", value: filteredEvents.length, icon: Radio },
+    { label: "Active regions", value: regions.length, icon: MapPin },
+    { label: "Countries covered", value: activeCountryCount, icon: Globe2 },
   ];
 
   return (
@@ -133,35 +141,49 @@ export default function CompetitiveExpansion({
       isOpen={!isCollapsed}
       onToggle={onToggle}
       darkHeader
+      accentClass="bg-[#D6B36C]"
       headerRight={
-        <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-violet-300/20 bg-violet-300/[0.08] px-3 py-1 text-[9px] font-black uppercase tracking-[0.16em] text-violet-200">
-          <Globe2 className="h-3 w-3" />
+        <div className="hidden sm:flex items-center gap-2 rounded-md border border-[#344654] bg-[#101B26] px-2.5 py-1.5 text-[8px] font-extrabold uppercase tracking-[0.15em] text-[#B5C3CE]">
+          <Globe2 className="h-3 w-3 text-[#D6B36C]" />
           <span>Global</span>
-          <span className="h-1 w-1 rounded-full bg-violet-300" />
+          <span className="h-1 w-1 rounded-full bg-[#718594]" />
           <span>{filters.time || "Last 90 Days"}</span>
         </div>
       }
-      themeClass="border-[#27375E] bg-[#070D1C] shadow-[0_24px_70px_rgba(15,23,42,0.2)]"
+      themeClass="border-[#283744] bg-[#0B131C] shadow-[0_18px_50px_rgba(15,23,42,0.16)]"
     >
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[190px_minmax(370px,1.28fr)_minmax(320px,0.96fr)]">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-1">
-            {metricCards.map((metric) => {
-              const Icon = metric.icon;
-              return (
-                <div key={metric.label} className="flex min-h-[82px] items-center gap-3 rounded-xl border border-white/10 bg-white/[0.045] px-3 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ color: metric.accent, backgroundColor: metric.accent + "20" }}>
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-2xl font-black leading-none tracking-tight text-white tabular-nums">{metric.value}</p>
-                    <p className="mt-1 text-[10px] font-semibold leading-tight text-slate-400">{metric.label}</p>
-                  </div>
+      <div className="space-y-3.5">
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+          {metricCards.map((metric, index) => {
+            const Icon = metric.icon;
+            return (
+              <div key={metric.label} className="flex items-center gap-3 rounded-lg border border-[#2A3946] bg-[#111C26] px-3.5 py-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#354653] bg-[#172531] text-[#D6B36C]">
+                  <Icon className="h-4 w-4" />
                 </div>
-              );
-            })}
-          </div>
+                <div className="min-w-0">
+                  <p className="text-[21px] font-extrabold leading-none tracking-tight text-[#F0F4F7] tabular-nums">{metric.value}</p>
+                  <p className="mt-1 truncate text-[9px] font-semibold text-[#91A1AE]">{metric.label}</p>
+                </div>
+                <span className="ml-auto hidden text-[8px] font-bold uppercase tracking-[0.12em] text-[#607382] 2xl:block">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+              </div>
+            );
+          })}
+        </div>
 
+        <div className="flex flex-col gap-2 rounded-lg border border-[#314150] border-l-[3px] border-l-[#D6B36C] bg-[#111C26] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[8px] font-black uppercase tracking-[0.18em] text-[#D6B36C]">Global readout</p>
+            <p className="mt-1 text-[11px] font-semibold leading-relaxed text-[#DCE4EA]">{executiveTakeaway}</p>
+          </div>
+          <p className="shrink-0 text-[8px] font-semibold uppercase tracking-[0.13em] text-[#6F8291]">
+            Based on active filters
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(310px,0.86fr)]">
           <ExpansionMap
             events={filteredEvents}
             regions={regions}
@@ -170,74 +192,93 @@ export default function CompetitiveExpansion({
             onSelectRegion={selectRegion}
           />
 
-          <aside className="flex min-h-[430px] flex-col overflow-hidden rounded-2xl border border-violet-400/35 bg-[linear-gradient(160deg,rgba(39,24,75,0.84),rgba(11,19,40,0.98)_48%)] shadow-[0_18px_55px_rgba(0,0,0,0.25)] xl:min-h-[510px]">
+          <aside className="flex min-h-[470px] flex-col overflow-hidden rounded-xl border border-[#314150] bg-[#101A24] xl:min-h-[510px]">
             {activeRegion ? (
               <>
-                <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-4">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.07]" style={{ color: activeRegion.color }}>
-                      <Globe2 className="h-6 w-6" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="truncate text-lg font-black text-white">{activeRegion.name}</h3>
-                      <p className="mt-0.5 text-[10px] font-medium text-slate-400">
-                        {activeRegion.events.length} signals · {activeRegion.competitors.length} competitors
-                      </p>
-                    </div>
+                <div className="flex items-start justify-between gap-3 border-b border-[#2B3A47] px-4 py-3.5">
+                  <div className="min-w-0">
+                    <p className="text-[8px] font-black uppercase tracking-[0.18em] text-[#D6B36C]">Regional intelligence</p>
+                    <h3 className="mt-1 text-[18px] font-extrabold leading-tight text-[#EEF3F6]">{activeRegion.name}</h3>
+                    <p className="mt-1 text-[9px] font-medium text-[#8395A3]">
+                      {activeRegion.events.length} signals · {activeRegion.competitors.length} competitors
+                    </p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-xl font-black leading-none text-white tabular-nums">{activeRegion.events.length}</p>
-                    <p className="mt-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">Signals</p>
+                  {selectedRegion && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRegion(null)}
+                      className="shrink-0 rounded-md border border-[#354653] px-2 py-1 text-[8px] font-bold uppercase tracking-wide text-[#9EADB8] hover:bg-[#1A2A36] hover:text-white"
+                    >
+                      Unpin
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 divide-x divide-[#2B3A47] border-b border-[#2B3A47]">
+                  <div className="px-3 py-3">
+                    <p className="text-[18px] font-extrabold leading-none text-[#EAF0F4] tabular-nums">{activeRegion.events.length}</p>
+                    <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.1em] text-[#718493]">Signals</p>
+                  </div>
+                  <div className="px-3 py-3">
+                    <p className="text-[18px] font-extrabold leading-none text-[#EAF0F4] tabular-nums">{activeRegion.competitors.length}</p>
+                    <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.1em] text-[#718493]">Competitors</p>
+                  </div>
+                  <div className="px-3 py-3">
+                    <p className="text-[18px] font-extrabold leading-none text-[#EAF0F4] tabular-nums">{new Set(activeRegion.events.map((event) => event.geography.country)).size}</p>
+                    <p className="mt-1 text-[8px] font-bold uppercase tracking-[0.1em] text-[#718493]">Markets</p>
                   </div>
                 </div>
 
-                <div className="px-4 pt-3">
-                  <div className="rounded-xl border border-violet-300/25 bg-violet-300/[0.08] p-3">
-                    <div className="mb-1.5 flex items-center gap-2 text-violet-200">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span className="text-[10px] font-black uppercase tracking-[0.14em]">Regional Zist</span>
-                    </div>
-                    <p className="text-[11px] leading-relaxed text-slate-200">{activeRegion.summary}</p>
-                  </div>
+                <div className="border-b border-[#2B3A47] px-4 py-3">
+                  <p className="text-[8px] font-black uppercase tracking-[0.16em] text-[#D6B36C]">Regional readout</p>
+                  <p className="mt-1.5 text-[10px] leading-[1.65] text-[#C0CBD3]">{activeRegion.summary}</p>
                 </div>
 
-                <div className="flex items-center justify-between px-4 pb-2 pt-4">
-                  <h4 className="flex items-center gap-2 text-[11px] font-extrabold text-white">
-                    <Activity className="h-3.5 w-3.5 text-violet-300" />
-                    Key signals ({activeRegion.events.length})
+                <div className="flex items-center justify-between px-4 pb-2 pt-3">
+                  <h4 className="flex items-center gap-2 text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#DCE5EB]">
+                    <Activity className="h-3.5 w-3.5 text-[#D6B36C]" />
+                    Recent signals
                   </h4>
-                  <span className="text-[9px] font-semibold text-slate-500">Select an event</span>
+                  <span className="text-[8px] font-semibold text-[#718392]">{activeRegion.events.length} tracked</span>
                 </div>
 
-                <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
-                  {activeRegion.events.slice(0, 5).map((event) => (
+                <div className="min-h-0 flex-1 space-y-0 overflow-y-auto px-3 pb-2">
+                  {activeRegion.events.slice(0, 4).map((event) => (
                     <Link
                       key={event.id}
                       href={"/competitors/" + event.companySlug + "?pillar=geography"}
-                      className="group flex items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 transition-colors hover:border-violet-300/20 hover:bg-white/[0.055] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+                      className="group flex items-start gap-2.5 border-b border-[#253440] px-2 py-2.5 last:border-0 hover:bg-[#172530] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D6B36C]"
                       title={"Open " + event.companyName + " intelligence"}
                     >
-                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.07] text-violet-200">
-                        <Building2 className="h-3.5 w-3.5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-[10px] font-bold leading-snug text-slate-100 group-hover:text-white">{event.title}</p>
-                        <p className="mt-1 truncate text-[9px] font-medium text-slate-400">{event.companyName} · {event.geography.country} · {event.date}</p>
-                        {event.implication && <p className="mt-1 line-clamp-2 text-[9px] leading-relaxed text-slate-500">{event.implication}</p>}
-                      </div>
-                      <ArrowUpRight className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-500 transition-colors group-hover:text-violet-200" />
+                      <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: {
+                        facility: "#58C5D2",
+                        office: "#7EA5D8",
+                        "market-entry": "#E5AC59",
+                        "service-expansion": "#9B8BD8",
+                        acquisition: "#D98C7C",
+                        hiring: "#75AC8C",
+                        contract: "#C8B36D",
+                      }[event.type] ?? "#9AAAB6" }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[10px] font-bold leading-snug text-[#E0E8ED] group-hover:text-white">{event.title}</span>
+                        <span className="mt-1 block text-[8px] font-semibold text-[#8D9EAA]">
+                          {event.companyName} · {event.geography.country} · {compactDate(event.date)}
+                        </span>
+                        {event.implication && <span className="mt-1 block line-clamp-2 text-[8px] leading-relaxed text-[#718493]">{event.implication}</span>}
+                      </span>
+                      <ArrowUpRight className="mt-0.5 h-3 w-3 shrink-0 text-[#657A89] group-hover:text-[#D6B36C]" />
                     </Link>
                   ))}
                 </div>
 
-                <div className="border-t border-white/10 px-4 py-3">
-                  <p className="mb-2 text-[9px] font-black uppercase tracking-[0.14em] text-slate-500">Competitors active here</p>
+                <div className="border-t border-[#2B3A47] px-4 py-3">
+                  <p className="mb-2 text-[8px] font-black uppercase tracking-[0.15em] text-[#718392]">Competitors active here</p>
                   <div className="flex flex-wrap gap-1.5">
                     {activeRegion.competitors.map((competitor) => (
                       <Link
                         key={competitor.slug}
                         href={"/competitors/" + competitor.slug + "?pillar=geography"}
-                        className="rounded-lg border border-white/10 bg-white/[0.045] px-2 py-1 text-[9px] font-bold text-slate-300 transition-colors hover:border-violet-300/40 hover:bg-violet-300/10 hover:text-white"
+                        className="rounded-md border border-[#3A4B59] bg-[#172530] px-2 py-1 text-[8px] font-bold text-[#C1CDD5] hover:border-[#D6B36C]/60 hover:text-white"
                       >
                         {competitor.name}
                       </Link>
@@ -247,75 +288,43 @@ export default function CompetitiveExpansion({
               </>
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-                <Globe2 className="mb-3 h-8 w-8 text-slate-600" />
-                <p className="text-sm font-bold text-white">No regional signals</p>
-                <p className="mt-1 text-xs text-slate-500">Adjust the dashboard filters to see expansion intelligence here.</p>
+                <Globe2 className="mb-3 h-8 w-8 text-[#526574]" />
+                <p className="text-[12px] font-bold text-[#E5ECF1]">No regional signals</p>
+                <p className="mt-1 text-[9px] leading-relaxed text-[#7E909E]">Adjust the dashboard filters to see expansion intelligence here.</p>
               </div>
             )}
           </aside>
         </div>
 
-        <div className="flex flex-col gap-3 rounded-xl border border-violet-300/20 bg-[linear-gradient(100deg,rgba(72,41,123,0.32),rgba(16,28,55,0.85))] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-400/15 text-violet-200">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.15em] text-violet-200">Executive takeaway</p>
-              <p className="mt-1 text-[11px] font-semibold leading-relaxed text-slate-100">{executiveTakeaway}</p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 self-end text-[9px] font-semibold text-slate-500 sm:self-center">
-            <Activity className="h-3.5 w-3.5 text-emerald-300" />
-            Based on current filters
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-white/10 bg-[#0B1428] p-3 sm:p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h4 className="text-[11px] font-extrabold text-white">Regional activity overview</h4>
-              <p className="mt-0.5 text-[9px] text-slate-500">Hover to preview a region. Click to keep its intelligence panel open.</p>
-            </div>
-            {selectedRegion && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-[#273743] pt-3">
+          <span className="mr-1 text-[8px] font-black uppercase tracking-[0.16em] text-[#718391]">Select region</span>
+          {regions.map((region) => {
+            const isActive = activeRegion?.name === region.name;
+            const isPinned = selectedRegion === region.name;
+            return (
               <button
+                key={region.name}
                 type="button"
-                onClick={() => setSelectedRegion(null)}
-                className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[9px] font-bold text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                onMouseEnter={() => setHoveredRegion(region.name)}
+                onMouseLeave={() => setHoveredRegion(null)}
+                onFocus={() => setHoveredRegion(region.name)}
+                onBlur={() => setHoveredRegion(null)}
+                onClick={() => selectRegion(region.name)}
+                aria-pressed={isPinned}
+                className={"inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[8px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D6B36C] " +
+                  (isActive
+                    ? "border-[#D6B36C]/70 bg-[#D6B36C]/10 text-[#E5D2A6]"
+                    : "border-[#354653] bg-[#101A24] text-[#9EADB8] hover:border-[#607483] hover:text-[#E3EAF0]")}
               >
-                Clear pinned region
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: region.color }} />
+                {region.name}
+                <span className="tabular-nums text-[#6F8291]">{region.events.length}</span>
               </button>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-            {regions.map((region) => {
-              const isActive = activeRegion?.name === region.name;
-              const isPinned = selectedRegion === region.name;
-              return (
-                <button
-                  key={region.name}
-                  type="button"
-                  onMouseEnter={() => setHoveredRegion(region.name)}
-                  onMouseLeave={() => setHoveredRegion(null)}
-                  onFocus={() => setHoveredRegion(region.name)}
-                  onBlur={() => setHoveredRegion(null)}
-                  onClick={() => selectRegion(region.name)}
-                  aria-pressed={isPinned}
-                  className={"group flex min-h-[72px] items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 " +
-                    (isActive ? "border-violet-300/70 bg-violet-300/[0.12] shadow-[0_0_18px_rgba(167,105,255,0.12)]" : "border-white/10 bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.06]")}
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{ color: region.color, backgroundColor: region.color + "20" }}>
-                    <MapPin className="h-4 w-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[10px] font-bold text-slate-100">{region.name}</span>
-                    <span className="mt-1 block text-[9px] text-slate-500">{region.events.length} signals · {region.competitors.length} competitors</span>
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-violet-200" />
-                </button>
-              );
-            })}
-          </div>
+            );
+          })}
+          {selectedRegion && (
+            <span className="ml-auto text-[8px] font-bold uppercase tracking-[0.12em] text-[#D6B36C]">Pinned · {selectedRegion}</span>
+          )}
         </div>
       </div>
     </CollapsibleSection>

@@ -69,7 +69,7 @@ export function CollapsibleSection({
         )}
       >
         <div className="flex min-w-0 items-start gap-3.5">
-          <span className="mt-0.5 shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[8px] font-black tracking-[0.12em] text-slate-500">
+          <span className={cn("mt-0.5 shrink-0 rounded-md border px-2 py-1 text-[8px] font-black tracking-[0.12em]", darkHeader ? "border-[#344654] bg-[#121F2A] text-[#91A1AE]" : "border-slate-200 bg-slate-50 text-slate-500")}>
             {sectionEyebrow}
           </span>
           <div className="min-w-0">

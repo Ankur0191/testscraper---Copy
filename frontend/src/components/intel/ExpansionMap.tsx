@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ComposableMap, Geographies, Geography, Graticule, Marker, Sphere } from "react-simple-maps";
-import { ExpansionEvent } from "@/data/mockExpansion";
-import { cn } from "@/lib/utils";
-import { Pause, Play } from "lucide-react";
+import { Minus, Pause, Play, Plus, RotateCcw } from "lucide-react";
+import type { ExpansionEvent } from "@/data/mockExpansion";
 
 const geoUrl = "https://unpkg.com/world-atlas@2.0.2/countries-110m.json";
 
@@ -18,13 +17,21 @@ export type ExpansionRegion = {
 };
 
 const TYPE_COLORS: Record<string, string> = {
-  facility: "#B56CFF",
-  office: "#35D6C8",
-  "market-entry": "#FF7DAD",
-  "service-expansion": "#49C9F2",
-  acquisition: "#5B8CFF",
-  hiring: "#35D6C8",
-  contract: "#F6AD55",
+  facility: "#58C5D2",
+  office: "#7EA5D8",
+  "market-entry": "#E5AC59",
+  "service-expansion": "#9B8BD8",
+  acquisition: "#D98C7C",
+  hiring: "#75AC8C",
+  contract: "#C8B36D",
+};
+
+type EventCluster = {
+  id: string;
+  region: string;
+  coordinates: [number, number];
+  events: ExpansionEvent[];
+  color: string;
 };
 
 export default function ExpansionMap({
@@ -40,127 +47,210 @@ export default function ExpansionMap({
   onHoverRegion: (region: string | null) => void;
   onSelectRegion: (region: string) => void;
 }) {
-  const active = regions.find((region) => region.name === activeRegion);
   const [globeRotation, setGlobeRotation] = useState(15);
   const [rotationEnabled, setRotationEnabled] = useState(true);
-  const [isPointerInside, setIsPointerInside] = useState(false);
+  const [isMapHovered, setIsMapHovered] = useState(false);
+  const [scale, setScale] = useState(258);
 
-  // Rotate slowly by default, but pause while someone is exploring the map.
+  const clusters = useMemo<EventCluster[]>(() => {
+    const grouped = new Map<string, ExpansionEvent[]>();
+
+    events.forEach((event) => {
+      const key = [
+        event.geography.region,
+        event.geography.latitude.toFixed(2),
+        event.geography.longitude.toFixed(2),
+      ].join(":");
+      const current = grouped.get(key) ?? [];
+      current.push(event);
+      grouped.set(key, current);
+    });
+
+    return Array.from(grouped.entries()).map(([id, items]) => {
+      const ordered = [...items].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      const latest = ordered[0];
+      return {
+        id,
+        region: latest.geography.region,
+        coordinates: [latest.geography.longitude, latest.geography.latitude],
+        events: ordered,
+        color: TYPE_COLORS[latest.type] ?? "#A6B3C0",
+      };
+    });
+  }, [events]);
+
+  // The globe turns slowly enough to feel alive without competing with the data.
+  // It pauses while the user inspects the map or uses keyboard focus.
   useEffect(() => {
-    if (!rotationEnabled || isPointerInside) return;
+    if (!rotationEnabled || isMapHovered) return;
+
     const timer = window.setInterval(() => {
-      setGlobeRotation((current) => (current + 0.3) % 360);
-    }, 60);
+      setGlobeRotation((current) => (current + 0.08) % 360);
+    }, 80);
+
     return () => window.clearInterval(timer);
-  }, [rotationEnabled, isPointerInside]);
+  }, [rotationEnabled, isMapHovered]);
+
+  const resetView = () => {
+    setGlobeRotation(15);
+    setScale(258);
+  };
 
   return (
-    <section className="relative flex min-h-[430px] flex-col overflow-hidden rounded-2xl border border-[#26365E] bg-[#071126] shadow-[0_20px_65px_rgba(0,0,0,0.28)] xl:min-h-[510px]">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_52%_45%,rgba(73,91,208,0.18),transparent_53%),radial-gradient(circle_at_82%_12%,rgba(154,78,255,0.11),transparent_35%)]" />
-      <div className="relative z-10 flex items-center justify-between gap-3 px-4 pt-4 sm:px-5">
-        <div>
-          <p className="text-[9px] font-black uppercase tracking-[0.2em] text-sky-300/80">Global footprint</p>
-          <h3 className="mt-1 text-sm font-bold text-white">Expansion activity map</h3>
+    <section className="relative flex min-h-[470px] flex-col overflow-hidden rounded-xl border border-[#314150] bg-[#0A121B] shadow-[0_12px_30px_rgba(0,0,0,0.22)] xl:min-h-[510px]">
+      <div className="flex items-center justify-between gap-3 border-b border-[#263542] bg-[#101B26] px-4 py-3 sm:px-5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-[9px] font-black uppercase tracking-[0.19em] text-[#D6B36C]">Geo / 05</span>
+            <span className="h-1 w-1 rounded-full bg-[#647584]" />
+            <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8FA0AF]">Global footprint</span>
+          </div>
+          <h3 className="mt-1 text-[13px] font-bold tracking-[0.01em] text-[#E8EEF3]">Expansion activity by location</h3>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="hidden rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-300 sm:inline-flex">
-            Hover to preview · Click to pin
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="hidden rounded-md border border-[#314150] bg-[#0B151F] px-2 py-1.5 text-[9px] font-semibold tabular-nums text-[#A7B5C1] sm:inline-flex">
+            {clusters.length} LOCATIONS · {regions.length} REGIONS
           </span>
           <button
             type="button"
             onClick={() => setRotationEnabled((current) => !current)}
-            aria-pressed={!rotationEnabled}
+            aria-pressed={rotationEnabled}
             aria-label={rotationEnabled ? "Pause globe rotation" : "Resume globe rotation"}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[9px] font-bold text-slate-300 transition-colors hover:border-violet-300/40 hover:bg-violet-300/10 hover:text-white"
+            title={rotationEnabled ? "Pause rotation" : "Resume rotation"}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#354653] bg-[#15222E] px-2.5 text-[9px] font-bold text-[#D5DEE6] transition-colors hover:border-[#D6B36C]/60 hover:bg-[#1C2B37]"
           >
             {rotationEnabled ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-            {rotationEnabled ? "Pause spin" : "Resume spin"}
+            <span className="hidden sm:inline">{rotationEnabled ? "Pause" : "Rotate"}</span>
+          </button>
+          <div className="hidden h-5 w-px bg-[#314150] sm:block" />
+          <button
+            type="button"
+            onClick={() => setScale((current) => Math.min(340, current + 18))}
+            aria-label="Zoom in"
+            title="Zoom in"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-[#354653] bg-[#15222E] text-[#C4CFD8] hover:bg-[#1C2B37]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setScale((current) => Math.max(210, current - 18))}
+            aria-label="Zoom out"
+            title="Zoom out"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-[#354653] bg-[#15222E] text-[#C4CFD8] hover:bg-[#1C2B37]"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={resetView}
+            aria-label="Reset globe view"
+            title="Reset view"
+            className="flex h-8 w-8 items-center justify-center rounded-md border border-[#354653] bg-[#15222E] text-[#C4CFD8] hover:bg-[#1C2B37]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
       <div
-        className="relative flex min-h-[320px] flex-1 items-center justify-center px-1 py-1 sm:px-3"
-        onMouseEnter={() => setIsPointerInside(true)}
-        onMouseLeave={() => setIsPointerInside(false)}
-        onFocusCapture={() => setIsPointerInside(true)}
-        onBlurCapture={() => setIsPointerInside(false)}
+        className="relative flex min-h-[340px] flex-1 items-center justify-center overflow-hidden px-2 py-2 sm:min-h-[390px] sm:px-4"
+        onMouseEnter={() => setIsMapHovered(true)}
+        onMouseLeave={() => {
+          setIsMapHovered(false);
+          onHoverRegion(null);
+        }}
+        onFocusCapture={() => setIsMapHovered(true)}
+        onBlurCapture={() => setIsMapHovered(false)}
       >
-        <div className="pointer-events-none absolute h-[75%] w-[75%] rounded-full bg-[radial-gradient(circle,rgba(82,105,255,0.16),rgba(105,69,255,0.06)_48%,transparent_72%)] blur-xl" />
+        <div className="pointer-events-none absolute inset-x-[8%] top-[8%] h-[80%] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(85,112,132,0.12),transparent_68%)]" />
+        <div className="pointer-events-none absolute left-4 top-4 z-20 flex flex-col gap-1 text-[8px] font-bold uppercase tracking-[0.15em] text-[#647787]">
+          <span>World view</span>
+          <span className="font-medium tracking-[0.08em] text-[#536574]">Interactive projection</span>
+        </div>
+
         <ComposableMap
-          width={820}
-          height={560}
+          width={860}
+          height={570}
           projection="geoOrthographic"
-          projectionConfig={{ rotate: [globeRotation, -8, 0], scale: 250 }}
-          className="relative z-10 h-auto max-h-[430px] w-full overflow-visible"
-          style={{ filter: "drop-shadow(0 0 24px rgba(47,111,255,0.14))" }}
+          projectionConfig={{ rotate: [globeRotation, -8, 0], scale }}
+          className="relative z-10 h-auto max-h-[460px] w-full overflow-visible"
         >
-          <Sphere id="competitive-expansion-globe" fill="#081832" stroke="#2C5E9D" strokeWidth={1.1} />
-          <Graticule stroke="#1B3968" strokeWidth={0.55} />
+          <Sphere id="competitive-expansion-globe" fill="#111D28" stroke="#536675" strokeWidth={0.8} />
+          <Graticule stroke="#293B49" strokeWidth={0.42} />
           <Geographies geography={geoUrl}>
             {({ geographies }) =>
               geographies.map((geo) => (
                 <Geography
                   key={geo.rsmKey}
                   geography={geo}
-                  fill="#14294D"
-                  stroke="#294773"
-                  strokeWidth={0.55}
+                  fill={activeRegion ? "#263846" : "#223341"}
+                  stroke="#435666"
+                  strokeWidth={0.48}
                   style={{
-                    default: { outline: "none" },
-                    hover: { outline: "none", fill: "#1A3764" },
-                    pressed: { outline: "none" },
+                    default: { outline: "none", transition: "fill 160ms ease" },
+                    hover: { outline: "none", fill: "#344B5B" },
+                    pressed: { outline: "none", fill: "#344B5B" },
                   }}
                 />
               ))
             }
           </Geographies>
 
-          {events.map((event) => {
-            const color = TYPE_COLORS[event.type] || "#B56CFF";
+          {clusters.map((cluster) => {
+            const isActive = activeRegion === cluster.region;
+            const count = cluster.events.length;
             return (
               <Marker
-                key={event.id}
-                coordinates={[event.geography.longitude, event.geography.latitude]}
-                onMouseEnter={() => onHoverRegion(event.geography.region)}
-                onFocus={() => onHoverRegion(event.geography.region)}
-                onClick={() => onSelectRegion(event.geography.region)}
-              >
-                <circle r={3.6} fill={color} stroke="#EAF2FF" strokeWidth={1.1} opacity={0.92} className="cursor-pointer" />
-              </Marker>
-            );
-          })}
-
-          {regions.map((region) => {
-            const isActive = active?.name === region.name;
-            return (
-              <Marker
-                key={region.name}
-                coordinates={region.coordinates}
-                onMouseEnter={() => onHoverRegion(region.name)}
-                onFocus={() => onHoverRegion(region.name)}
-                onClick={() => onSelectRegion(region.name)}
+                key={cluster.id}
+                coordinates={cluster.coordinates}
+                onMouseEnter={() => onHoverRegion(cluster.region)}
+                onFocus={() => onHoverRegion(cluster.region)}
+                onClick={() => onSelectRegion(cluster.region)}
               >
                 <g
                   role="button"
                   tabIndex={0}
-                  aria-label={"Explore " + region.name + " expansion activity"}
+                  aria-label={
+                    "Open " + cluster.region + ": " + count +
+                    (count === 1 ? " expansion signal" : " expansion signals")
+                  }
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      onSelectRegion(region.name);
+                      onSelectRegion(cluster.region);
                     }
                   }}
                   className="cursor-pointer outline-none"
                 >
-                  <circle r={isActive ? 18 : 13} fill={region.color} opacity={isActive ? 0.16 : 0.09} />
-                  <circle r={isActive ? 10 : 7} fill="none" stroke={region.color} strokeWidth={isActive ? 2.2 : 1.4} opacity={0.95} />
-                  <circle r={isActive ? 5.5 : 4.3} fill={region.color} stroke="#F8FAFF" strokeWidth={1.1} />
                   {isActive && (
-                    <g>
-                      <rect x={13} y={-31} width={Math.max(104, region.name.length * 7 + 62)} height={43} rx={9} fill="#101D3B" stroke={region.color} strokeWidth={1.1} />
-                      <text x={23} y={-13} fill="#F8FAFF" fontSize={11} fontWeight={700}>{region.name}</text>
-                      <text x={23} y={3} fill="#B8C6E6" fontSize={9}>{region.events.length} signals · {region.competitors.length} competitors</text>
+                    <circle r={17} fill={cluster.color} opacity={0.12} />
+                  )}
+                  <circle
+                    r={isActive ? 8 : 6.3}
+                    fill="#0B151F"
+                    stroke={cluster.color}
+                    strokeWidth={isActive ? 2.1 : 1.55}
+                  />
+                  <circle r={2.2} fill={cluster.color} />
+                  {count > 1 && (
+                    <g transform="translate(9 -18)">
+                      <rect width="17" height="14" rx="3" fill="#172632" stroke={cluster.color} strokeWidth="0.8" />
+                      <text x="8.5" y="9.8" textAnchor="middle" fill="#F1F5F8" fontSize="8" fontWeight="700">
+                        {count}
+                      </text>
+                    </g>
+                  )}
+                  {isActive && (
+                    <g transform="translate(12 11)">
+                      <rect width={Math.max(112, cluster.region.length * 6.4 + 54)} height="29" rx="3" fill="#111F2A" stroke="#718695" strokeWidth="0.85" />
+                      <text x="8" y="11.5" fill="#E7EEF3" fontSize="9" fontWeight="700">
+                        {cluster.region}
+                      </text>
+                      <text x="8" y="22" fill="#9EAFBC" fontSize="7.5">
+                        {count} {count === 1 ? "signal" : "signals"} · click to inspect
+                      </text>
                     </g>
                   )}
                 </g>
@@ -168,20 +258,26 @@ export default function ExpansionMap({
             );
           })}
         </ComposableMap>
+
+        <div className="pointer-events-none absolute bottom-3 left-4 z-20 text-[8px] font-semibold uppercase tracking-[0.13em] text-[#607483]">
+          Drag-free view · Hover a location to inspect · Select to pin
+        </div>
       </div>
 
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-3 sm:px-5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {Object.entries(TYPE_COLORS).filter(([type]) => events.some((event) => event.type === type)).map(([type, color]) => (
-            <span key={type} className="inline-flex items-center gap-1.5 text-[9px] font-semibold capitalize text-slate-400">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
-              {type.replace("-", " ")}
-            </span>
-          ))}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[#263542] bg-[#101B26] px-4 py-2.5 sm:px-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {Object.entries(TYPE_COLORS)
+            .filter(([type]) => events.some((event) => event.type === type))
+            .map(([type, color]) => (
+              <span key={type} className="inline-flex items-center gap-1.5 text-[8px] font-semibold capitalize text-[#9AAAB6]">
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
+                {type.replace(/-/g, " ")}
+              </span>
+            ))}
         </div>
-        <div className={cn("text-[9px] font-semibold", active ? "text-violet-200" : "text-slate-500")}>
-          {active ? active.name + " selected · " + active.events.length + " signals" : "Select a glowing region to inspect its signals"}
-        </div>
+        <span className="text-[8px] font-bold uppercase tracking-[0.14em] text-[#687B8A]">
+          {rotationEnabled && !isMapHovered ? "Auto rotation · 0.8°/sec" : "Rotation paused"}
+        </span>
       </div>
     </section>
   );
