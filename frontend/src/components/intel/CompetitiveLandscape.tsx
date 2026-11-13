@@ -234,7 +234,7 @@ export default function CompetitiveLandscape({
             </tr>
           </thead>
           <tbody>
-            {visibleRows.map((competitor, rowIdx) => {
+            {visibleRows.map((competitor) => {
               const isExpanded = expandedSlug === competitor.slug;
               const latestSignal =
                 latestBySlug.get(competitor.slug) ??
