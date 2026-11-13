@@ -42,7 +42,7 @@ function publicationTime(item: IntelligenceSignal): number | null {
 export default function WhatChanged({ initialData }: { initialData: IntelligenceSignal[] }) {
   const [secondarySignal, setSecondarySignal] = useState("All");
   const [showAll, setShowAll] = useState(false);
-  const [visibleLimit] = useState(6);
+  const visibleLimit = 6;
 
   // This feed intentionally uses source publication timestamps only. A record
   // without a valid publishedAt is not allowed to borrow its ingestion date.
