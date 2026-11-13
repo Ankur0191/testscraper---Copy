@@ -110,7 +110,7 @@ export default function ExpansionMap({
 
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="hidden rounded-md border border-[#314150] bg-[#0B151F] px-2 py-1.5 text-[9px] font-semibold tabular-nums text-[#A7B5C1] sm:inline-flex">
-            {clusters.length} LOCATIONS
+            {clusters.length} LOCATIONS · {regions.length} REGIONS
           </span>
           <button
             type="button"
