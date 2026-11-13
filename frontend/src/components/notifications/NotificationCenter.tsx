@@ -831,10 +831,7 @@ function FloatingNotificationBubble() {
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!reminderTargetId) {
-      setReminderNow(null);
-      return;
-    }
+    if (!reminderTargetId) return;
 
     const updateReminderClock = () => setReminderNow(Date.now());
     updateReminderClock();
