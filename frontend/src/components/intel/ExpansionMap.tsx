@@ -63,7 +63,7 @@ export default function ExpansionMap({
           className="relative z-10 h-auto max-h-[430px] w-full overflow-visible"
           style={{ filter: "drop-shadow(0 0 24px rgba(47,111,255,0.14))" }}
         >
-          <Sphere fill="#081832" stroke="#2C5E9D" strokeWidth={1.1} />
+          <Sphere id="competitive-expansion-globe" fill="#081832" stroke="#2C5E9D" strokeWidth={1.1} />
           <Graticule stroke="#1B3968" strokeWidth={0.55} />
           <Geographies geography={geoUrl}>
             {({ geographies }) =>
