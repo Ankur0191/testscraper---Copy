@@ -13,6 +13,7 @@ export type CollapsibleSectionProps = {
   children: React.ReactNode;
   headerRight?: React.ReactNode;
   themeClass?: string;
+  darkHeader?: boolean;
 };
 
 export function CollapsibleSection({
@@ -24,32 +25,42 @@ export function CollapsibleSection({
   children,
   headerRight,
   themeClass = "bg-white border-gray-200",
+  darkHeader = false,
 }: CollapsibleSectionProps) {
   return (
     <section id={id} className={cn("w-full rounded-xl border transition-colors duration-300 shadow-sm", themeClass)}>
-
-      {/* ── Header ── */}
       <div
         className={cn(
           "flex items-center justify-between cursor-pointer group px-6 transition-all select-none",
-          isOpen ? "pt-4 pb-3 border-b border-black/5" : "py-3.5"
+          isOpen ? "pt-4 pb-3 border-b" : "py-3.5",
+          darkHeader ? "border-white/10" : "border-black/5"
         )}
         onClick={onToggle}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <h2 className="font-display text-[17px] font-bold tracking-[-0.025em] text-slate-950 leading-none group-hover:text-slate-700 transition-colors whitespace-nowrap">
+          <h2 className={cn(
+            "font-display text-[17px] font-bold tracking-[-0.025em] leading-none transition-colors whitespace-nowrap",
+            darkHeader ? "text-white group-hover:text-slate-200" : "text-slate-950 group-hover:text-slate-700"
+          )}>
             {title}
           </h2>
           {headerRight && <div className="shrink-0">{headerRight}</div>}
           {subtitle && (
-            <p className="hidden truncate text-[11px] font-medium leading-relaxed text-slate-500 md:block">
+            <p className={cn(
+              "hidden truncate text-[11px] font-medium leading-relaxed md:block",
+              darkHeader ? "text-slate-400" : "text-slate-500"
+            )}>
               {subtitle}
             </p>
           )}
         </div>
 
         <button
-          className="ml-4 p-1.5 rounded-full hover:bg-black/5 text-gray-400 group-hover:text-gray-600 transition-colors shrink-0"
+          type="button"
+          className={cn(
+            "ml-4 p-1.5 rounded-full transition-colors shrink-0",
+            darkHeader ? "hover:bg-white/10 text-slate-400 group-hover:text-white" : "hover:bg-black/5 text-gray-400 group-hover:text-gray-600"
+          )}
           aria-label={isOpen ? "Collapse section" : "Expand section"}
           onClick={e => { e.stopPropagation(); onToggle(); }}
         >
@@ -57,7 +68,6 @@ export function CollapsibleSection({
         </button>
       </div>
 
-      {/* ── Content ── */}
       <AnimatePresence initial={false}>
         {isOpen && (
           <motion.div
