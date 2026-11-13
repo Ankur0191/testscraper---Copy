@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { ComposableMap, Geographies, Geography, Graticule, Marker, Sphere } from "react-simple-maps";
 import { ExpansionEvent } from "@/data/mockExpansion";
 import { cn } from "@/lib/utils";
+import { Pause, Play } from "lucide-react";
 
 const geoUrl = "https://unpkg.com/world-atlas@2.0.2/countries-110m.json";
 
@@ -39,6 +41,18 @@ export default function ExpansionMap({
   onSelectRegion: (region: string) => void;
 }) {
   const active = regions.find((region) => region.name === activeRegion);
+  const [globeRotation, setGlobeRotation] = useState(15);
+  const [rotationEnabled, setRotationEnabled] = useState(true);
+  const [isPointerInside, setIsPointerInside] = useState(false);
+
+  // Rotate slowly by default, but pause while someone is exploring the map.
+  useEffect(() => {
+    if (!rotationEnabled || isPointerInside) return;
+    const timer = window.setInterval(() => {
+      setGlobeRotation((current) => (current + 0.3) % 360);
+    }, 60);
+    return () => window.clearInterval(timer);
+  }, [rotationEnabled, isPointerInside]);
 
   return (
     <section className="relative flex min-h-[430px] flex-col overflow-hidden rounded-2xl border border-[#26365E] bg-[#071126] shadow-[0_20px_65px_rgba(0,0,0,0.28)] xl:min-h-[510px]">
@@ -48,18 +62,36 @@ export default function ExpansionMap({
           <p className="text-[9px] font-black uppercase tracking-[0.2em] text-sky-300/80">Global footprint</p>
           <h3 className="mt-1 text-sm font-bold text-white">Expansion activity map</h3>
         </div>
-        <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-300">
-          Hover to preview · Click to pin
+        <div className="flex items-center gap-2">
+          <span className="hidden rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-300 sm:inline-flex">
+            Hover to preview · Click to pin
+          </span>
+          <button
+            type="button"
+            onClick={() => setRotationEnabled((current) => !current)}
+            aria-pressed={!rotationEnabled}
+            aria-label={rotationEnabled ? "Pause globe rotation" : "Resume globe rotation"}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[9px] font-bold text-slate-300 transition-colors hover:border-violet-300/40 hover:bg-violet-300/10 hover:text-white"
+          >
+            {rotationEnabled ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+            {rotationEnabled ? "Pause spin" : "Resume spin"}
+          </button>
         </div>
       </div>
 
-      <div className="relative flex min-h-[320px] flex-1 items-center justify-center px-1 py-1 sm:px-3">
+      <div
+        className="relative flex min-h-[320px] flex-1 items-center justify-center px-1 py-1 sm:px-3"
+        onMouseEnter={() => setIsPointerInside(true)}
+        onMouseLeave={() => setIsPointerInside(false)}
+        onFocusCapture={() => setIsPointerInside(true)}
+        onBlurCapture={() => setIsPointerInside(false)}
+      >
         <div className="pointer-events-none absolute h-[75%] w-[75%] rounded-full bg-[radial-gradient(circle,rgba(82,105,255,0.16),rgba(105,69,255,0.06)_48%,transparent_72%)] blur-xl" />
         <ComposableMap
           width={820}
           height={560}
           projection="geoOrthographic"
-          projectionConfig={{ rotate: [15, -8, 0], scale: 250 }}
+          projectionConfig={{ rotate: [globeRotation, -8, 0], scale: 250 }}
           className="relative z-10 h-auto max-h-[430px] w-full overflow-visible"
           style={{ filter: "drop-shadow(0 0 24px rgba(47,111,255,0.14))" }}
         >
@@ -91,9 +123,7 @@ export default function ExpansionMap({
                 key={event.id}
                 coordinates={[event.geography.longitude, event.geography.latitude]}
                 onMouseEnter={() => onHoverRegion(event.geography.region)}
-                onMouseLeave={() => onHoverRegion(null)}
                 onFocus={() => onHoverRegion(event.geography.region)}
-                onBlur={() => onHoverRegion(null)}
                 onClick={() => onSelectRegion(event.geography.region)}
               >
                 <circle r={3.6} fill={color} stroke="#EAF2FF" strokeWidth={1.1} opacity={0.92} className="cursor-pointer" />
@@ -108,9 +138,7 @@ export default function ExpansionMap({
                 key={region.name}
                 coordinates={region.coordinates}
                 onMouseEnter={() => onHoverRegion(region.name)}
-                onMouseLeave={() => onHoverRegion(null)}
                 onFocus={() => onHoverRegion(region.name)}
-                onBlur={() => onHoverRegion(null)}
                 onClick={() => onSelectRegion(region.name)}
               >
                 <g
