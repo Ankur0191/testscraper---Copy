@@ -11,14 +11,16 @@ import { NotificationBell } from "@/components/notifications/NotificationCenter"
 import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
 
 const QUICK_LINKS = [
-  { label: "Intel dashboard", href: "/", keywords: "signals intelligence overview brief" },
-  { label: "Competitors", href: "/competitors", keywords: "companies competition landscape" },
-  { label: "News & Developments", href: "/news", keywords: "news articles developments" },
-  { label: "Leadership & Governance", href: "/governance", keywords: "board executives shareholders" },
-  { label: "Financial Intelligence", href: "/financials", keywords: "revenue finance results" },
-  { label: "Hiring Intelligence", href: "/hiring", keywords: "jobs recruitment linkedin talent" },
-  { label: "Technology Stack", href: "/technology", keywords: "technology software assets" },
-  { label: "Team & Workspace", href: "/team", keywords: "workspace users members" },
+  { label: "Executive briefing", href: "/", keywords: "signals intelligence overview brief" },
+  { label: "Competitors & market landscape", href: "/competitors", keywords: "companies competition market map" },
+  { label: "Market developments", href: "/news", keywords: "news contracts acquisitions partnerships launches" },
+  { label: "Leadership & governance", href: "/governance", keywords: "board executives shareholders" },
+  { label: "Financial intelligence", href: "/financials", keywords: "revenue finance results disclosures" },
+  { label: "Talent & workforce", href: "/hiring", keywords: "jobs recruitment linkedin talent" },
+  { label: "Digital & technology", href: "/technology", keywords: "technology software digital innovation" },
+  { label: "Opportunity canvas", href: "/canvas", keywords: "opportunities strategic implications canvas" },
+  { label: "Workspace settings", href: "/settings", keywords: "theme priorities monitoring alerts" },
+  { label: "Team & permissions", href: "/team", keywords: "workspace users members roles access" },
 ];
 
 interface TopbarProps {
