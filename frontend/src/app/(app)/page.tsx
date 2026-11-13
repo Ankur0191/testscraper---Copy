@@ -312,6 +312,68 @@ export default function IntelPage() {
     });
   }, [allSignals, filters, customStartDate, customEndDate, globalSearchQuery, dateBasis]);
 
+  // The activity digest is deliberately independent from the dashboard's
+  // Detected/Event time basis. It uses source publication dates only and keeps
+  // the active search and facet filters, but always stays within a rolling week.
+  const feedIntelligence = useMemo(() => {
+    const now = Date.now();
+    const cutoff = now - 7 * 24 * 60 * 60 * 1000;
+    const query = normalizeSearchText(globalSearchQuery);
+
+    return allSignals.filter((item) => {
+      const publishedAt = parseSignalDate(item.source?.publishedAt);
+      if (!publishedAt || publishedAt.getTime() < cutoff || publishedAt.getTime() > now) return false;
+
+      if (query) {
+        const searchable = normalizeSearchText([
+          item.title, item.summary, item.company.name, item.type, item.category,
+          item.pillar, item.geography, item.businessLine, item.source?.name,
+        ].filter(Boolean).join(" "));
+        if (!searchable.includes(query)) return false;
+      }
+
+      if (filters.competitor.length > 0 && !filters.competitor.some((selected) =>
+        normalizeSearchText(selected) === normalizeSearchText(item.company.name) ||
+        normalizeSearchText(selected) === normalizeSearchText(item.company.slug)
+      )) return false;
+      if (filters.signal.length > 0 && !filters.signal.some((selected) =>
+        matchesNormalizedOption([item.type, item.category, item.pillar], selected)
+      )) return false;
+      if (filters.geography.length > 0 && !filters.geography.some((selected) =>
+        matchesNormalizedOption([item.geography], selected)
+      )) return false;
+      if (filters.businessLine.length > 0 && !filters.businessLine.some((selected) =>
+        matchesNormalizedOption([item.businessLine], selected)
+      )) return false;
+      if (filters.function.length > 0 && !filters.function.some((selected) =>
+        matchesNormalizedOption([item.function, inferSignalFunction(item)], selected)
+      )) return false;
+
+      return true;
+    }).map((item) => {
+      const publishedAt = parseSignalDate(item.source?.publishedAt) as Date;
+      return {
+        ...item,
+        date: publishedAt.toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+      };
+    }).sort((a, b) =>
+      (parseSignalDate(b.source?.publishedAt)?.getTime() ?? 0) -
+      (parseSignalDate(a.source?.publishedAt)?.getTime() ?? 0)
+    );
+  }, [
+    allSignals,
+    filters.competitor,
+    filters.signal,
+    filters.geography,
+    filters.businessLine,
+    filters.function,
+    globalSearchQuery,
+  ]);
+
   const trackedCompetitorCount = trackedCompetitors.filter((competitor) =>
     competitor.isTracked && !competitor.isPrimary
   ).length;
@@ -454,19 +516,19 @@ export default function IntelPage() {
           <CollapsibleSection
             id="feed"
             title="What Changed"
-            subtitle="The latest verified intelligence across all selected competitors."
+            subtitle="Source-published developments from the last 7 days, ordered by publication date."
             isOpen={sectionVisibility.feed}
             onToggle={() => toggleSection("feed")}
             headerRight={
               <div className="hidden sm:flex items-center gap-1.5 rounded-md bg-sky-50 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-[0.12em] text-sky-700 ring-1 ring-inset ring-sky-100">
-                <span>{filteredIntelligence.length}</span>
+                <span>{feedIntelligence.length}</span>
                 <span className="w-1 h-1 bg-[#4BCBEB] rounded-full mx-0.5" />
-                <span>{loading ? "Loading" : "Developments"}</span>
+                <span>{loading ? "Syncing" : "Published · 7 days"}</span>
               </div>
             }
             themeClass="bg-white border-slate-200"
           >
-            <WhatChanged initialData={filteredIntelligence} />
+            <WhatChanged initialData={feedIntelligence} />
           </CollapsibleSection>
 
           <CollapsibleSection
