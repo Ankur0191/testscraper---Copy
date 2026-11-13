@@ -124,7 +124,6 @@ export default function ExpansionMap({
                 coordinates={[event.geography.longitude, event.geography.latitude]}
                 onMouseEnter={() => onHoverRegion(event.geography.region)}
                 onFocus={() => onHoverRegion(event.geography.region)}
-                onBlur={() => onHoverRegion(null)}
                 onClick={() => onSelectRegion(event.geography.region)}
               >
                 <circle r={3.6} fill={color} stroke="#EAF2FF" strokeWidth={1.1} opacity={0.92} className="cursor-pointer" />
@@ -139,9 +138,7 @@ export default function ExpansionMap({
                 key={region.name}
                 coordinates={region.coordinates}
                 onMouseEnter={() => onHoverRegion(region.name)}
-                onMouseLeave={() => onHoverRegion(null)}
                 onFocus={() => onHoverRegion(region.name)}
-                onBlur={() => onHoverRegion(null)}
                 onClick={() => onSelectRegion(region.name)}
               >
                 <g
