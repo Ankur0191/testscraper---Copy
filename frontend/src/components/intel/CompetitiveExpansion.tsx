@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowUpRight, Building2, Globe2, MapPin, Radio, Users } from "lucide-react";
+import { Activity, ArrowUpRight, Globe2, MapPin, Radio, Users } from "lucide-react";
 import { FilterState } from "@/lib/types";
 import { MOCK_EXPANSION_EVENTS, ExpansionEvent } from "@/data/mockExpansion";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
@@ -141,6 +141,7 @@ export default function CompetitiveExpansion({
       isOpen={!isCollapsed}
       onToggle={onToggle}
       darkHeader
+      accentClass="bg-[#D6B36C]"
       headerRight={
         <div className="hidden sm:flex items-center gap-2 rounded-md border border-[#344654] bg-[#101B26] px-2.5 py-1.5 text-[8px] font-extrabold uppercase tracking-[0.15em] text-[#B5C3CE]">
           <Globe2 className="h-3 w-3 text-[#D6B36C]" />
