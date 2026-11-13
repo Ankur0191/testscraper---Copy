@@ -827,7 +827,20 @@ function FloatingNotificationBubble() {
   const [feedFilter, setFeedFilter] = useState<TrayFilter>("all");
   const [reminderTargetId, setReminderTargetId] = useState<string | null>(null);
   const [reminderDateTime, setReminderDateTime] = useState("");
+  const [reminderNow, setReminderNow] = useState<number | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!reminderTargetId) {
+      setReminderNow(null);
+      return;
+    }
+
+    const updateReminderClock = () => setReminderNow(Date.now());
+    updateReminderClock();
+    const timer = window.setInterval(updateReminderClock, 15_000);
+    return () => window.clearInterval(timer);
+  }, [reminderTargetId]);
   const dragState = useRef<DragState | null>(null);
   const didDrag = useRef(false);
 
@@ -1237,14 +1250,14 @@ function FloatingNotificationBubble() {
                           <input
                             id={"reminder-" + notification.id}
                             type="datetime-local"
-                            min={toDateTimeLocalValue(new Date(Date.now() + 60_000))}
+                            min={reminderNow === null ? undefined : toDateTimeLocalValue(new Date(reminderNow + 60_000))}
                             value={reminderDateTime}
                             onChange={(event) => setReminderDateTime(event.target.value)}
                             className="min-w-[210px] flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700"
                           />
                           <button
                             type="button"
-                            disabled={!reminderDateTime || new Date(reminderDateTime).getTime() <= Date.now()}
+                            disabled={!reminderDateTime || reminderNow === null || new Date(reminderDateTime).getTime() <= reminderNow}
                             onClick={async () => {
                               const ok = await setReminder(notification.id, new Date(reminderDateTime).toISOString());
                               setActionFeedback(ok ? "Reminder saved. It will alert you while RivalMap is open." : "Could not save reminder. Please retry.");
