@@ -4,14 +4,12 @@ import { useState, type FormEvent } from "react";
 import {
   ArrowRight,
   BrainCircuit,
-  CheckCircle2,
   Lightbulb,
   RadioTower,
   Send,
   ShieldAlert,
   Sparkles,
   TrendingUp,
-  WandSparkles,
 } from "lucide-react";
 import type { IntelligenceSignal } from "@/lib/types";
 import { normalizeSearchText } from "@/lib/intelligence/normalization";
