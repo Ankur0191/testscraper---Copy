@@ -403,7 +403,7 @@ export default function CommandCentreDashboard({
 
   const comparisonCurrent = comparison?.current ?? intelligence;
   const comparisonPrevious = comparison?.previous ?? [];
-  const hasGrowthBaseline = Boolean(comparison?.hasBaseline);
+  const hasGrowthBaseline = Boolean(comparison?.hasBaseline && comparisonPrevious.length > 0);
   const signalGrowth = growthFromCounts(intelligence.length, comparisonPrevious.length, hasGrowthBaseline);
   const currentCategories = new Set(comparisonCurrent.map((signal) => normalizeSignalType(signal.type, signal.category, signal.pillar) || "Other"));
   const previousCategories = new Set(comparisonPrevious.map((signal) => normalizeSignalType(signal.type, signal.category, signal.pillar) || "Other"));
