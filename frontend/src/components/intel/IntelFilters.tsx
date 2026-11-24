@@ -75,14 +75,14 @@ function FilterDropdown({ label, options, activeValues, onChange }: FilterDropdo
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "inline-flex items-center gap-2 justify-center rounded-lg border px-3.5 py-1.5 text-[12px] font-bold shadow-sm transition-colors",
+          "inline-flex items-center gap-1.5 justify-center rounded-lg border px-3 py-1.5 text-[11px] font-bold shadow-sm transition-colors",
           isActive
             ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/5 text-[var(--color-brand-primary)]"
             : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
         )}
       >
         <span className="text-gray-400 font-semibold">{label}:</span>
-        <span className="truncate max-w-[100px]">{getDisplayText()}</span>
+        <span className="truncate max-w-[92px]">{getDisplayText()}</span>
         <motion.div
           animate={{ rotate: isOpen ? 180 : 0 }}
           transition={{ duration: 0.2 }}
@@ -170,7 +170,7 @@ export default function IntelFilters({
 
   return (
     <div className="bg-white border-b border-gray-200 relative z-10 shadow-sm shrink-0">
-      <div className="px-4 lg:px-10 py-2.5 flex flex-nowrap items-center gap-3 overflow-x-auto scrollbar-hide">
+      <div className="px-3 sm:px-4 lg:px-5 py-2 flex flex-nowrap items-center gap-2 overflow-x-auto scrollbar-hide">
         <div className="flex items-center gap-1.5 text-gray-400 font-bold text-[12px] shrink-0 mr-1 uppercase tracking-wider">
           <Filter className="w-3.5 h-3.5" />
           <span>Filters</span>
