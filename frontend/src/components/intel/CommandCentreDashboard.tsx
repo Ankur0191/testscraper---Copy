@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Activity,
   ArrowRight,
+  ArrowUpRight,
   BarChart3,
   Building2,
   BriefcaseBusiness,
