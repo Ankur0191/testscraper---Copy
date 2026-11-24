@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Nunito, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import Script from "next/script";
+import { WORKSPACE_THEME_IDS } from "@/lib/workspace/settings";
 
 const nunito = Nunito({
   variable: "--font-nunito",
@@ -13,6 +15,23 @@ const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
+
+const themeInitScript = `(() => {
+  try {
+    const allowedThemes = ${JSON.stringify(WORKSPACE_THEME_IDS)};
+    let selectedTheme = window.localStorage.getItem("rivalmap:workspace-theme");
+    const cachedSettings = window.localStorage.getItem("rivalmap:workspace-settings-cache");
+    if (cachedSettings) {
+      try {
+        const parsed = JSON.parse(cachedSettings);
+        if (parsed && allowedThemes.includes(parsed.theme)) selectedTheme = parsed.theme;
+      } catch {}
+    }
+    if (allowedThemes.includes(selectedTheme)) {
+      document.documentElement.dataset.theme = selectedTheme;
+    }
+  } catch {}
+})();`;
 
 export const metadata: Metadata = {
   title: "RivalMap | Intel",
@@ -29,8 +48,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${nunito.variable} ${spaceGrotesk.variable}`}>
+    <html lang="en" className={`${nunito.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
       <body className="antialiased font-sans">
+        <Script id="rivalmap-theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {children}
       </body>
     </html>

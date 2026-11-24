@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import type { ServerUser } from "@/lib/auth/types";
 import { getInitials } from "@/lib/auth/types";
 import { NotificationBell } from "@/components/notifications/NotificationCenter";
+import WorkspaceThemeSwitcher from "./WorkspaceThemeSwitcher";
 import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
 
 const QUICK_LINKS = [
@@ -35,6 +36,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const matchingCompetitors = useMemo(() => {
@@ -51,6 +53,18 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
       `${item.label} ${item.keywords}`.toLowerCase().includes(normalizedQuery)
     ).slice(0, 4);
   }, [normalizedQuery]);
+
+  useEffect(() => {
+    const handleSearchShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+        window.requestAnimationFrame(() => searchInputRef.current?.focus());
+      }
+    };
+    window.addEventListener("keydown", handleSearchShortcut);
+    return () => window.removeEventListener("keydown", handleSearchShortcut);
+  }, []);
 
   useEffect(() => {
     const syncSearch = (event: Event) => {
@@ -129,6 +143,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
             <Search className="h-[18px] w-[18px] text-gray-400 group-focus-within:text-[var(--color-brand-primary)] transition-colors" />
           </div>
           <input
+            ref={searchInputRef}
             type="search"
             value={searchQuery}
             onFocus={() => setSearchOpen(true)}
@@ -204,6 +219,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
 
         <div className="h-6 w-px bg-gray-200 hidden sm:block mx-1"></div>
 
+        <WorkspaceThemeSwitcher />
         <NotificationBell />
         <div className="relative hidden sm:block">
           <button type="button" onClick={() => setHelpOpen((open) => !open)} aria-label="Open help and navigation menu" aria-expanded={helpOpen} className="p-2 rounded-full text-gray-400 hover:text-gray-900 hover:bg-gray-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">

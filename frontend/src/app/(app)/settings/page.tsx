@@ -161,14 +161,14 @@ export default function WorkspaceSettingsPage() {
           <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-extrabold text-amber-900">Demo workspace preferences</p>
-            <p className="mt-0.5 text-[10px] leading-relaxed text-amber-800">These settings are saved in this browser for the demo. Workspace-wide database persistence and role-based editing are not connected to this screen yet.</p>
+            <p className="mt-0.5 text-[10px] leading-relaxed text-amber-800">These demo preferences are stored in this browser. Theme selection applies immediately; cross-device profile sync and role-based editing are not connected to this screen yet.</p>
           </div>
           {saved && <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[9px] font-extrabold text-emerald-700"><Check className="h-3 w-3" /> Saved{savedAt ? ` · ${savedAt}` : ""}</span>}
         </div>
 
         <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-sm sm:p-6">
-          <SectionHeading icon={Palette} eyebrow="Appearance" title="Choose a workspace theme" description="Preview four restrained light themes. Your selection carries across the Demo workspace in this browser." />
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <SectionHeading icon={Palette} eyebrow="Appearance" title="Choose a workspace theme" description="Choose a visual system for the same workspace. Theme changes apply immediately and are remembered in this browser; your data and navigation stay unchanged." />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {WORKSPACE_THEMES.map((theme) => {
               const active = settings.theme === theme.id;
               return (
@@ -197,7 +197,7 @@ export default function WorkspaceSettingsPage() {
               );
             })}
           </div>
-          <p className="mt-3 text-[10px] text-slate-400">Current preview: {selectedTheme.name}. Save preferences to keep the choice in this browser.</p>
+          <p className="mt-3 text-[10px] text-slate-400">Current preview: {selectedTheme.name}. Theme changes are applied immediately and remembered in this browser.</p>
         </section>
 
         <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-sm sm:p-6">
