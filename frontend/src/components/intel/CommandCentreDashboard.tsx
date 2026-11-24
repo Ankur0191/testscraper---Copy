@@ -143,22 +143,22 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
   meaning?: string;
 }) {
   const content = (
-    <div className="relative flex min-h-[100px] items-center gap-3 overflow-hidden">
+    <div className="relative flex min-h-[76px] items-center gap-2.5 overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-7 -top-8 h-24 w-24 rounded-full blur-2xl opacity-40"
         style={{ background: accent }}
       />
       <span
-        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border"
+        className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] border"
         style={{ color: accent, borderColor: `color-mix(in srgb, ${accent} 26%, var(--border))`, background: `color-mix(in srgb, ${accent} 11%, var(--surface))` }}
       >
-        <Icon className="h-[19px] w-[19px]" strokeWidth={2.2} />
+        <Icon className="h-[17px] w-[17px]" strokeWidth={2.2} />
       </span>
       <div className="relative min-w-0 flex-1">
         <p className="truncate text-[10px] font-extrabold tracking-tight text-[var(--text-secondary)]">{label}</p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <p className="font-display text-[27px] font-black leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)]">{value}</p>
+          <p className="font-display text-[24px] font-black leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)]">{value}</p>
           {trendLabel && (
             <span
               title={meaning || "Compared with the immediately preceding equal-length period"}
@@ -169,13 +169,13 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
             </span>
           )}
         </div>
-        <p className="mt-1 truncate text-[9px] leading-relaxed text-[var(--text-muted)]">{detail}</p>
+        <p className="mt-0.5 truncate text-[8px] leading-relaxed text-[var(--text-muted)]">{detail}</p>
       </div>
       {onClick && <ArrowUpRight className="relative h-4 w-4 shrink-0 text-[var(--text-muted)] transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" />}
     </div>
   );
 
-  const className = "group relative min-w-0 overflow-hidden rounded-[19px] border border-[var(--border)] border-t-[3px] bg-[var(--surface)] px-3.5 py-3 shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+  const className = "group relative min-w-0 overflow-hidden rounded-[19px] border border-[var(--border)] border-t-[3px] bg-[var(--surface)] px-3 py-2 shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
   return onClick ? (
     <button type="button" onClick={onClick} className={className} style={{ borderTopColor: accent }}>{content}</button>
   ) : (
@@ -475,18 +475,18 @@ export default function CommandCentreDashboard({
   const topRecentSignals = recentSignals.slice(0, 4);
 
   return (
-    <div className="min-h-full bg-[var(--background)] px-3 py-3 sm:px-4 lg:px-5">
-      <div className="mx-auto max-w-[1760px] space-y-3">
-        <header className="flex flex-col gap-3 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--card-shadow)] lg:flex-row lg:items-center lg:justify-between">
+    <div className="min-h-full bg-[var(--background)] px-3 py-2 sm:px-4 lg:px-5">
+      <div className="mx-auto max-w-[1760px] space-y-2.5">
+        <header className="flex flex-col gap-2 rounded-[18px] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 shadow-[var(--card-shadow)] lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.2em] text-[var(--accent)]">
               <span className={`h-2 w-2 rounded-full ${loading ? "animate-pulse bg-[var(--warning)]" : refreshError ? "bg-[var(--warning)]" : "bg-[var(--positive)]"}`} />
               Executive intelligence
             </p>
-            <h1 className="mt-1 font-display text-[clamp(24px,2.3vw,34px)] font-black leading-[1.05] tracking-[-0.05em] text-[var(--text-primary)]">
+            <h1 className="mt-1 font-display text-[clamp(22px,2.1vw,30px)] font-black leading-[1.05] tracking-[-0.05em] text-[var(--text-primary)]">
               The Advantage of <span className="text-[var(--accent)]">Knowing More</span>
             </h1>
-            <p className="mt-1 text-[11px] text-[var(--text-secondary)]">What changed, why it matters, and where to act next.</p>
+            <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">What changed, why it matters, and where to act next.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1">
@@ -533,12 +533,12 @@ export default function CommandCentreDashboard({
           </div>
         )}
 
-        <section className="space-y-1.5">
+        <section className="space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <h2 className="text-[10px] font-black uppercase tracking-[0.17em] text-[var(--text-secondary)]">Executive snapshot</h2>
             <span className="text-[9px] font-medium text-[var(--text-muted)]">{intelligence.length.toLocaleString()} matching records · {trackedCompetitorCount} tracked competitors · {geographyCount} markets</span>
           </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 2xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {metricCards.map((metric) => (
               <MetricCard key={metric.label} {...metric} />
             ))}
