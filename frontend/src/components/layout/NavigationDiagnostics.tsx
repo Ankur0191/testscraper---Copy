@@ -159,7 +159,13 @@ export default function NavigationDiagnostics() {
     const handlePopState = () => addEntry("POPSTATE", { href: window.location.href });
     const handleHashChange = () => addEntry("HASH_CHANGE", { href: window.location.href });
 
+    const handleNavigationDiagnostic = (event: Event) => {
+      const custom = event as CustomEvent<{ type?: string; details?: Record<string, unknown> }>;
+      addEntry(custom.detail?.type || "NAVIGATION_DIAGNOSTIC", custom.detail?.details || {});
+    };
+
     document.addEventListener("click", handleClick, true);
+    window.addEventListener("rivalmap:navigation-debug", handleNavigationDiagnostic);
     window.addEventListener("error", handleError);
     window.addEventListener("unhandledrejection", handleRejection);
     window.addEventListener("popstate", handlePopState);
@@ -200,6 +206,7 @@ export default function NavigationDiagnostics() {
 
     return () => {
       document.removeEventListener("click", handleClick, true);
+      window.removeEventListener("rivalmap:navigation-debug", handleNavigationDiagnostic);
       window.removeEventListener("error", handleError);
       window.removeEventListener("unhandledrejection", handleRejection);
       window.removeEventListener("popstate", handlePopState);
