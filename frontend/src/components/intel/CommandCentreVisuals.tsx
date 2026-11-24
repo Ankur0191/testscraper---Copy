@@ -45,7 +45,7 @@ function PanelHeader({ eyebrow, title, detail, action }: {
   );
 }
 
-function SignalActivityChart({ intelligence }: { intelligence: IntelligenceSignal[] }) {
+function SignalActivityChart({ intelligence, onOpenExplorer }: { intelligence: IntelligenceSignal[]; onOpenExplorer: () => void }) {
   const buckets = useMemo(() => {
     const dated = intelligence
       .map((signal) => parseSignalDate(signal.source?.publishedAt) ?? parseSignalDate(signal.date))
@@ -265,7 +265,7 @@ export default function CommandCentreVisuals(props: Props) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,.85fr)]">
-        <SignalActivityChart intelligence={props.intelligence} />
+        <SignalActivityChart intelligence={props.intelligence} onOpenExplorer={props.onOpenExplorer} />
         <SignalMixChart themeCounts={props.themeCounts} total={props.intelligence.length} onSelectSignal={props.onSelectSignal} />
       </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
