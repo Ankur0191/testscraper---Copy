@@ -3,10 +3,10 @@
 import { useMemo } from "react";
 import { Activity, ArrowUpRight, BarChart3, Globe2, PieChart } from "lucide-react";
 import type { IntelligenceSignal } from "@/lib/types";
-import { normalizeSignalType, parseSignalDate } from "@/lib/intelligence/normalization";
+import { parseSignalDate } from "@/lib/intelligence/normalization";
 
 type CountEntry = [string, number];
-type CompetitorEntry = { slug: string; name: string; signalCount: number; isPrimary?: boolean };
+type CompetitorEntry = { slug: string; name: string; signalCount: number; isPrimary?: boolean; growthLabel?: string | null; growthPositive?: boolean | null };
 
 type Props = {
   intelligence: IntelligenceSignal[];
@@ -243,14 +243,14 @@ function GeographicPulse({ geographyCounts, onSelectGeography }: {
   return (
     <section className="relative overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--card-shadow)] sm:p-6">
       <PanelHeader eyebrow="Market footprint" title="Geographic activity" detail="Recorded signal volume across reported geographies." action={<Globe2 className="h-5 w-5 text-[var(--accent)]" />} />
-      <div className="mt-5 grid grid-cols-2 gap-3">
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
         {geographyCounts.length ? geographyCounts.slice(0, 6).map(([name, count], index) => (
-          <button key={name} type="button" onClick={() => onSelectGeography(name)} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]/40">
+          <button key={name} type="button" onClick={() => onSelectGeography(name)} className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-muted)] p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]/40">
             <span className="flex items-center justify-between gap-2">
               <span className="truncate text-[10px] font-bold text-[var(--text-secondary)]">{name}</span>
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />
             </span>
-            <span className="mt-2 block text-[21px] font-black leading-none tabular-nums text-[var(--text-primary)]">{count}</span>
+            <span className="mt-1.5 block text-[19px] font-black leading-none tabular-nums text-[var(--text-primary)]">{count}</span>
             <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
               <span className="block h-full rounded-full" style={{ width: `${Math.max(3, (count / max) * 100)}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} />
             </span>
@@ -263,12 +263,16 @@ function GeographicPulse({ geographyCounts, onSelectGeography }: {
 
 export default function CommandCentreVisuals(props: Props) {
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,.85fr)]">
-        <SignalActivityChart intelligence={props.intelligence} onOpenExplorer={props.onOpenExplorer} />
-        <SignalMixChart themeCounts={props.themeCounts} total={props.intelligence.length} onSelectSignal={props.onSelectSignal} />
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-7">
+          <SignalActivityChart intelligence={props.intelligence} onOpenExplorer={props.onOpenExplorer} />
+        </div>
+        <div className="min-w-0 lg:col-span-5">
+          <SignalMixChart themeCounts={props.themeCounts} total={props.intelligence.length} onSelectSignal={props.onSelectSignal} />
+        </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <CompetitivePulse competitorRows={props.competitorRows} onSelectCompetitor={props.onSelectCompetitor} />
         <GeographicPulse geographyCounts={props.geographyCounts} onSelectGeography={props.onSelectGeography} />
       </div>

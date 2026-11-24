@@ -477,6 +477,8 @@ export default function IntelPage() {
     return (
       <CommandCentreDashboard
         intelligence={filteredIntelligence}
+        allIntelligence={allSignals}
+        dateBasis={dateBasis}
         feedIntelligence={feedIntelligence}
         competitors={trackedCompetitors}
         trackedCompetitorCount={trackedCompetitorCount}
