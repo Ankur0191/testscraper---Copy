@@ -145,7 +145,7 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
   trendPositive?: boolean | null;
 }) {
   const content = (
-    <div className="relative flex min-h-[126px] flex-col justify-between overflow-hidden">
+    <div className="relative flex min-h-[92px] flex-col justify-between overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-7 -top-8 h-24 w-24 rounded-full blur-2xl opacity-40"
@@ -153,10 +153,10 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
       />
       <div className="relative flex items-start justify-between gap-3">
         <span
-          className="flex h-10 w-10 items-center justify-center rounded-[14px] border"
+          className="flex h-8 w-8 items-center justify-center rounded-[11px] border"
           style={{ color: accent, borderColor: `color-mix(in srgb, ${accent} 26%, var(--border))`, background: `color-mix(in srgb, ${accent} 11%, var(--surface))` }}
         >
-          <Icon className="h-[19px] w-[19px]" strokeWidth={2.2} />
+          <Icon className="h-4 w-4" strokeWidth={2.2} />
         </span>
         {trendLabel ? (
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-black tabular-nums ${trendPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>
@@ -172,9 +172,9 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
         )}
       </div>
       <div className="relative mt-4">
-        <p className="font-display text-[30px] font-black leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)]">{value}</p>
-        <p className="mt-2 text-[11px] font-extrabold tracking-tight text-[var(--text-primary)]">{label}</p>
-        <p className="mt-1 text-[10px] leading-relaxed text-[var(--text-secondary)]">{detail}</p>
+        <p className="font-display text-[24px] font-black leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)]">{value}</p>
+        <p className="mt-1.5 text-[10px] font-extrabold tracking-tight text-[var(--text-primary)]">{label}</p>
+        <p className="mt-0.5 line-clamp-1 text-[9px] leading-relaxed text-[var(--text-secondary)]">{detail}</p>
       </div>
     </div>
   );
@@ -194,7 +194,7 @@ function IntelligenceOrbit({ signalCount, competitorCount, leadCategory, marketC
   marketCount: number;
 }) {
   return (
-    <div className="relative mx-auto h-[205px] w-full max-w-[560px] lg:ml-auto lg:mr-0 lg:h-[248px]">
+    <div className="relative mx-auto h-[142px] w-full max-w-[500px] lg:ml-auto lg:mr-0 lg:h-[154px]">
       <svg viewBox="0 0 560 260" className="absolute inset-0 h-full w-full" aria-hidden="true">
         <defs>
           <linearGradient id="rm-mountain-back" x1="0" x2="1" y1="0" y2="1">
@@ -458,8 +458,8 @@ export default function CommandCentreDashboard({
   const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
 
   return (
-    <div className="min-h-full bg-[var(--background)] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
-      <div className="mx-auto max-w-[1720px] space-y-4">
+    <div className="min-h-full bg-[var(--background)] px-3 py-3 sm:px-4 lg:px-5 lg:py-3">
+      <div className="mx-auto max-w-[1720px] space-y-3">
         <section
           className="relative isolate overflow-hidden rounded-[28px] border border-white/10 shadow-[0_22px_60px_rgba(20,31,56,.18)]"
           style={{
@@ -471,8 +471,8 @@ export default function CommandCentreDashboard({
           }} />
           <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-28 h-72 w-72 rounded-full border border-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -left-14 -top-20 h-52 w-52 rounded-full border border-white/10" />
-          <div className="relative grid items-center gap-2 px-5 py-6 sm:px-7 lg:min-h-[268px] lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)] lg:px-9 lg:py-5">
-            <div className="min-w-0 py-1">
+          <div className="relative grid items-center gap-1 px-4 py-3 sm:px-5 lg:min-h-[158px] lg:grid-cols-[minmax(0,1.18fr)_minmax(280px,.82fr)] lg:px-6 lg:py-3">
+            <div className="min-w-0 py-0.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.2em] text-white backdrop-blur-sm">
                   <span className={`h-1.5 w-1.5 rounded-full ${loading ? "animate-pulse bg-amber-300" : refreshError ? "bg-amber-300" : "bg-emerald-300"}`} />
@@ -486,11 +486,11 @@ export default function CommandCentreDashboard({
                 The Advantage of
                 <span className="mt-1 block text-white/75">Knowing More.</span>
               </h1>
-              <p className="mt-4 max-w-[560px] text-[13px] leading-[1.7] text-white/75 sm:text-[14px]">
+              <p className="mt-2 max-w-[680px] text-[11px] leading-[1.5] text-white/75 sm:text-[12px]">
                 See the movements shaping your competitive landscape. Connect market signals, competitor activity and strategic context in one place.
               </p>
-              <div className="mt-5 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-[10px] font-bold text-white/90 backdrop-blur-sm">
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[9px] font-bold text-white/90 backdrop-blur-sm">
                   <CalendarClock className="h-3.5 w-3.5 text-white/65" />
                   {filters.time || "Last 90 Days"}
                 </span>
@@ -505,8 +505,8 @@ export default function CommandCentreDashboard({
                   </span>
                 )}
               </div>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[11px] font-black text-slate-900 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+              <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                <button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-2 rounded-lg bg-white px-3.5 py-2 text-[10px] font-black text-slate-900 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                   Explore intelligence <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-white/65">
@@ -519,17 +519,17 @@ export default function CommandCentreDashboard({
               <IntelligenceOrbit signalCount={intelligence.length} competitorCount={trackedCompetitorCount} leadCategory={themeCounts[0]?.[0] || "Signal landscape"} marketCount={geographyCount} />
             </div>
           </div>
-          <div className="relative flex items-center justify-between border-t border-white/10 bg-black/10 px-5 py-2.5 sm:px-7 lg:px-9">
+          <div className="relative flex items-center justify-between border-t border-white/10 bg-black/10 px-4 py-1.5 sm:px-5 lg:px-6">
             <span className="text-[9px] font-bold uppercase tracking-[0.19em] text-white/55">RivalMap · Intelligence across 12 pillars</span>
             <span className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.13em] text-white/70"><Target className="h-3.5 w-3.5" /> Strategic clarity</span>
           </div>
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 shadow-[var(--card-shadow)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 shadow-[var(--card-shadow)]">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             {TIME_FILTERS.map((time) => (
               <button key={time} type="button" onClick={() => onTimeFilterChange(time)} aria-pressed={(filters.time || "Last 90 Days") === time}
-                className={`rounded-lg px-3 py-2 text-[10px] font-extrabold transition ${(filters.time || "Last 90 Days") === time ? "bg-[var(--accent)] text-white shadow-sm" : "text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"}`}>
+                className={`rounded-lg px-2.5 py-1.5 text-[9px] font-extrabold transition ${(filters.time || "Last 90 Days") === time ? "bg-[var(--accent)] text-white shadow-sm" : "text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"}`}>
                 {time.replace("Last ", "")}
               </button>
             ))}
@@ -579,7 +579,7 @@ export default function CommandCentreDashboard({
           </div>
         </section>
 
-        <div className="grid grid-cols-1 items-stretch gap-4 2xl:grid-cols-[minmax(0,1fr)_318px]">
+        <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
           <CommandCentreVisuals
             intelligence={intelligence}
             themeCounts={themeCounts}
@@ -613,7 +613,7 @@ export default function CommandCentreDashboard({
               action={<button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--accent)] hover:underline">View explorer <ArrowRight className="h-3 w-3" /></button>}
             />
             {recentSignals.length > 0 ? (
-              <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 2xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 xl:grid-cols-4">
                 {recentSignals.slice(0, 4).map((signal, index) => {
                   const type = normalizeSignalType(signal.type, signal.category, signal.pillar) || "Signal";
                   const accent = chartColors[index % chartColors.length];
@@ -622,7 +622,7 @@ export default function CommandCentreDashboard({
                       key={signal.id}
                       type="button"
                       onClick={() => { onSelectCompetitor(signal.company.name, signal.type); onOpenExplorer(); }}
-                      className="group min-w-0 rounded-[17px] border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]/45 hover:bg-[var(--surface)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                      className="group min-w-0 rounded-[15px] border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]/45 hover:bg-[var(--surface)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex max-w-[68%] items-center gap-1.5 truncate rounded-full px-2 py-1 text-[8px] font-black" style={{ color: accent, background: `color-mix(in srgb, ${accent} 12%, var(--surface))` }}>
