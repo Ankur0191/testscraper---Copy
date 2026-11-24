@@ -128,7 +128,6 @@ export default function ExecutiveCopilot({
   themeCounts,
   competitorRows,
   geographyCounts,
-  onSelectSignal,
   onSelectCompetitor,
   onOpenExplorer,
 }: Props) {
