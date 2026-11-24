@@ -128,7 +128,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
   }
 
   return (
-    <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 lg:px-8 z-10 shrink-0">
+    <header className="relative z-50 h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 lg:px-8 shrink-0">
       <div className="flex items-center gap-4 flex-1">
         <button
           onClick={toggleSidebar}
