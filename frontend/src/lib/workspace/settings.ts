@@ -1,11 +1,18 @@
 export const WORKSPACE_THEMES = [
-  { id: "ocean", name: "Ocean", description: "Clear blue accents with a crisp executive canvas.", accent: "#3478D4", accentSoft: "#EAF3FF", preview: ["#F7FAFF", "#3478D4", "#DCEAFF"] },
-  { id: "sage", name: "Sage", description: "Calm green accents for a measured operating view.", accent: "#39856C", accentSoft: "#E8F5EF", preview: ["#F7FBF8", "#39856C", "#DDEFE5"] },
-  { id: "coral", name: "Coral", description: "Warm terracotta accents for a distinct workspace.", accent: "#C46652", accentSoft: "#FBECE7", preview: ["#FFFAF7", "#C46652", "#F6DFD6"] },
-  { id: "violet", name: "Violet", description: "A restrained purple accent on a cool light canvas.", accent: "#7959B6", accentSoft: "#F0EBFA", preview: ["#FAF9FE", "#7959B6", "#E9E1F7"] },
+  { id: "executive-light", name: "Executive Light", description: "Premium, calm and presentation-ready.", mode: "light", accent: "#5B46D6", accentSoft: "#EEEAFE", surface: "#FFFFFF", preview: ["#F4F6FB", "#5B46D6", "#E1E6EF"] },
+  { id: "midnight", name: "Midnight Intelligence", description: "Focused dark workspace for long research sessions.", mode: "dark", accent: "#A18BFF", accentSoft: "#282143", surface: "#131D30", preview: ["#0A1020", "#A18BFF", "#2A3A52"] },
+  { id: "blue-horizon", name: "Blue Horizon", description: "Crisp blue enterprise styling with clear data contrast.", mode: "light", accent: "#1769B2", accentSoft: "#E5F1FC", surface: "#FFFFFF", preview: ["#F0F6FC", "#1769B2", "#D8E4F0"] },
+  { id: "editorial", name: "Editorial", description: "Warm, understated and boardroom-friendly.", mode: "light", accent: "#8B6541", accentSoft: "#F3E9DC", surface: "#FFFCF6", preview: ["#F5F1E9", "#8B6541", "#E4DACE"] },
+  { id: "intelligence-glass", name: "Intelligence Glass", description: "Soft translucent surfaces with restrained depth.", mode: "glass", accent: "#555BD6", accentSoft: "#E9EAFE", surface: "rgba(255,255,255,.78)", preview: ["#EDF2FB", "#555BD6", "rgba(148,163,184,.34)"] },
+  { id: "high-contrast", name: "High Contrast", description: "Strong text, borders and status distinction.", mode: "light", accent: "#003DB8", accentSoft: "#E8F0FF", surface: "#FFFFFF", preview: ["#FFFFFF", "#003DB8", "#98A2B3"] },
+  { id: "ocean", name: "Ocean", description: "Clear blue accents with a crisp executive canvas.", mode: "light", accent: "#3478D4", accentSoft: "#EAF3FF", surface: "#FFFFFF", preview: ["#F7FAFF", "#3478D4", "#E2E8F0"] },
+  { id: "sage", name: "Sage", description: "Calm green accents for a measured operating view.", mode: "light", accent: "#39856C", accentSoft: "#E8F5EF", surface: "#FFFFFF", preview: ["#F7FBF8", "#39856C", "#E2EBE5"] },
+  { id: "coral", name: "Coral", description: "Warm terracotta accents for a distinct workspace.", mode: "light", accent: "#C46652", accentSoft: "#FBECE7", surface: "#FFFFFF", preview: ["#FFFAF7", "#C46652", "#EFE2DC"] },
+  { id: "violet", name: "Violet", description: "A restrained purple accent on a cool light canvas.", mode: "light", accent: "#7959B6", accentSoft: "#F0EBFA", surface: "#FFFFFF", preview: ["#FAF9FE", "#7959B6", "#E9E5F0"] },
 ] as const;
 
 export type WorkspaceThemeId = (typeof WORKSPACE_THEMES)[number]["id"];
+export const WORKSPACE_THEME_IDS = WORKSPACE_THEMES.map((theme) => theme.id);
 export type PriorityLevel = "critical" | "high" | "normal" | "low";
 
 export const SERVICE_LINES = [
@@ -58,7 +65,7 @@ export type WorkspaceSettings = {
 };
 
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
-  theme: "ocean",
+  theme: "executive-light",
   serviceLines: SERVICE_LINES.map((item) => item.id),
   geographies: GEOGRAPHIES.map((item) => item.id),
   prioritySettings: {
@@ -123,11 +130,31 @@ export function normalizeWorkspaceSettings(value: unknown): WorkspaceSettings {
 export function applyWorkspaceTheme(theme: WorkspaceThemeId, persist = true) {
   if (typeof document === "undefined") return;
   document.documentElement.dataset.theme = theme;
-  if (persist && typeof window !== "undefined") {
+
+  if (typeof window === "undefined") return;
+
+  if (persist) {
     try {
       window.localStorage.setItem("rivalmap:workspace-theme", theme);
+
+      // Keep the theme in sync with the combined workspace cache so the
+      // startup synchronizer cannot restore a stale selection.
+      const cacheKey = "rivalmap:workspace-settings-cache";
+      const cached = window.localStorage.getItem(cacheKey);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            window.localStorage.setItem(cacheKey, JSON.stringify({ ...parsed, theme }));
+          }
+        } catch {
+          // Preserve the independent theme preference if the settings cache is malformed.
+        }
+      }
     } catch {
-      // Keep the theme active for this session when browser storage is unavailable.
+      // The active theme remains applied for this session if storage is unavailable.
     }
   }
+
+  window.dispatchEvent(new CustomEvent("rivalmap:workspace-theme-change", { detail: theme }));
 }
