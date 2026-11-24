@@ -519,26 +519,19 @@ export default function CommandCentreDashboard({
               <IntelligenceOrbit signalCount={intelligence.length} competitorCount={trackedCompetitorCount} leadCategory={themeCounts[0]?.[0] || "Signal landscape"} marketCount={geographyCount} />
             </div>
           </div>
-          <div className="relative flex items-center justify-between border-t border-white/10 bg-black/10 px-4 py-1.5 sm:px-5 lg:px-6">
-            <span className="text-[9px] font-bold uppercase tracking-[0.19em] text-white/55">RivalMap · Intelligence across 12 pillars</span>
-            <span className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.13em] text-white/70"><Target className="h-3.5 w-3.5" /> Strategic clarity</span>
+          <div className="relative flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-black/10 px-4 py-1.5 sm:px-5 lg:px-6">
+            <span className="hidden text-[8px] font-black uppercase tracking-[0.16em] text-white/50 sm:inline">RivalMap · 12 pillars</span>
+            <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/10 bg-black/10 p-0.5" aria-label="Dashboard date range">
+              {TIME_FILTERS.map((time) => (
+                <button key={time} type="button" onClick={() => onTimeFilterChange(time)} aria-pressed={(filters.time || "Last 90 Days") === time}
+                  className={`rounded-md px-2.5 py-1 text-[8px] font-extrabold transition ${(filters.time || "Last 90 Days") === time ? "bg-white text-slate-900 shadow-sm" : "text-white/70 hover:bg-white/10 hover:text-white"}`}>
+                  {time.replace("Last ", "")}
+                </button>
+              ))}
+            </div>
+            <span className="hidden items-center gap-1.5 text-[8px] font-extrabold uppercase tracking-[0.12em] text-white/60 md:inline-flex"><Target className="h-3 w-3" /> Strategic clarity</span>
           </div>
         </section>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 shadow-[var(--card-shadow)]">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {TIME_FILTERS.map((time) => (
-              <button key={time} type="button" onClick={() => onTimeFilterChange(time)} aria-pressed={(filters.time || "Last 90 Days") === time}
-                className={`rounded-lg px-2.5 py-1.5 text-[9px] font-extrabold transition ${(filters.time || "Last 90 Days") === time ? "bg-[var(--accent)] text-white shadow-sm" : "text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"}`}>
-                {time.replace("Last ", "")}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            {activeFilterCount > 0 && <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[9px] font-extrabold text-[var(--accent-strong)]">{activeFilterCount} active filters</span>}
-            <span className="hidden text-[10px] font-semibold text-[var(--text-muted)] sm:inline">Filter the entire workspace</span>
-          </div>
-        </div>
 
         {filters.time === "Custom" && (
           <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
