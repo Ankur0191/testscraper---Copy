@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   Users,
@@ -88,6 +88,15 @@ function getActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function emitNavigationDebug(type: string, details: Record<string, unknown>) {
+  try {
+    if (window.localStorage.getItem("rivalmap:nav-debug") !== "1") return;
+    window.dispatchEvent(new CustomEvent("rivalmap:navigation-debug", { detail: { type, details } }));
+  } catch {
+    // Diagnostics must never interfere with navigation.
+  }
+}
+
 function NavItem({
   item,
   isCollapsed,
@@ -108,23 +117,72 @@ function NavItem({
   onNavigate?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const isActive = getActive(pathname, item.href);
 
+  const handleNavigation = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (isEditing) {
+      event.preventDefault();
+      return;
+    }
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+    event.preventDefault();
+    onNavigate?.(event);
+    if (typeof window === "undefined" || pathname === item.href) return;
+
+    const startedAt = performance.now();
+    const startingPath = window.location.pathname;
+    emitNavigationDebug("ROUTER_PUSH_ATTEMPT", {
+      label: item.name, href: item.href, pathname, startingPath, mode: "client-router",
+    });
+
+    try {
+      router.push(item.href);
+    } catch (error) {
+      emitNavigationDebug("ROUTER_PUSH_THROW", {
+        label: item.name, href: item.href,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      window.location.assign(item.href);
+      return;
+    }
+
+    // If the client router does not update the URL, use the browser's native
+    // navigation. This keeps a broken soft-navigation from becoming a dead click.
+    window.setTimeout(() => {
+      if (window.location.pathname === startingPath) {
+        emitNavigationDebug("ROUTER_PUSH_STALLED_FALLBACK", {
+          label: item.name, href: item.href, currentPath: window.location.pathname,
+          elapsedMs: Math.round(performance.now() - startedAt), action: "window.location.assign",
+        });
+        window.location.assign(item.href);
+      }
+    }, 900);
+  };
+
+  const prefetchRoute = () => {
+    if (isEditing) return;
+    try {
+      router.prefetch(item.href);
+      emitNavigationDebug("ROUTE_PREFETCH_REQUESTED", { label: item.name, href: item.href });
+    } catch (error) {
+      emitNavigationDebug("ROUTE_PREFETCH_FAILED", {
+        label: item.name, href: item.href,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
   return (
-    <Link
+    <a
       href={isEditing ? "#" : item.href}
       data-rm-nav-item={item.name}
       data-rm-nav-href={item.href}
       data-rm-nav-editing={isEditing ? "true" : "false"}
-      prefetch={!isEditing}
-      onClick={(event) => {
-        if (isEditing) {
-          event.preventDefault();
-          return;
-        }
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        onNavigate?.(event);
-      }}
+      onClick={handleNavigation}
+      onMouseEnter={prefetchRoute}
+      onFocus={prefetchRoute}
       title={!isEditing && isCollapsed ? item.name : undefined}
       draggable={draggable}
       onDragStart={onDragStart ? () => onDragStart() : undefined}
@@ -159,7 +217,7 @@ function NavItem({
       {!isCollapsed && (
         <span className="truncate text-[13px] font-semibold leading-none">{item.name}</span>
       )}
-    </Link>
+    </a>ink>
   );
 }
 
