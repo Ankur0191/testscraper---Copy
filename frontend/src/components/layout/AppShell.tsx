@@ -6,6 +6,7 @@ import Topbar from "./Topbar";
 import type { ServerUser } from "@/lib/auth/types";
 import { NotificationProvider } from "@/components/notifications/NotificationCenter";
 import WorkspaceThemeSync from "./WorkspaceThemeSync";
+import NavigationDiagnostics from "./NavigationDiagnostics";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -29,6 +30,7 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
   return (
     <NotificationProvider>
       <WorkspaceThemeSync />
+      <NavigationDiagnostics />
       <div className="flex h-screen w-full bg-[var(--color-background)] overflow-hidden">
         <Sidebar
           isCollapsed={isSidebarCollapsed}

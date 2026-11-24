@@ -113,6 +113,9 @@ function NavItem({
   return (
     <Link
       href={isEditing ? "#" : item.href}
+      data-rm-nav-item={item.name}
+      data-rm-nav-href={item.href}
+      data-rm-nav-editing={isEditing ? "true" : "false"}
       prefetch={!isEditing}
       onClick={(event) => {
         if (isEditing) {
