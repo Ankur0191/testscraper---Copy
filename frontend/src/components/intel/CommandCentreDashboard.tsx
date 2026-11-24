@@ -470,7 +470,6 @@ export default function CommandCentreDashboard({
   const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
   const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
 
-  const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
   const periodLabelShort = (filters.time || "Last 90 Days").replace("Last ", "");
   const topRecentSignals = recentSignals.slice(0, 4);
 
