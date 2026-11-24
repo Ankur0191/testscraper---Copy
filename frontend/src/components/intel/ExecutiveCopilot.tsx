@@ -20,7 +20,8 @@ type CompetitorEntry = {
   slug: string;
   name: string;
   signalCount: number;
-  growthLabel?: string;
+  growthLabel?: string | null;
+  growthPositive?: boolean | null;
 };
 
 type CountEntry = [string, number];
