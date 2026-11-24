@@ -96,6 +96,7 @@ function NavItem({
   onDragStart,
   onDragOver,
   onDrop,
+  onNavigate,
 }: {
   item: { name: string; icon: React.ElementType; href: string };
   isCollapsed: boolean;
@@ -104,6 +105,7 @@ function NavItem({
   onDragStart?: () => void;
   onDragOver?: (event: React.DragEvent<HTMLAnchorElement>) => void;
   onDrop?: () => void;
+  onNavigate?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const pathname = usePathname();
   const isActive = getActive(pathname, item.href);
@@ -111,7 +113,15 @@ function NavItem({
   return (
     <Link
       href={isEditing ? "#" : item.href}
-      onClick={(event) => isEditing && event.preventDefault()}
+      prefetch={!isEditing}
+      onClick={(event) => {
+        if (isEditing) {
+          event.preventDefault();
+          return;
+        }
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        onNavigate?.(event);
+      }}
       title={!isEditing && isCollapsed ? item.name : undefined}
       draggable={draggable}
       onDragStart={onDragStart ? () => onDragStart() : undefined}
@@ -162,6 +172,15 @@ export default function Sidebar({
   mounted?: boolean;
 }) {
   const [accountOpen, setAccountOpen] = useState(false);
+
+  const handleNavigate = useCallback(() => {
+    setAccountOpen(false);
+    // On narrow screens the sidebar is a modal drawer. Close it immediately so
+    // the newly selected page is not left hidden behind the backdrop.
+    if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+      setIsCollapsed(true);
+    }
+  }, [setIsCollapsed]);
   const displayName = serverUser?.member?.profile.fullName ?? serverUser?.email ?? "—";
   const displayRole = serverUser?.member?.role?.trim() ?? "";
   const displayRoleLabel = displayRole ? displayRole.toUpperCase() : "WORKSPACE MEMBER";
@@ -262,13 +281,11 @@ export default function Sidebar({
         initial={false}
         animate={{
           width: isCollapsed ? W_COLLAPSED : W_EXPANDED,
-          x: 0,
         }}
         transition={{
-          type: "spring",
-          stiffness: 320,
-          damping: 32,
-          mass: 0.8,
+          type: "tween",
+          duration: 0.16,
+          ease: "easeOut",
         }}
         className={cn(
           "h-screen bg-[var(--sidebar)] text-[var(--sidebar-fg)] flex flex-col shrink-0 z-50 relative",
@@ -279,7 +296,7 @@ export default function Sidebar({
         )}
         style={{
           transitionProperty: 'transform',
-          transitionDuration: '0.35s',
+          transitionDuration: '0.18s',
           transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
@@ -328,7 +345,7 @@ export default function Sidebar({
 
           <div className="space-y-0.5">
             {WORKSPACE_ITEMS.map((item) => (
-              <NavItem key={item.id} item={item} isCollapsed={isCollapsed} />
+              <NavItem key={item.id} item={item} isCollapsed={isCollapsed} onNavigate={handleNavigate} />
             ))}
           </div>
         </section>
@@ -352,6 +369,7 @@ export default function Sidebar({
                   item={item}
                   isCollapsed={isCollapsed}
                   isEditing={isEditing}
+                  onNavigate={handleNavigate}
                   draggable={!isCollapsed && isEditing}
                   onDragStart={() => setDraggedId(item.id)}
                   onDragOver={(event) => {
@@ -446,7 +464,7 @@ export default function Sidebar({
               {displayRoleLabel}
             </p>
             <div className="mt-3 border-t border-[var(--sidebar-border)] pt-2">
-              <Link href="/team" onClick={() => setAccountOpen(false)} className="flex items-center justify-between rounded-lg px-2 py-2 text-[11px] font-bold text-[var(--sidebar-fg)] hover:bg-[var(--sidebar-hover-bg)]">
+              <Link href="/team" onClick={() => handleNavigate()} className="flex items-center justify-between rounded-lg px-2 py-2 text-[11px] font-bold text-[var(--sidebar-fg)] hover:bg-[var(--sidebar-hover-bg)]">
                 Manage workspace <ChevronRight className="h-3.5 w-3.5" />
               </Link>
               <button type="button" onClick={() => setAccountOpen(false)} className="mt-1 w-full rounded-lg px-2 py-2 text-left text-[10px] font-semibold text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover-bg)] hover:text-[var(--sidebar-fg)]">

@@ -16,14 +16,17 @@ export type { ServerUser } from "./types";
 export { getInitials } from "./types";
 
 export async function getServerUser(
-  tenantId: string | null
+  tenantIdInput: string | null | Promise<string | null>
 ): Promise<ServerUser | null> {
   try {
     const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
+    // Tenant lookup and auth verification are independent network reads.
+    // Resolve them concurrently to avoid adding their latencies together.
+    const [authResult, tenantId] = await Promise.all([
+      supabase.auth.getUser(),
+      Promise.resolve(tenantIdInput),
+    ]);
+    const { data: { user }, error } = authResult;
 
     if (error || !user) return null;
 

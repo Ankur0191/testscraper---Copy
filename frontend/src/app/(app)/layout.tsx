@@ -15,8 +15,11 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const tenant = await resolveTenant();
-  const serverUser = await getServerUser(tenant?.id ?? null);
+  const tenantPromise = resolveTenant();
+  const serverUserPromise = getServerUser(
+    tenantPromise.then((tenant) => tenant?.id ?? null)
+  );
+  const [tenant, serverUser] = await Promise.all([tenantPromise, serverUserPromise]);
 
   return (
     <OrgProvider
