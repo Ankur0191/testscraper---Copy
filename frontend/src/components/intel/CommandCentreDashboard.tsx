@@ -23,6 +23,8 @@ import {
   Layers3,
   RadioTower,
   ShieldAlert,
+  Sparkles,
+  Target,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +32,7 @@ import type { FilterState, IntelligenceSignal } from "@/lib/types";
 import { TIME_FILTERS } from "@/lib/constants";
 import { normalizeSignalType, parseSignalDate } from "@/lib/intelligence/normalization";
 import IntelFilters from "@/components/intel/IntelFilters";
+import CommandCentreVisuals from "@/components/intel/CommandCentreVisuals";
 
 type DashboardCompetitor = {
   id: string;
@@ -110,43 +113,111 @@ function PanelTitle({ eyebrow, title, detail, action }: {
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)]/80 px-5 py-4 sm:px-6">
       <div className="min-w-0">
-        {eyebrow && <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[var(--accent)]">{eyebrow}</p>}
-        <h2 className="mt-0.5 text-[15px] font-extrabold tracking-tight text-[var(--text-primary)]">{title}</h2>
-        {detail && <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">{detail}</p>}
+        {eyebrow && (
+          <p className="mb-1 inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">
+            <span className="h-1 w-4 rounded-full bg-[var(--accent)]" />
+            {eyebrow}
+          </p>
+        )}
+        <h2 className="text-[16px] font-extrabold tracking-[-0.025em] text-[var(--text-primary)]">{title}</h2>
+        {detail && <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-[var(--text-secondary)]">{detail}</p>}
       </div>
       {action}
     </div>
   );
 }
 
-function MetricCard({ label, value, detail, icon: Icon, onClick }: {
+function MetricCard({ label, value, detail, icon: Icon, onClick, accent }: {
   label: string;
   value: string | number;
   detail: string;
   icon: LucideIcon;
   onClick?: () => void;
+  accent: string;
 }) {
   const content = (
-    <>
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--accent-soft)] text-[var(--accent)]">
-          <Icon className="h-[18px] w-[18px]" />
+    <div className="relative flex min-h-[126px] flex-col justify-between overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-7 -top-8 h-24 w-24 rounded-full blur-2xl opacity-40"
+        style={{ background: accent }}
+      />
+      <div className="relative flex items-start justify-between gap-3">
+        <span
+          className="flex h-10 w-10 items-center justify-center rounded-[14px] border"
+          style={{ color: accent, borderColor: `color-mix(in srgb, ${accent} 26%, var(--border))`, background: `color-mix(in srgb, ${accent} 11%, var(--surface))` }}
+        >
+          <Icon className="h-[19px] w-[19px]" strokeWidth={2.2} />
         </span>
-        {onClick && <ArrowUpRight className="h-4 w-4 text-[var(--text-muted)]" />}
+        {onClick ? (
+          <span className="rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1.5 text-[var(--text-muted)] transition group-hover:text-[var(--accent)]">
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </span>
+        ) : (
+          <span className="mt-1 h-1.5 w-1.5 rounded-full" style={{ background: accent }} />
+        )}
       </div>
-      <p className="mt-3 font-display text-[27px] font-black leading-none tracking-tight tabular-nums text-[var(--text-primary)]">{value}</p>
-      <p className="mt-1.5 text-[11px] font-extrabold text-[var(--text-primary)]">{label}</p>
-      <p className="mt-0.5 text-[10px] leading-relaxed text-[var(--text-secondary)]">{detail}</p>
-    </>
+      <div className="relative mt-4">
+        <p className="font-display text-[30px] font-black leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)]">{value}</p>
+        <p className="mt-2 text-[11px] font-extrabold tracking-tight text-[var(--text-primary)]">{label}</p>
+        <p className="mt-1 text-[10px] leading-relaxed text-[var(--text-secondary)]">{detail}</p>
+      </div>
+    </div>
   );
 
-  const className = "min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-[var(--card-shadow)] transition hover:-translate-y-0.5 hover:border-[var(--accent)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+  const className = "group relative min-w-0 overflow-hidden rounded-[20px] border border-[var(--border)] border-t-[3px] bg-[var(--surface)] p-4 text-left shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
   return onClick ? (
-    <button type="button" onClick={onClick} className={className}>{content}</button>
+    <button type="button" onClick={onClick} className={className} style={{ borderTopColor: accent }}>{content}</button>
   ) : (
-    <div className={className}>{content}</div>
+    <div className={className} style={{ borderTopColor: accent }}>{content}</div>
+  );
+}
+
+const ORBIT_NODES = [
+  [180, 18], [236, 34], [279, 78], [292, 128], [267, 179], [222, 215],
+  [180, 230], [126, 215], [81, 179], [68, 128], [81, 78], [124, 34],
+] as const;
+
+function IntelligenceOrbit({ signalCount, competitorCount }: { signalCount: number; competitorCount: number }) {
+  return (
+    <div className="relative mx-auto h-[220px] w-full max-w-[390px] sm:h-[245px] lg:ml-auto lg:mr-0">
+      <div className="absolute left-1/2 top-1/2 h-52 w-52 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl" style={{ background: "rgba(255,255,255,.13)" }} />
+      <svg viewBox="0 0 360 250" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+        <circle cx="180" cy="126" r="105" fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="1" strokeDasharray="3 7" />
+        <circle cx="180" cy="126" r="85" fill="rgba(255,255,255,.045)" stroke="rgba(255,255,255,.34)" strokeWidth="1.2" />
+        <ellipse cx="180" cy="126" rx="36" ry="85" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="1" />
+        <ellipse cx="180" cy="126" rx="67" ry="85" fill="none" stroke="rgba(255,255,255,.17)" strokeWidth="1" />
+        <path d="M96 126 C118 91 242 91 264 126 C242 161 118 161 96 126Z" fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="1" />
+        <path d="M102 105 C139 121 221 121 258 105 M102 147 C139 131 221 131 258 147" fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="1" />
+        {ORBIT_NODES.map(([x, y], index) => (
+          <g key={index}>
+            <line x1="180" y1="126" x2={x} y2={y} stroke="rgba(255,255,255,.17)" strokeWidth="1" />
+            <circle cx={x} cy={y} r={index % 3 === 0 ? 4 : 2.8} fill={index % 3 === 0 ? "#FFFFFF" : "rgba(255,255,255,.72)"} />
+            {index % 3 === 0 && <circle cx={x} cy={y} r="8" fill="none" stroke="rgba(255,255,255,.3)" strokeWidth="1" />}
+          </g>
+        ))}
+        <circle cx="180" cy="126" r="55" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.35)" strokeWidth="1" />
+        <circle cx="180" cy="126" r="43" fill="rgba(255,255,255,.08)" />
+      </svg>
+      <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
+        <span className="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white">
+          <Sparkles className="h-4 w-4" />
+        </span>
+        <span className="font-display text-[34px] font-black leading-none tracking-[-0.055em] text-white">{signalCount.toLocaleString()}</span>
+        <span className="mt-1 text-[8px] font-black uppercase tracking-[0.2em] text-white/70">Signals in view</span>
+      </div>
+      <div className="absolute right-1 top-8 rounded-xl border border-white/20 bg-slate-950/20 px-3 py-2 backdrop-blur-md">
+        <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/60">Tracked universe</p>
+        <p className="mt-0.5 text-[17px] font-black leading-none text-white">{competitorCount.toLocaleString()} <span className="text-[9px] font-semibold text-white/65">companies</span></p>
+      </div>
+      <div className="absolute bottom-4 left-2 rounded-xl border border-white/20 bg-slate-950/20 px-3 py-2 backdrop-blur-md">
+        <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/60">Intelligence architecture</p>
+        <p className="mt-0.5 text-[12px] font-extrabold text-white">12 connected pillars</p>
+      </div>
+      <div className="absolute right-6 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_5px_rgba(255,255,255,.45)]" />
+    </div>
   );
 }
 
@@ -225,76 +296,81 @@ export default function CommandCentreDashboard({
   ].reduce((total, values) => total + (Array.isArray(values) ? values.length : 0), 0);
 
   const metricCards = [
-    { label: "Signals in view", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing intelligence" : "Within the selected time window", icon: Activity, onClick: onOpenExplorer },
-    { label: "Tracked competitors", value: trackedCompetitorCount.toLocaleString(), detail: "Competitors monitored in this workspace", icon: Building2 },
-    { label: "Signal categories", value: themeCounts.length.toLocaleString(), detail: "Distinct categories represented in this view", icon: Layers3 },
-    { label: "Markets represented", value: geographyCount.toLocaleString(), detail: "Geographies present in matching signals", icon: Globe2 },
+    { label: "Signals in view", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing intelligence" : "Within the selected time window", icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)" },
+    { label: "Tracked competitors", value: trackedCompetitorCount.toLocaleString(), detail: "Competitors monitored in this workspace", icon: Building2, accent: "var(--chart-2)" },
+    { label: "Signal categories", value: themeCounts.length.toLocaleString(), detail: "Distinct categories represented in this view", icon: Layers3, accent: "var(--chart-3)" },
+    { label: "Markets represented", value: geographyCount.toLocaleString(), detail: "Geographies present in matching signals", icon: Globe2, accent: "var(--chart-4)" },
   ];
 
-  const barMax = Math.max(1, ...themeCounts.map(([, count]) => count));
-  const geoMax = Math.max(1, ...geographyCounts.map(([, count]) => count));
+  const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
   const primaryCompany = competitors.find((competitor) => competitor.isPrimary);
   const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
 
   return (
     <div className="min-h-full bg-[var(--background)] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
       <div className="mx-auto max-w-[1720px] space-y-4">
-        <section className="relative overflow-hidden rounded-[26px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_82%_12%,color-mix(in_srgb,var(--accent)_14%,transparent),transparent_38%),linear-gradient(110deg,color-mix(in_srgb,var(--surface)_90%,var(--accent-soft))_0%,var(--surface)_58%)]" />
-          <div className="relative flex flex-col gap-5 px-5 py-6 sm:px-7 lg:flex-row lg:items-end lg:justify-between lg:px-9 lg:py-7">
-            <div className="min-w-0 max-w-3xl">
+        <section
+          className="relative isolate overflow-hidden rounded-[28px] border border-white/10 shadow-[0_22px_60px_rgba(20,31,56,.18)]"
+          style={{
+            background: "linear-gradient(118deg, color-mix(in srgb, var(--accent-strong) 48%, #101827), color-mix(in srgb, var(--accent) 42%, #111b2b) 58%, color-mix(in srgb, var(--accent-secondary) 48%, #101827))",
+          }}
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-50" style={{
+            backgroundImage: "radial-gradient(circle at 18% 12%, rgba(255,255,255,.18), transparent 26%), radial-gradient(circle at 84% 42%, rgba(255,255,255,.14), transparent 30%), linear-gradient(135deg, transparent 38%, rgba(255,255,255,.06) 100%)",
+          }} />
+          <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-28 h-72 w-72 rounded-full border border-white/10" />
+          <div aria-hidden="true" className="pointer-events-none absolute -left-14 -top-20 h-52 w-52 rounded-full border border-white/10" />
+          <div className="relative grid items-center gap-2 px-5 py-6 sm:px-7 lg:min-h-[268px] lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)] lg:px-9 lg:py-5">
+            <div className="min-w-0 py-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[var(--accent-strong)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--positive)]" />
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.2em] text-white backdrop-blur-sm">
+                  <span className={`h-1.5 w-1.5 rounded-full ${loading ? "animate-pulse bg-amber-300" : refreshError ? "bg-amber-300" : "bg-emerald-300"}`} />
                   Executive intelligence
                 </span>
-                <span className="text-[10px] font-semibold text-[var(--text-muted)]">
-                  {loading ? "Refreshing" : refreshError ? "Refresh delayed" : "Live workspace"}
+                <span className="text-[10px] font-semibold text-white/65">
+                  {loading ? "Refreshing workspace" : refreshError ? "Refresh needs attention" : "Your intelligence command centre"}
                 </span>
               </div>
-              <h1 className="mt-3 font-display text-[clamp(28px,3.3vw,46px)] font-black leading-[1.02] tracking-[-0.055em] text-[var(--text-primary)]">
-                The Advantage of <span className="text-[var(--accent)]">Knowing More.</span>
+              <h1 className="mt-5 max-w-[700px] font-display text-[clamp(31px,4vw,52px)] font-black leading-[.99] tracking-[-0.06em] text-white">
+                The Advantage of
+                <span className="mt-1 block text-white/75">Knowing More.</span>
               </h1>
-              <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                Your executive view of competitors, market developments and the 12 RivalMap intelligence pillars.
+              <p className="mt-4 max-w-[560px] text-[13px] leading-[1.7] text-white/75 sm:text-[14px]">
+                See the movements shaping your competitive landscape. Connect market signals, competitor activity and strategic context in one place.
               </p>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[10px] font-semibold text-[var(--text-secondary)]">
-                  <CalendarClock className="h-3.5 w-3.5" />
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-[10px] font-bold text-white/90 backdrop-blur-sm">
+                  <CalendarClock className="h-3.5 w-3.5 text-white/65" />
                   {filters.time || "Last 90 Days"}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[10px] font-semibold text-[var(--text-secondary)]">
-                  <RadioTower className="h-3.5 w-3.5" />
-                  {sourceCount} named sources in view
+                <span className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-[10px] font-bold text-white/90 backdrop-blur-sm">
+                  <RadioTower className="h-3.5 w-3.5 text-white/65" />
+                  {sourceCount} sources represented
                 </span>
                 {primaryCompany && (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[10px] font-semibold text-[var(--text-secondary)]">
-                    <Building2 className="h-3.5 w-3.5" />
-                    Primary company: {primaryCompany.name}
+                  <span className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-[10px] font-bold text-white/90 backdrop-blur-sm">
+                    <Building2 className="h-3.5 w-3.5 text-white/65" />
+                    {primaryCompany.name}
                   </span>
                 )}
               </div>
-            </div>
-
-            <div className="flex w-full shrink-0 flex-col gap-2 lg:w-auto lg:items-end">
-              <div className="inline-flex w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1 sm:w-auto">
-                <span className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[var(--surface)] px-3 py-2 text-[10px] font-extrabold text-[var(--accent)] shadow-sm sm:flex-none">
-                  Command Centre
-                </span>
-                <button type="button" onClick={onOpenExplorer} className="flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-[10px] font-bold text-[var(--text-secondary)] transition hover:bg-[var(--surface)] sm:flex-none">
-                  Intelligence Explorer <ArrowUpRight className="h-3 w-3" />
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[11px] font-black text-slate-900 shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                  Explore intelligence <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
-              </div>
-              <div className="text-[10px] font-semibold text-[var(--text-muted)]">
-                {refreshError ? (
-                  <span className="text-[var(--warning)]" title={refreshError}>Data refresh needs attention</span>
-                ) : lastRefreshedAt ? (
-                  <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-[var(--positive)]" /> Updated {lastUpdatedLabel}</span>
-                ) : (
-                  <span>Waiting for data refresh</span>
-                )}
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-white/65">
+                  {refreshError ? <ShieldAlert className="h-3.5 w-3.5 text-amber-300" /> : <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />}
+                  {refreshError ? "Data refresh needs attention" : lastRefreshedAt ? `Updated ${lastUpdatedLabel}` : "Waiting for first refresh"}
+                </span>
               </div>
             </div>
+            <div className="relative hidden min-w-0 lg:block">
+              <IntelligenceOrbit signalCount={intelligence.length} competitorCount={trackedCompetitorCount} />
+            </div>
+          </div>
+          <div className="relative flex items-center justify-between border-t border-white/10 bg-black/10 px-5 py-2.5 sm:px-7 lg:px-9">
+            <span className="text-[9px] font-bold uppercase tracking-[0.19em] text-white/55">RivalMap · Intelligence across 12 pillars</span>
+            <span className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.13em] text-white/70"><Target className="h-3.5 w-3.5" /> Strategic clarity</span>
           </div>
         </section>
 
@@ -337,14 +413,37 @@ export default function CommandCentreDashboard({
           </div>
         )}
 
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {metricCards.map((metric) => (
-            <MetricCard key={metric.label} {...metric} />
-          ))}
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+            <div>
+              <p className="text-[9px] font-black uppercase tracking-[0.2em] text-[var(--accent)]">The landscape at a glance</p>
+              <h2 className="mt-1 text-[17px] font-extrabold tracking-[-0.03em] text-[var(--text-primary)]">Your intelligence snapshot</h2>
+            </div>
+            <span className="text-[10px] font-semibold text-[var(--text-muted)]">Metrics reflect the active filters</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {metricCards.map((metric) => (
+              <MetricCard key={metric.label} {...metric} />
+            ))}
+          </div>
         </section>
 
+        <CommandCentreVisuals
+          intelligence={intelligence}
+          themeCounts={themeCounts}
+          competitorRows={competitorRows}
+          geographyCounts={geographyCounts}
+          onSelectSignal={(signal) => { onSelectSignal(signal); onOpenExplorer(); }}
+          onSelectCompetitor={(name) => { onSelectCompetitor(name); onOpenExplorer(); }}
+          onSelectGeography={(geography) => {
+            onFiltersChange({ ...filters, geography: [geography] });
+            onOpenExplorer();
+          }}
+          onOpenExplorer={onOpenExplorer}
+        />
+
         <section className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.35fr)_minmax(350px,.85fr)]">
-          <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
+          <div className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
             <PanelTitle
               eyebrow="Latest intelligence"
               title="Strategic movements"
@@ -352,12 +451,12 @@ export default function CommandCentreDashboard({
               action={<button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--accent)] hover:underline">View explorer <ArrowRight className="h-3 w-3" /></button>}
             />
             {recentSignals.length > 0 ? (
-              <div className="divide-y divide-[var(--border)]">
+              <div className="divide-y divide-[var(--border)]/80">
                 {recentSignals.slice(0, 4).map((signal) => {
                   const type = normalizeSignalType(signal.type, signal.category, signal.pillar) || "Signal";
                   return (
                     <button key={signal.id} type="button" onClick={() => { onSelectCompetitor(signal.company.name, signal.type); onOpenExplorer(); }}
-                      className="group flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]">
+                      className="group relative flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]">
                       <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Activity className="h-4 w-4" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
@@ -382,68 +481,71 @@ export default function CommandCentreDashboard({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-1">
-            <section className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
-              <PanelTitle eyebrow="Signal landscape" title="Most active themes" detail="Based on signals currently in view." />
-              <div className="space-y-3 px-5 py-4">
-                {themeCounts.length > 0 ? themeCounts.slice(0, 5).map(([theme, count]) => (
-                  <button key={theme} type="button" onClick={() => { onSelectSignal(theme); onOpenExplorer(); }} className="group w-full text-left">
-                    <span className="mb-1.5 flex items-center justify-between gap-3">
-                      <span className="text-[11px] font-bold text-[var(--text-primary)] group-hover:text-[var(--accent)]">{theme}</span>
-                      <span className="text-[10px] font-extrabold tabular-nums text-[var(--text-secondary)]">{count}</span>
-                    </span>
-                    <span className="block h-2 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                      <span className="block h-full rounded-full bg-[var(--accent)] transition-all" style={{ width: `${Math.max(4, (count / barMax) * 100)}%` }} />
-                    </span>
-                  </button>
-                )) : <p className="text-[11px] text-[var(--text-secondary)]">No signal categories are available in this view.</p>}
-              </div>
-            </section>
-
-            <section className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
+          <div className="grid grid-cols-1 gap-4">
+            <section className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
               <PanelTitle eyebrow="Data operations" title="Intelligence freshness" />
-              <div className="grid grid-cols-2 gap-3 px-5 py-4">
-                <div className="rounded-xl bg-[var(--surface-muted)] p-3">
-                  <p className="text-[9px] font-extrabold uppercase tracking-wide text-[var(--text-muted)]">Named sources</p>
-                  <p className="mt-1 text-[22px] font-black tabular-nums text-[var(--text-primary)]">{sourceCount}</p>
+              <div className="space-y-3 px-5 py-5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><RadioTower className="h-4 w-4" /></span>
+                    <p className="mt-3 text-[24px] font-black leading-none tabular-nums text-[var(--text-primary)]">{sourceCount}</p>
+                    <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">Named sources</p>
+                  </div>
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--info-soft)] text-[var(--info)]"><Globe2 className="h-4 w-4" /></span>
+                    <p className="mt-3 text-[24px] font-black leading-none tabular-nums text-[var(--text-primary)]">{geographyCount}</p>
+                    <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">Markets represented</p>
+                  </div>
                 </div>
-                <div className="rounded-xl bg-[var(--surface-muted)] p-3">
-                  <p className="text-[9px] font-extrabold uppercase tracking-wide text-[var(--text-muted)]">Last refresh</p>
-                  <p className="mt-1 text-[16px] font-black tabular-nums text-[var(--text-primary)]">{lastUpdatedLabel}</p>
-                </div>
-                <div className="col-span-2 flex items-start gap-2 rounded-xl border border-[var(--border)] px-3 py-2.5">
-                  {refreshError ? <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--positive)]" />}
-                  <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">{refreshError || (loading ? "RivalMap is refreshing the intelligence workspace." : "The workspace refreshes automatically when new data is available.")}</p>
+                <div className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${refreshError ? "bg-[var(--warning-soft)] text-[var(--warning)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>
+                    {refreshError ? <ShieldAlert className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-extrabold text-[var(--text-primary)]">{refreshError ? "Refresh needs attention" : loading ? "Refreshing intelligence" : "Intelligence is up to date"}</p>
+                    <p className="mt-0.5 text-[9px] leading-relaxed text-[var(--text-secondary)]">{refreshError || (lastRefreshedAt ? `Last refreshed at ${lastUpdatedLabel}` : "Waiting for the first refresh")}</p>
+                  </div>
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${refreshError ? "bg-[var(--warning)]" : loading ? "animate-pulse bg-[var(--info)]" : "bg-[var(--positive)]"}`} />
                 </div>
               </div>
             </section>
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
+        <section className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
           <PanelTitle
             eyebrow="Intelligence architecture"
             title="12 intelligence pillars"
             detail="Choose a pillar to open its closest existing intelligence workspace."
             action={<span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[9px] font-extrabold text-[var(--accent-strong)]">12 domains</span>}
           />
-          <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-3 xl:grid-cols-4 xl:gap-3">
             {PILLARS.map((pillar, index) => {
               const Icon = pillar.icon;
+              const color = chartColors[index % chartColors.length];
               const content = (
                 <>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--accent)]"><Icon className="h-4 w-4" /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-extrabold text-[var(--text-primary)]">{String(index + 1).padStart(2, "0")} · {pillar.name}</span>
-                    <span className="mt-1 block text-[9px] leading-relaxed text-[var(--text-secondary)]">{pillar.description}</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-[14px] border" style={{ color, borderColor: `color-mix(in srgb, ${color} 22%, var(--border))`, background: `color-mix(in srgb, ${color} 10%, var(--surface))` }}>
+                      <Icon className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                    </span>
+                    <span className="text-[9px] font-black tabular-nums tracking-[0.12em] text-[var(--text-muted)]">{String(index + 1).padStart(2, "0")} <span className="opacity-50">/ 12</span></span>
+                  </div>
+                  <div className="mt-4 min-w-0">
+                    <span className="block text-[11px] font-extrabold leading-snug tracking-tight text-[var(--text-primary)]">{pillar.name}</span>
+                    <span className="mt-1.5 block text-[9px] leading-relaxed text-[var(--text-secondary)]">{pillar.description}</span>
+                  </div>
+                  <div className="mt-auto flex items-center justify-between pt-4">
+                    <span className="h-1 w-9 rounded-full" style={{ background: color }} />
+                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)] transition group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" />
+                  </div>
                 </>
               );
+              const className = "group relative flex min-h-[142px] min-w-0 flex-col overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-3.5 text-left shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-1 hover:border-[var(--accent)]/45 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
               return pillar.explore ? (
-                <button key={pillar.name} type="button" onClick={onOpenExplorer} className="flex min-w-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">{content}</button>
+                <button key={pillar.name} type="button" onClick={onOpenExplorer} className={className}>{content}</button>
               ) : (
-                <Link key={pillar.name} href={pillar.href || "/"} className="flex min-w-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 transition hover:border-[var(--accent)]/40 hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">{content}</Link>
+                <Link key={pillar.name} href={pillar.href || "/"} className={className}>{content}</Link>
               );
             })}
           </div>
@@ -452,49 +554,7 @@ export default function CommandCentreDashboard({
           </p>
         </section>
 
-        <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
-            <PanelTitle eyebrow="Competitive activity" title="Competitors in focus" detail="Ranked by the number of matching signals in the selected view." action={<Link href="/competitors" className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--accent)] hover:underline">Competitor universe <ArrowRight className="h-3 w-3" /></Link>} />
-            <div className="divide-y divide-[var(--border)]">
-              {competitorRows.map((competitor, index) => (
-                <button key={competitor.slug} type="button" onClick={() => { onSelectCompetitor(competitor.name); onOpenExplorer(); }} className="flex w-full items-center gap-3 px-5 py-3 text-left transition hover:bg-[var(--surface-muted)]">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[10px] font-black text-[var(--text-secondary)]">{index + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-extrabold text-[var(--text-primary)]">{competitor.name}{competitor.isPrimary ? " · Primary" : ""}</span>
-                    <span className="mt-0.5 block text-[9px] text-[var(--text-secondary)]">{competitor.revenue ? `Revenue reference: ${competitor.revenue}` : competitor.domain || "Competitor profile"}</span>
-                  </span>
-                  <span className="text-right">
-                    <span className="block text-[16px] font-black tabular-nums text-[var(--text-primary)]">{competitor.signalCount}</span>
-                    <span className="text-[8px] font-bold uppercase tracking-wide text-[var(--text-muted)]">Signals</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
-                </button>
-              ))}
-              {competitorRows.length === 0 && <p className="px-5 py-8 text-center text-[11px] text-[var(--text-secondary)]">No tracked competitors match the current intelligence view.</p>}
-            </div>
-          </div>
 
-          <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
-            <PanelTitle eyebrow="Market context" title="Geographic activity" detail="Signals grouped by their recorded geography." action={<Globe2 className="h-4 w-4 text-[var(--accent)]" />} />
-            <div className="space-y-3 px-5 py-4">
-              {geographyCounts.length > 0 ? geographyCounts.map(([geography, count]) => (
-                <button key={geography} type="button" onClick={() => { onFiltersChange({ ...filters, geography: [geography] }); onOpenExplorer(); }} className="group w-full text-left">
-                  <span className="mb-1.5 flex items-center justify-between gap-3">
-                    <span className="text-[11px] font-bold text-[var(--text-primary)] group-hover:text-[var(--accent)]">{geography}</span>
-                    <span className="text-[10px] font-extrabold tabular-nums text-[var(--text-secondary)]">{count} signals</span>
-                  </span>
-                  <span className="block h-2 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                    <span className="block h-full rounded-full bg-[var(--accent-secondary)]" style={{ width: `${Math.max(4, (count / geoMax) * 100)}%` }} />
-                  </span>
-                </button>
-              )) : <p className="text-[11px] text-[var(--text-secondary)]">Geography will appear when source records provide a location.</p>}
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-                <span className="text-[9px] text-[var(--text-muted)]">Counts reflect signals in the active view.</span>
-                <button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--accent)] hover:underline">Explore intelligence <ArrowRight className="h-3 w-3" /></button>
-              </div>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   );
