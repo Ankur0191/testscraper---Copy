@@ -155,14 +155,14 @@ export default function ExecutiveCopilot({
   };
 
   return (
-    <aside className="relative isolate flex h-full min-h-[500px] flex-col overflow-hidden rounded-[25px] border border-[#45308f] bg-[#171033] text-white shadow-[0_20px_55px_rgba(48,27,109,.24)]">
+    <aside className="relative isolate flex h-full min-h-[430px] flex-col overflow-hidden rounded-[25px] border border-[#45308f] bg-[#171033] text-white shadow-[0_20px_55px_rgba(48,27,109,.24)]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80" style={{
         backgroundImage: "radial-gradient(circle at 80% 3%, rgba(145,104,255,.38), transparent 34%), radial-gradient(circle at 8% 75%, rgba(40,117,255,.18), transparent 36%), linear-gradient(155deg, transparent 48%, rgba(255,255,255,.045) 100%)",
       }} />
       <div aria-hidden="true" className="pointer-events-none absolute -right-16 top-32 h-48 w-48 rounded-full border border-violet-300/10" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-9 top-40 h-32 w-32 rounded-full border border-violet-300/10" />
 
-      <div className="relative flex items-center justify-between gap-3 border-b border-white/10 px-4 py-4">
+      <div className="relative flex items-center justify-between gap-3 border-b border-white/10 px-3.5 py-3.5">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-violet-200/20 bg-violet-300/15 text-violet-100 shadow-[0_0_26px_rgba(139,92,246,.18)]">
             <BrainCircuit className="h-5 w-5" />
@@ -194,9 +194,9 @@ export default function ExecutiveCopilot({
               key={label}
               type="button"
               onClick={() => runPrompt(label)}
-              className={`group flex w-full items-center gap-3 rounded-[14px] border px-3 py-3 text-left transition ${activePrompt === label ? "border-violet-300/50 bg-violet-300/15" : "border-white/10 bg-white/[0.075] hover:border-violet-200/35 hover:bg-white/[0.12]"}`}
+              className={`group flex w-full items-center gap-3 rounded-[12px] border px-2.5 py-2 text-left transition ${activePrompt === label ? "border-violet-300/50 bg-violet-300/15" : "border-white/10 bg-white/[0.075] hover:border-violet-200/35 hover:bg-white/[0.12]"}`}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-300/15 text-violet-100"><Icon className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-violet-300/15 text-violet-100"><Icon className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1 text-[10px] font-extrabold text-white/90">{label}</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0 text-violet-200/65 transition group-hover:translate-x-0.5" />
             </button>
@@ -204,7 +204,7 @@ export default function ExecutiveCopilot({
         </div>
 
         {reply ? (
-          <div className="rounded-[16px] border border-violet-200/20 bg-[#24194a]/85 p-3.5 shadow-inner shadow-black/10">
+          <div className="rounded-[14px] border border-violet-200/20 bg-[#24194a]/85 p-3 shadow-inner shadow-black/10">
             <div className="mb-2 flex items-center gap-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-300/15 text-violet-100"><WandSparkles className="h-3.5 w-3.5" /></span>
               <p className="text-[10px] font-extrabold text-white">{reply.heading}</p>
@@ -228,7 +228,7 @@ export default function ExecutiveCopilot({
             {reply.note && <p className="mt-3 border-t border-white/10 pt-2 text-[8px] leading-relaxed text-violet-200/65">{reply.note}</p>}
           </div>
         ) : (
-          <div className="rounded-[16px] border border-violet-200/15 bg-white/[0.055] p-3.5">
+          <div className="rounded-[14px] border border-violet-200/15 bg-white/[0.055] p-3">
             <div className="flex items-center gap-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-300/10 text-emerald-200"><CheckCircle2 className="h-4 w-4" /></span>
               <div>
