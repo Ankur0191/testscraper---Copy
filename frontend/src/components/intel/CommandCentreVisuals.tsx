@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Activity, ArrowUpRight, BarChart3, Globe2, PieChart, RadioTower } from "lucide-react";
+import { Activity, ArrowUpRight, BarChart3, Globe2, PieChart } from "lucide-react";
 import type { IntelligenceSignal } from "@/lib/types";
 import { normalizeSignalType, parseSignalDate } from "@/lib/intelligence/normalization";
 
