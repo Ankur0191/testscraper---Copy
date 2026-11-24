@@ -27,7 +27,7 @@ const themeInitScript = `(() => {
         if (parsed && allowedThemes.includes(parsed.theme)) selectedTheme = parsed.theme;
       } catch {}
     }
-    if (allowedThemes.includes(selectedTheme)) {
+    if (selectedTheme && allowedThemes.includes(selectedTheme)) {
       document.documentElement.dataset.theme = selectedTheme;
     }
   } catch {}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Palette } from "lucide-react";
+import Link from "next/link";
 import {
   applyWorkspaceTheme,
   isWorkspaceTheme,
@@ -97,7 +98,7 @@ export default function WorkspaceThemeSwitcher() {
             })}
           </div>
           <div className="border-t border-[var(--border)] px-4 py-2">
-            <a href="/settings#appearance" onClick={() => setOpen(false)} className="text-[10px] font-bold text-[var(--accent)] hover:underline">All workspace preferences</a>
+            <Link href="/settings#appearance" onClick={() => setOpen(false)} className="text-[10px] font-bold text-[var(--accent)] hover:underline">All workspace preferences</Link>
           </div>
         </div>
       )}

@@ -166,7 +166,7 @@ export default function WorkspaceSettingsPage() {
           {saved && <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[9px] font-extrabold text-emerald-700"><Check className="h-3 w-3" /> Saved{savedAt ? ` · ${savedAt}` : ""}</span>}
         </div>
 
-        <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-sm sm:p-6">
+        <section id="appearance" className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-sm sm:p-6">
           <SectionHeading icon={Palette} eyebrow="Appearance" title="Choose a workspace theme" description="Choose a visual system for the same workspace. Theme changes apply immediately and are remembered in this browser; your data and navigation stay unchanged." />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {WORKSPACE_THEMES.map((theme) => {
