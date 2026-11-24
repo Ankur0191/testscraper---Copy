@@ -263,19 +263,19 @@ function GeographicPulse({ geographyCounts, onSelectGeography }: {
 
 export default function CommandCentreVisuals(props: Props) {
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="min-w-0 xl:col-span-5">
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-7">
           <SignalActivityChart intelligence={props.intelligence} onOpenExplorer={props.onOpenExplorer} />
         </div>
-        <div className="min-w-0 xl:col-span-3">
+        <div className="min-w-0 lg:col-span-5">
           <SignalMixChart themeCounts={props.themeCounts} total={props.intelligence.length} onSelectSignal={props.onSelectSignal} />
         </div>
-        <div className="min-w-0 xl:col-span-4">
-          <CompetitivePulse competitorRows={props.competitorRows} onSelectCompetitor={props.onSelectCompetitor} />
-        </div>
       </div>
-      <GeographicPulse geographyCounts={props.geographyCounts} onSelectGeography={props.onSelectGeography} />
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <CompetitivePulse competitorRows={props.competitorRows} onSelectCompetitor={props.onSelectCompetitor} />
+        <GeographicPulse geographyCounts={props.geographyCounts} onSelectGeography={props.onSelectGeography} />
+      </div>
     </div>
   );
 }
