@@ -227,7 +227,7 @@ export default function CommandCentreDashboard({
   const metricCards = [
     { label: "Signals in view", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing intelligence" : "Within the selected time window", icon: Activity, onClick: onOpenExplorer },
     { label: "Tracked competitors", value: trackedCompetitorCount.toLocaleString(), detail: "Competitors monitored in this workspace", icon: Building2 },
-    { label: "Signal categories", value: themeCounts.length.toLocaleString(), detail: "Distinct categories represented in this view", icon: Layers3Icon },
+    { label: "Signal categories", value: themeCounts.length.toLocaleString(), detail: "Distinct categories represented in this view", icon: Layers3 },
     { label: "Markets represented", value: geographyCount.toLocaleString(), detail: "Geographies present in matching signals", icon: Globe2 },
   ];
 
