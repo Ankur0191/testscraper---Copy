@@ -1,19 +1,15 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   ArrowRight,
-  ArrowUpRight,
   BrainCircuit,
   CheckCircle2,
-  Compass,
   Lightbulb,
-  LoaderCircle,
   RadioTower,
   Send,
   ShieldAlert,
   Sparkles,
-  Target,
   TrendingUp,
   WandSparkles,
 } from "lucide-react";
@@ -42,7 +38,6 @@ type Props = {
   themeCounts: CountEntry[];
   competitorRows: CompetitorEntry[];
   geographyCounts: CountEntry[];
-  onSelectSignal: (signal: string) => void;
   onSelectCompetitor: (name: string) => void;
   onOpenExplorer: () => void;
 };
@@ -141,11 +136,11 @@ export default function ExecutiveCopilot({
   const [reply, setReply] = useState<CopilotReply | null>(null);
   const [activePrompt, setActivePrompt] = useState<string | null>(null);
 
-  const quickPrompts = useMemo(() => [
+  const quickPrompts = [
     { label: "Summarise key moves", icon: RadioTower },
     { label: "Spot emerging trends", icon: TrendingUp },
     { label: "Highlight risks", icon: ShieldAlert },
-  ], []);
+  ];
 
   const runPrompt = (prompt: string) => {
     setActivePrompt(prompt);
