@@ -87,7 +87,7 @@ function SignalActivityChart({ intelligence, onOpenExplorer }: { intelligence: I
     : "";
 
   return (
-    <section className="relative overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--card-shadow)] sm:p-6">
+    <section className="relative overflow-hidden rounded-[19px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--card-shadow)] sm:p-4">
       <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[var(--accent-soft)] opacity-55 blur-3xl" />
       <div className="relative">
         <PanelHeader
@@ -96,9 +96,9 @@ function SignalActivityChart({ intelligence, onOpenExplorer }: { intelligence: I
           detail="Records grouped by their source-published or event date."
           action={<span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 text-[9px] font-bold text-[var(--text-secondary)]"><Activity className="h-3 w-3 text-[var(--accent)]" /> {buckets.length ? "Live dataset" : "No dated records"}</span>}
         />
-        <div className="mt-5">
+        <div className="mt-3">
           {buckets.length ? (
-            <svg viewBox="0 0 620 220" role="img" aria-label="Signal activity trend chart" className="h-[190px] w-full overflow-visible sm:h-[220px]">
+            <svg viewBox="0 0 620 220" role="img" aria-label="Signal activity trend chart" className="h-[158px] w-full overflow-visible sm:h-[170px]">
               <defs>
                 <linearGradient id="rm-activity-fill" x1="0" x2="0" y1="0" y2="1">
                   <stop offset="0%" stopColor="var(--chart-1)" stopOpacity=".30" />
@@ -127,12 +127,12 @@ function SignalActivityChart({ intelligence, onOpenExplorer }: { intelligence: I
               <text x="30" y="18" fill="var(--text-muted)" fontSize="9" fontWeight="700">{maximum.toLocaleString()} max per interval</text>
             </svg>
           ) : (
-            <div className="flex h-[190px] items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] text-center">
+            <div className="flex h-[158px] items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] text-center">
               <div><Activity className="mx-auto h-6 w-6 text-[var(--text-muted)]" /><p className="mt-2 text-[11px] font-bold text-[var(--text-primary)]">No dated signals to plot</p><p className="mt-1 text-[9px] text-[var(--text-secondary)]">The chart will appear when date fields are available.</p></div>
             </div>
           )}
         </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
           <span className="text-[9px] font-semibold text-[var(--text-muted)]">{intelligence.length.toLocaleString()} matching records · current filters</span>
           <button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--accent)] hover:underline">Open signal explorer <ArrowUpRight className="h-3 w-3" /></button>
         </div>
@@ -152,7 +152,7 @@ function SignalMixChart({ themeCounts, total, onSelectSignal }: {
     return [...top, ...(remainder ? [["Other", remainder] as CountEntry] : [])];
   }, [themeCounts]);
 
-  const radius = 54;
+  const radius = 53;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
 
@@ -161,8 +161,8 @@ function SignalMixChart({ themeCounts, total, onSelectSignal }: {
       <div className="pointer-events-none absolute -bottom-20 -right-16 h-48 w-48 rounded-full bg-[var(--info-soft)] opacity-70 blur-3xl" />
       <div className="relative">
         <PanelHeader eyebrow="Signal composition" title="Where attention is moving" detail="Share of intelligence by detected category." action={<PieChart className="h-5 w-5 text-[var(--accent)]" />} />
-        <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row sm:items-center">
-          <div className="relative h-[168px] w-[168px] shrink-0">
+        <div className="mt-3 flex flex-col items-center gap-2">
+          <div className="relative h-[112px] w-[112px] shrink-0">
             <svg viewBox="0 0 140 140" role="img" aria-label="Signal category distribution donut chart" className="h-full w-full -rotate-90">
               <circle cx="70" cy="70" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth="15" />
               {slices.map(([name, count], index) => {
@@ -184,18 +184,18 @@ function SignalMixChart({ themeCounts, total, onSelectSignal }: {
               })}
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-display text-[30px] font-black leading-none tracking-tight text-[var(--text-primary)]">{total.toLocaleString()}</span>
+              <span className="font-display text-[23px] font-black leading-none tracking-tight text-[var(--text-primary)]">{total.toLocaleString()}</span>
               <span className="mt-1 text-[8px] font-black uppercase tracking-[0.16em] text-[var(--text-muted)]">Signals</span>
             </div>
           </div>
-          <div className="w-full min-w-0 space-y-2.5">
+          <div className="w-full min-w-0 space-y-1.5">
             {slices.length ? slices.map(([name, count], index) => {
               const percentage = total ? Math.round((count / total) * 100) : 0;
               return (
                 <button key={name} type="button" onClick={() => name !== "Other" && onSelectSignal(name)} disabled={name === "Other"} className="group flex w-full items-center gap-2 text-left disabled:cursor-default">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />
-                  <span className="min-w-0 flex-1 truncate text-[10px] font-bold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">{name}</span>
-                  <span className="text-[10px] font-black tabular-nums text-[var(--text-primary)]">{percentage}%</span>
+                  <span className="min-w-0 flex-1 truncate text-[9px] font-bold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">{name}</span>
+                  <span className="text-[9px] font-black tabular-nums text-[var(--text-primary)]">{percentage}%</span>
                   <span className="w-7 text-right text-[9px] font-semibold tabular-nums text-[var(--text-muted)]">{count}</span>
                 </button>
               );
@@ -215,17 +215,17 @@ function CompetitivePulse({ competitorRows, onSelectCompetitor }: {
   return (
     <section className="relative overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--card-shadow)] sm:p-6">
       <PanelHeader eyebrow="Competitive pulse" title="Competitor activity" detail="Tracked competitors ranked by matching signals." action={<BarChart3 className="h-5 w-5 text-[var(--accent)]" />} />
-      <div className="mt-5 space-y-4">
+      <div className="mt-3 space-y-2.5">
         {competitorRows.length ? competitorRows.map((competitor, index) => (
           <button key={competitor.slug} type="button" onClick={() => onSelectCompetitor(competitor.name)} className="group w-full text-left">
-            <span className="mb-1.5 flex items-center justify-between gap-3">
+            <span className="mb-1 flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[9px] font-black text-white" style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}>{index + 1}</span>
-                <span className="truncate text-[11px] font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)]">{competitor.name}{competitor.isPrimary ? " · Primary" : ""}</span>
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[8px] font-black text-white" style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}>{index + 1}</span>
+                <span className="truncate text-[9px] font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)]">{competitor.name}{competitor.isPrimary ? " · Primary" : ""}</span>
               </span>
-              <span className="shrink-0 text-[11px] font-black tabular-nums text-[var(--text-primary)]">{competitor.signalCount}</span>
+              <span className="flex shrink-0 items-center gap-1.5"><span className="text-[10px] font-black tabular-nums text-[var(--text-primary)]">{competitor.signalCount}</span>{competitor.growthLabel && <span className={`rounded-full px-1.5 py-0.5 text-[7px] font-black ${competitor.growthPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>{competitor.growthLabel}</span>}</span>
             </span>
-            <span className="block h-2.5 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+            <span className="block h-2 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
               <span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(2, (competitor.signalCount / max) * 100)}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} />
             </span>
           </button>
@@ -241,41 +241,49 @@ function GeographicPulse({ geographyCounts, onSelectGeography }: {
 }) {
   const max = Math.max(1, ...geographyCounts.map(([, count]) => count));
   return (
-    <section className="relative overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--card-shadow)] sm:p-6">
-      <PanelHeader eyebrow="Market footprint" title="Geographic activity" detail="Recorded signal volume across reported geographies." action={<Globe2 className="h-5 w-5 text-[var(--accent)]" />} />
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
-        {geographyCounts.length ? geographyCounts.slice(0, 6).map(([name, count], index) => (
-          <button key={name} type="button" onClick={() => onSelectGeography(name)} className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-muted)] p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]/40">
-            <span className="flex items-center justify-between gap-2">
-              <span className="truncate text-[10px] font-bold text-[var(--text-secondary)]">{name}</span>
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />
-            </span>
-            <span className="mt-1.5 block text-[19px] font-black leading-none tabular-nums text-[var(--text-primary)]">{count}</span>
-            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-              <span className="block h-full rounded-full" style={{ width: `${Math.max(3, (count / max) * 100)}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} />
-            </span>
-          </button>
-        )) : <p className="col-span-2 py-8 text-center text-[10px] text-[var(--text-secondary)]">Geography will appear when signal records include locations.</p>}
+    <section className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--card-shadow)]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Globe2 className="h-4 w-4 text-[var(--accent)]" />
+          <span className="text-[9px] font-black uppercase tracking-[0.15em] text-[var(--text-primary)]">Market footprint</span>
+        </div>
+        <span className="text-[8px] font-medium text-[var(--text-muted)]">Signal records by reported geography</span>
       </div>
+      {geographyCounts.length ? (
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+          {geographyCounts.slice(0, 5).map(([name, count], index) => (
+            <button key={name} type="button" onClick={() => onSelectGeography(name)} className="group flex min-w-0 items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-2.5 py-2 text-left transition hover:bg-[var(--accent-soft)]">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />
+              <span className="min-w-0 flex-1 truncate text-[9px] font-bold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">{name}</span>
+              <span className="text-[10px] font-black tabular-nums text-[var(--text-primary)]">{count}</span>
+              <span className="h-1 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+                <span className="block h-full rounded-full" style={{ width: `${Math.max(3, (count / max) * 100)}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} />
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-2 text-[9px] text-[var(--text-muted)]">Geography will appear when source records include a location.</p>
+      )}
     </section>
   );
 }
 
 export default function CommandCentreVisuals(props: Props) {
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-7">
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-5">
           <SignalActivityChart intelligence={props.intelligence} onOpenExplorer={props.onOpenExplorer} />
         </div>
-        <div className="min-w-0 lg:col-span-5">
+        <div className="min-w-0 lg:col-span-3">
           <SignalMixChart themeCounts={props.themeCounts} total={props.intelligence.length} onSelectSignal={props.onSelectSignal} />
         </div>
+        <div className="min-w-0 lg:col-span-4">
+          <CompetitivePulse competitorRows={props.competitorRows} onSelectCompetitor={props.onSelectCompetitor} />
+        </div>
       </div>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <CompetitivePulse competitorRows={props.competitorRows} onSelectCompetitor={props.onSelectCompetitor} />
-        <GeographicPulse geographyCounts={props.geographyCounts} onSelectGeography={props.onSelectGeography} />
-      </div>
+      <GeographicPulse geographyCounts={props.geographyCounts} onSelectGeography={props.onSelectGeography} />
     </div>
   );
 }
