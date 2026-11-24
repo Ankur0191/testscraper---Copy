@@ -32,6 +32,7 @@ import type { FilterState, IntelligenceSignal } from "@/lib/types";
 import { TIME_FILTERS } from "@/lib/constants";
 import { normalizeSignalType, parseSignalDate } from "@/lib/intelligence/normalization";
 import IntelFilters from "@/components/intel/IntelFilters";
+import CommandCentreVisuals from "@/components/intel/CommandCentreVisuals";
 
 type DashboardCompetitor = {
   id: string;
@@ -301,8 +302,6 @@ export default function CommandCentreDashboard({
     { label: "Markets represented", value: geographyCount.toLocaleString(), detail: "Geographies present in matching signals", icon: Globe2, accent: "var(--chart-4)" },
   ];
 
-  const barMax = Math.max(1, ...themeCounts.map(([, count]) => count));
-  const geoMax = Math.max(1, ...geographyCounts.map(([, count]) => count));
   const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
   const primaryCompany = competitors.find((competitor) => competitor.isPrimary);
   const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
@@ -429,6 +428,20 @@ export default function CommandCentreDashboard({
           </div>
         </section>
 
+        <CommandCentreVisuals
+          intelligence={intelligence}
+          themeCounts={themeCounts}
+          competitorRows={competitorRows}
+          geographyCounts={geographyCounts}
+          onSelectSignal={(signal) => { onSelectSignal(signal); onOpenExplorer(); }}
+          onSelectCompetitor={(name) => { onSelectCompetitor(name); onOpenExplorer(); }}
+          onSelectGeography={(geography) => {
+            onFiltersChange({ ...filters, geography: [geography] });
+            onOpenExplorer();
+          }}
+          onOpenExplorer={onOpenExplorer}
+        />
+
         <section className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.35fr)_minmax(350px,.85fr)]">
           <div className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
             <PanelTitle
@@ -468,38 +481,7 @@ export default function CommandCentreDashboard({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-1">
-            <section className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
-              <PanelTitle eyebrow="Signal landscape" title="Most active themes" detail="Based on signals currently in view." />
-              <div className="space-y-4 px-5 py-5">
-                {themeCounts.length > 0 ? themeCounts.slice(0, 5).map(([theme, count], index) => {
-                  const share = intelligence.length ? Math.round((count / intelligence.length) * 100) : 0;
-                  const color = chartColors[index % chartColors.length];
-                  return (
-                    <button key={theme} type="button" onClick={() => { onSelectSignal(theme); onOpenExplorer(); }} className="group w-full text-left">
-                      <span className="mb-2 flex items-center justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: color }} />
-                          <span className="truncate text-[11px] font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)]">{theme}</span>
-                        </span>
-                        <span className="shrink-0 text-right">
-                          <span className="block text-[11px] font-black tabular-nums text-[var(--text-primary)]">{count}</span>
-                          <span className="text-[9px] font-semibold tabular-nums text-[var(--text-muted)]">{share}%</span>
-                        </span>
-                      </span>
-                      <span className="block h-2 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                        <span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(2, (count / barMax) * 100)}%`, background: color }} />
-                      </span>
-                    </button>
-                  );
-                }) : <p className="text-[11px] text-[var(--text-secondary)]">No signal categories are available in this view.</p>}
-                <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
-                  <span className="text-[9px] font-semibold text-[var(--text-muted)]">Signal distribution by category</span>
-                  <button type="button" onClick={onOpenExplorer} className="text-[10px] font-extrabold text-[var(--accent)] hover:underline">Explore <ArrowRight className="ml-1 inline h-3 w-3" /></button>
-                </div>
-              </div>
-            </section>
-
+          <div className="grid grid-cols-1 gap-4">
             <section className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
               <PanelTitle eyebrow="Data operations" title="Intelligence freshness" />
               <div className="space-y-3 px-5 py-5">
@@ -572,55 +554,7 @@ export default function CommandCentreDashboard({
           </p>
         </section>
 
-        <section className="space-y-3">
-          <div className="px-1">
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-[var(--accent)]">Competitive context</p>
-            <h2 className="mt-1 text-[17px] font-extrabold tracking-[-0.03em] text-[var(--text-primary)]">Where the landscape is moving</h2>
-          </div>
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <div className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
-            <PanelTitle eyebrow="Competitive activity" title="Competitors in focus" detail="Ranked by the number of matching signals in the selected view." action={<Link href="/competitors" className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--accent)] hover:underline">Competitor universe <ArrowRight className="h-3 w-3" /></Link>} />
-            <div className="divide-y divide-[var(--border)]">
-              {competitorRows.map((competitor, index) => (
-                <button key={competitor.slug} type="button" onClick={() => { onSelectCompetitor(competitor.name); onOpenExplorer(); }} className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-[var(--surface-muted)]">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[10px] font-black text-[var(--text-secondary)]">{index + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-extrabold text-[var(--text-primary)]">{competitor.name}{competitor.isPrimary ? " · Primary" : ""}</span>
-                    <span className="mt-0.5 block text-[9px] text-[var(--text-secondary)]">{competitor.revenue ? `Revenue reference: ${competitor.revenue}` : competitor.domain || "Competitor profile"}</span>
-                  </span>
-                  <span className="text-right">
-                    <span className="block text-[16px] font-black tabular-nums text-[var(--text-primary)]">{competitor.signalCount}</span>
-                    <span className="text-[8px] font-bold uppercase tracking-wide text-[var(--text-muted)]">Signals</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
-                </button>
-              ))}
-              {competitorRows.length === 0 && <p className="px-5 py-8 text-center text-[11px] text-[var(--text-secondary)]">No tracked competitors match the current intelligence view.</p>}
-            </div>
-          </div>
 
-          <div className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
-            <PanelTitle eyebrow="Market context" title="Geographic activity" detail="Signals grouped by their recorded geography." action={<Globe2 className="h-4 w-4 text-[var(--accent)]" />} />
-            <div className="space-y-3 px-5 py-4">
-              {geographyCounts.length > 0 ? geographyCounts.map(([geography, count]) => (
-                <button key={geography} type="button" onClick={() => { onFiltersChange({ ...filters, geography: [geography] }); onOpenExplorer(); }} className="group w-full text-left">
-                  <span className="mb-1.5 flex items-center justify-between gap-3">
-                    <span className="text-[11px] font-bold text-[var(--text-primary)] group-hover:text-[var(--accent)]">{geography}</span>
-                    <span className="text-[10px] font-extrabold tabular-nums text-[var(--text-secondary)]">{count} signals</span>
-                  </span>
-                  <span className="block h-2 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                    <span className="block h-full rounded-full bg-[var(--accent-secondary)]" style={{ width: `${Math.max(4, (count / geoMax) * 100)}%` }} />
-                  </span>
-                </button>
-              )) : <p className="text-[11px] text-[var(--text-secondary)]">Geography will appear when source records provide a location.</p>}
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-                <span className="text-[9px] text-[var(--text-muted)]">Counts reflect signals in the active view.</span>
-                <button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--accent)] hover:underline">Explore intelligence <ArrowRight className="h-3 w-3" /></button>
-              </div>
-            </div>
-          </div>
-          </div>
-        </section>
       </div>
     </div>
   );
