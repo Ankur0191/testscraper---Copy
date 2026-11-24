@@ -325,22 +325,6 @@ export default function CommandCentreDashboard({
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   }, [intelligence]);
 
-  const competitorRows = useMemo(() => {
-    const counts = new Map<string, number>();
-    const previousCounts = new Map<string, number>();
-    intelligence.forEach((signal) => counts.set(signal.company.slug, (counts.get(signal.company.slug) ?? 0) + 1));
-    comparisonPrevious.forEach((signal) => previousCounts.set(signal.company.slug, (previousCounts.get(signal.company.slug) ?? 0) + 1));
-    return competitors
-      .map((competitor) => {
-        const signalCount = counts.get(competitor.slug) ?? 0;
-        const growth = growthFromCounts(signalCount, previousCounts.get(competitor.slug) ?? 0, hasGrowthBaseline);
-        return { ...competitor, signalCount, growthLabel: growth.label, growthPositive: growth.positive };
-      })
-      .filter((competitor) => competitor.isTracked && competitor.signalCount > 0)
-      .sort((a, b) => b.signalCount - a.signalCount || a.name.localeCompare(b.name))
-      .slice(0, 5);
-  }, [competitors, intelligence, comparisonPrevious, hasGrowthBaseline]);
-
   const recentSignals = useMemo(() => {
     const source = feedIntelligence.length > 0 ? feedIntelligence : intelligence;
     return [...source]
@@ -432,6 +416,22 @@ export default function CommandCentreDashboard({
   const activeCompetitorsPrevious = new Set(comparisonPrevious.filter((signal) => trackedSlugs.has(signal.company.slug)).map((signal) => signal.company.slug));
   const activeCompetitorGrowth = growthFromCounts(activeCompetitorsNow.size, activeCompetitorsPrevious.size, hasGrowthBaseline);
   const periodLabel = (filters.time || "selected period").replace("Last ", "last ");
+
+  const competitorRows = useMemo(() => {
+    const counts = new Map<string, number>();
+    const previousCounts = new Map<string, number>();
+    intelligence.forEach((signal) => counts.set(signal.company.slug, (counts.get(signal.company.slug) ?? 0) + 1));
+    comparisonPrevious.forEach((signal) => previousCounts.set(signal.company.slug, (previousCounts.get(signal.company.slug) ?? 0) + 1));
+    return competitors
+      .map((competitor) => {
+        const signalCount = counts.get(competitor.slug) ?? 0;
+        const growth = growthFromCounts(signalCount, previousCounts.get(competitor.slug) ?? 0, hasGrowthBaseline);
+        return { ...competitor, signalCount, growthLabel: growth.label, growthPositive: growth.positive };
+      })
+      .filter((competitor) => competitor.isTracked && competitor.signalCount > 0)
+      .sort((a, b) => b.signalCount - a.signalCount || a.name.localeCompare(b.name))
+      .slice(0, 5);
+  }, [competitors, intelligence, comparisonPrevious, hasGrowthBaseline]);
 
   const pillarStats = useMemo(() => {
     const stats = new Map<string, { current: number; previous: number; growth: Growth }>();
