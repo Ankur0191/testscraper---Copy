@@ -25,14 +25,17 @@ import {
   ShieldAlert,
   Sparkles,
   Target,
+  TrendingDown,
+  TrendingUp,
   Users,
   type LucideIcon,
 } from "lucide-react";
 import type { FilterState, IntelligenceSignal } from "@/lib/types";
 import { TIME_FILTERS } from "@/lib/constants";
-import { normalizeSignalType, parseSignalDate } from "@/lib/intelligence/normalization";
+import { inferSignalFunction, matchesNormalizedOption, normalizeSearchText, normalizeSignalType, parseSignalDate } from "@/lib/intelligence/normalization";
 import IntelFilters from "@/components/intel/IntelFilters";
 import CommandCentreVisuals from "@/components/intel/CommandCentreVisuals";
+import ExecutiveCopilot from "@/components/intel/ExecutiveCopilot";
 
 type DashboardCompetitor = {
   id: string;
@@ -48,6 +51,8 @@ type DashboardCompetitor = {
 
 type CommandCentreProps = {
   intelligence: IntelligenceSignal[];
+  allIntelligence: IntelligenceSignal[];
+  dateBasis: "detected" | "event";
   feedIntelligence: IntelligenceSignal[];
   competitors: DashboardCompetitor[];
   trackedCompetitorCount: number;
@@ -129,13 +134,15 @@ function PanelTitle({ eyebrow, title, detail, action }: {
   );
 }
 
-function MetricCard({ label, value, detail, icon: Icon, onClick, accent }: {
+function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLabel, trendPositive }: {
   label: string;
   value: string | number;
   detail: string;
   icon: LucideIcon;
   onClick?: () => void;
   accent: string;
+  trendLabel?: string | null;
+  trendPositive?: boolean | null;
 }) {
   const content = (
     <div className="relative flex min-h-[126px] flex-col justify-between overflow-hidden">
@@ -151,7 +158,12 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent }: {
         >
           <Icon className="h-[19px] w-[19px]" strokeWidth={2.2} />
         </span>
-        {onClick ? (
+        {trendLabel ? (
+          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-black tabular-nums ${trendPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>
+            {trendPositive === false ? <TrendingDown className="h-3 w-3" /> : <TrendingUp className="h-3 w-3" />}
+            {trendLabel}
+          </span>
+        ) : onClick ? (
           <span className="rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1.5 text-[var(--text-muted)] transition group-hover:text-[var(--accent)]">
             <ArrowUpRight className="h-3.5 w-3.5" />
           </span>
@@ -175,54 +187,106 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent }: {
   );
 }
 
-const ORBIT_NODES = [
-  [180, 18], [236, 34], [279, 78], [292, 128], [267, 179], [222, 215],
-  [180, 230], [126, 215], [81, 179], [68, 128], [81, 78], [124, 34],
-] as const;
-
-function IntelligenceOrbit({ signalCount, competitorCount }: { signalCount: number; competitorCount: number }) {
+function IntelligenceOrbit({ signalCount, competitorCount, leadCategory, marketCount }: {
+  signalCount: number;
+  competitorCount: number;
+  leadCategory: string;
+  marketCount: number;
+}) {
   return (
-    <div className="relative mx-auto h-[220px] w-full max-w-[390px] sm:h-[245px] lg:ml-auto lg:mr-0">
-      <div className="absolute left-1/2 top-1/2 h-52 w-52 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl" style={{ background: "rgba(255,255,255,.13)" }} />
-      <svg viewBox="0 0 360 250" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
-        <circle cx="180" cy="126" r="105" fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="1" strokeDasharray="3 7" />
-        <circle cx="180" cy="126" r="85" fill="rgba(255,255,255,.045)" stroke="rgba(255,255,255,.34)" strokeWidth="1.2" />
-        <ellipse cx="180" cy="126" rx="36" ry="85" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="1" />
-        <ellipse cx="180" cy="126" rx="67" ry="85" fill="none" stroke="rgba(255,255,255,.17)" strokeWidth="1" />
-        <path d="M96 126 C118 91 242 91 264 126 C242 161 118 161 96 126Z" fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="1" />
-        <path d="M102 105 C139 121 221 121 258 105 M102 147 C139 131 221 131 258 147" fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="1" />
-        {ORBIT_NODES.map(([x, y], index) => (
-          <g key={index}>
-            <line x1="180" y1="126" x2={x} y2={y} stroke="rgba(255,255,255,.17)" strokeWidth="1" />
-            <circle cx={x} cy={y} r={index % 3 === 0 ? 4 : 2.8} fill={index % 3 === 0 ? "#FFFFFF" : "rgba(255,255,255,.72)"} />
-            {index % 3 === 0 && <circle cx={x} cy={y} r="8" fill="none" stroke="rgba(255,255,255,.3)" strokeWidth="1" />}
-          </g>
+    <div className="relative mx-auto h-[205px] w-full max-w-[560px] lg:ml-auto lg:mr-0 lg:h-[248px]">
+      <svg viewBox="0 0 560 260" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        <defs>
+          <linearGradient id="rm-mountain-back" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0%" stopColor="#A8B9FF" stopOpacity=".82" />
+            <stop offset="52%" stopColor="#8F86E8" stopOpacity=".56" />
+            <stop offset="100%" stopColor="#F5A4C8" stopOpacity=".24" />
+          </linearGradient>
+          <linearGradient id="rm-mountain-front" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0%" stopColor="#DDE5FF" stopOpacity=".96" />
+            <stop offset="50%" stopColor="#A2A8F4" stopOpacity=".7" />
+            <stop offset="100%" stopColor="#6E62C8" stopOpacity=".42" />
+          </linearGradient>
+          <linearGradient id="rm-mountain-glow" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0%" stopColor="#F3A8C8" />
+            <stop offset="45%" stopColor="#F8D6E6" />
+            <stop offset="100%" stopColor="#A6B9FF" />
+          </linearGradient>
+        </defs>
+        <circle cx="420" cy="96" r="94" fill="#FFFFFF" opacity=".12" />
+        <path d="M0 224 L62 178 L102 196 L174 105 L222 158 L292 74 L341 136 L402 42 L449 114 L498 88 L560 160 L560 260 L0 260Z" fill="url(#rm-mountain-back)" />
+        <path d="M0 236 L58 199 L103 213 L174 130 L211 170 L292 96 L332 152 L402 65 L444 127 L498 111 L560 183 L560 260 L0 260Z" fill="url(#rm-mountain-front)" />
+        <path d="M147 136 L174 105 L195 137 L181 129 L174 115 L165 132Z M268 119 L292 74 L316 121 L295 104 L290 88 L280 111Z M382 92 L402 42 L430 100 L408 77 L402 56 L394 84Z" fill="#FFFFFF" opacity=".82" />
+        <path d="M0 225 C95 212 114 221 180 204 S299 197 362 210 S481 197 560 185" fill="none" stroke="url(#rm-mountain-glow)" strokeWidth="2" opacity=".9" />
+        <path d="M120 180 C192 138 248 156 310 132 S420 115 520 145" fill="none" stroke="#FFFFFF" strokeWidth="1.2" strokeDasharray="3 7" opacity=".62" />
+        <path d="M175 105 L230 160 L292 74 L345 137 L402 42 L455 128" fill="none" stroke="#FFFFFF" strokeWidth="1" opacity=".34" />
+        {[{x:230,y:160},{x:292,y:74},{x:345,y:137},{x:402,y:42},{x:455,y:128},{x:520,y:145}].map((p,i)=>(
+          <g key={i}><circle cx={p.x} cy={p.y} r="5" fill="#FFFFFF" opacity=".95"/><circle cx={p.x} cy={p.y} r="12" fill="none" stroke="#FFFFFF" opacity=".32"/></g>
         ))}
-        <circle cx="180" cy="126" r="55" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.35)" strokeWidth="1" />
-        <circle cx="180" cy="126" r="43" fill="rgba(255,255,255,.08)" />
       </svg>
-      <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
-        <span className="mb-1 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white">
-          <Sparkles className="h-4 w-4" />
-        </span>
-        <span className="font-display text-[34px] font-black leading-none tracking-[-0.055em] text-white">{signalCount.toLocaleString()}</span>
-        <span className="mt-1 text-[8px] font-black uppercase tracking-[0.2em] text-white/70">Signals in view</span>
+
+      <div className="absolute left-[2%] top-[16%] rounded-xl border border-white/25 bg-white/15 px-3 py-2 text-white shadow-lg backdrop-blur-md">
+        <p className="text-[8px] font-black uppercase tracking-[0.15em] text-white/65">Market signal</p>
+        <p className="mt-0.5 max-w-[135px] truncate text-[10px] font-extrabold">{leadCategory}</p>
       </div>
-      <div className="absolute right-1 top-8 rounded-xl border border-white/20 bg-slate-950/20 px-3 py-2 backdrop-blur-md">
-        <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/60">Tracked universe</p>
-        <p className="mt-0.5 text-[17px] font-black leading-none text-white">{competitorCount.toLocaleString()} <span className="text-[9px] font-semibold text-white/65">companies</span></p>
+      <div className="absolute right-[1%] top-[8%] rounded-xl border border-white/25 bg-white/15 px-3 py-2 text-white shadow-lg backdrop-blur-md">
+        <p className="text-[8px] font-black uppercase tracking-[0.15em] text-white/65">Signals in view</p>
+        <p className="mt-0.5 text-[17px] font-black leading-none tabular-nums">{signalCount.toLocaleString()}</p>
       </div>
-      <div className="absolute bottom-4 left-2 rounded-xl border border-white/20 bg-slate-950/20 px-3 py-2 backdrop-blur-md">
-        <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/60">Intelligence architecture</p>
-        <p className="mt-0.5 text-[12px] font-extrabold text-white">12 connected pillars</p>
+      <div className="absolute bottom-[4%] left-[16%] rounded-xl border border-white/25 bg-[#171033]/25 px-3 py-2 text-white shadow-lg backdrop-blur-md">
+        <p className="text-[8px] font-black uppercase tracking-[0.15em] text-white/65">Competitive coverage</p>
+        <p className="mt-0.5 text-[12px] font-extrabold">{competitorCount} tracked · {marketCount} markets</p>
       </div>
-      <div className="absolute right-6 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_5px_rgba(255,255,255,.45)]" />
+      <div className="absolute right-[18%] top-[49%] flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-violet-300/35 shadow-[0_0_0_8px_rgba(255,255,255,.09),0_0_36px_rgba(196,181,253,.75)] backdrop-blur-sm">
+        <span className="h-2.5 w-2.5 rounded-full bg-white" />
+      </div>
     </div>
   );
 }
 
+
+type Growth = { label: string | null; positive: boolean | null };
+
+function growthFromCounts(current: number, previous: number, hasBaseline: boolean): Growth {
+  if (!hasBaseline) return { label: null, positive: null };
+  if (previous === 0) return current > 0 ? { label: "NEW", positive: true } : { label: null, positive: null };
+  const percentage = Math.round(((current - previous) / previous) * 100);
+  return { label: `${percentage > 0 ? "+" : ""}${percentage}%`, positive: percentage >= 0 };
+}
+
+function comparisonRange(time: string | undefined, startValue: string, endValue: string) {
+  const now = new Date();
+  let start: Date;
+  let end: Date;
+
+  if (time === "Custom") {
+    if (!startValue && !endValue) return null;
+    end = endValue ? new Date(`${endValue}T23:59:59.999`) : now;
+    start = startValue
+      ? new Date(`${startValue}T00:00:00`)
+      : new Date(end.getTime() - 90 * 24 * 60 * 60 * 1000);
+  } else {
+    const days = time === "Last 7 Days" ? 7 : time === "Last 30 Days" ? 30 : 90;
+    end = now;
+    start = new Date(now);
+    start.setDate(start.getDate() - days);
+    start.setHours(0, 0, 0, 0);
+  }
+
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return null;
+  const duration = end.getTime() - start.getTime();
+  return {
+    start,
+    end,
+    previousStart: new Date(start.getTime() - duration),
+    previousEnd: new Date(start.getTime() - 1),
+  };
+}
+
 export default function CommandCentreDashboard({
   intelligence,
+  allIntelligence,
+  dateBasis,
   feedIntelligence,
   competitors,
   trackedCompetitorCount,
@@ -263,13 +327,19 @@ export default function CommandCentreDashboard({
 
   const competitorRows = useMemo(() => {
     const counts = new Map<string, number>();
+    const previousCounts = new Map<string, number>();
     intelligence.forEach((signal) => counts.set(signal.company.slug, (counts.get(signal.company.slug) ?? 0) + 1));
+    comparisonPrevious.forEach((signal) => previousCounts.set(signal.company.slug, (previousCounts.get(signal.company.slug) ?? 0) + 1));
     return competitors
-      .map((competitor) => ({ ...competitor, signalCount: counts.get(competitor.slug) ?? 0 }))
-      .filter((competitor) => competitor.isTracked)
+      .map((competitor) => {
+        const signalCount = counts.get(competitor.slug) ?? 0;
+        const growth = growthFromCounts(signalCount, previousCounts.get(competitor.slug) ?? 0, hasGrowthBaseline);
+        return { ...competitor, signalCount, growthLabel: growth.label, growthPositive: growth.positive };
+      })
+      .filter((competitor) => competitor.isTracked && competitor.signalCount > 0)
       .sort((a, b) => b.signalCount - a.signalCount || a.name.localeCompare(b.name))
       .slice(0, 5);
-  }, [competitors, intelligence]);
+  }, [competitors, intelligence, comparisonPrevious, hasGrowthBaseline]);
 
   const recentSignals = useMemo(() => {
     const source = feedIntelligence.length > 0 ? feedIntelligence : intelligence;
@@ -295,11 +365,90 @@ export default function CommandCentreDashboard({
     filters.function,
   ].reduce((total, values) => total + (Array.isArray(values) ? values.length : 0), 0);
 
+  const comparison = useMemo(() => {
+    const range = comparisonRange(filters.time, customStartDate, customEndDate);
+    if (!range) return null;
+
+    const query = normalizeSearchText(globalSearchQuery);
+    const facetMatches = (signal: IntelligenceSignal) => {
+      if (query) {
+        const searchable = normalizeSearchText([
+          signal.title, signal.summary, signal.company.name, signal.type, signal.category,
+          signal.pillar, signal.geography, signal.businessLine, signal.source?.name,
+        ].filter(Boolean).join(" "));
+        if (!searchable.includes(query)) return false;
+      }
+      if (filters.competitor.length > 0 && !filters.competitor.some((selected) =>
+        normalizeSearchText(selected) === normalizeSearchText(signal.company.name) ||
+        normalizeSearchText(selected) === normalizeSearchText(signal.company.slug)
+      )) return false;
+      if (filters.signal.length > 0 && !filters.signal.some((selected) =>
+        matchesNormalizedOption([signal.type, signal.category, signal.pillar], selected)
+      )) return false;
+      if (filters.geography.length > 0 && !filters.geography.some((selected) =>
+        matchesNormalizedOption([signal.geography], selected)
+      )) return false;
+      if (filters.businessLine.length > 0 && !filters.businessLine.some((selected) =>
+        matchesNormalizedOption([signal.businessLine], selected)
+      )) return false;
+      if (filters.function.length > 0 && !filters.function.some((selected) =>
+        matchesNormalizedOption([signal.function, inferSignalFunction(signal)], selected)
+      )) return false;
+      return true;
+    };
+
+    const timestamp = (signal: IntelligenceSignal) => {
+      const value = dateBasis === "detected"
+        ? signal.detectedAt ?? signal.date
+        : signal.source?.publishedAt ?? signal.date;
+      return parseSignalDate(value);
+    };
+
+    const matching = allIntelligence.filter(facetMatches);
+    const current = matching.filter((signal) => {
+      const date = timestamp(signal);
+      return date && date >= range.start && date <= range.end;
+    });
+    const previous = matching.filter((signal) => {
+      const date = timestamp(signal);
+      return date && date >= range.previousStart && date <= range.previousEnd;
+    });
+
+    return { current, previous, hasBaseline: true };
+  }, [allIntelligence, dateBasis, filters, customStartDate, customEndDate, globalSearchQuery]);
+
+  const comparisonCurrent = comparison?.current ?? intelligence;
+  const comparisonPrevious = comparison?.previous ?? [];
+  const hasGrowthBaseline = Boolean(comparison?.hasBaseline);
+  const signalGrowth = growthFromCounts(intelligence.length, comparisonPrevious.length, hasGrowthBaseline);
+  const currentCategories = new Set(comparisonCurrent.map((signal) => normalizeSignalType(signal.type, signal.category, signal.pillar) || "Other"));
+  const previousCategories = new Set(comparisonPrevious.map((signal) => normalizeSignalType(signal.type, signal.category, signal.pillar) || "Other"));
+  const categoryGrowth = growthFromCounts(currentCategories.size, previousCategories.size, hasGrowthBaseline);
+  const currentMarkets = new Set(comparisonCurrent.map((signal) => signal.geography?.trim()).filter(Boolean));
+  const previousMarkets = new Set(comparisonPrevious.map((signal) => signal.geography?.trim()).filter(Boolean));
+  const marketGrowth = growthFromCounts(currentMarkets.size, previousMarkets.size, hasGrowthBaseline);
+  const trackedSlugs = new Set(competitors.filter((competitor) => competitor.isTracked && !competitor.isPrimary).map((competitor) => competitor.slug));
+  const activeCompetitorsNow = new Set(comparisonCurrent.filter((signal) => trackedSlugs.has(signal.company.slug)).map((signal) => signal.company.slug));
+  const activeCompetitorsPrevious = new Set(comparisonPrevious.filter((signal) => trackedSlugs.has(signal.company.slug)).map((signal) => signal.company.slug));
+  const activeCompetitorGrowth = growthFromCounts(activeCompetitorsNow.size, activeCompetitorsPrevious.size, hasGrowthBaseline);
+  const periodLabel = (filters.time || "selected period").replace("Last ", "last ");
+
+  const pillarStats = useMemo(() => {
+    const stats = new Map<string, { current: number; previous: number; growth: Growth }>();
+    PILLARS.forEach((pillar) => {
+      const key = normalizeSearchText(pillar.name);
+      const current = comparisonCurrent.filter((signal) => normalizeSearchText(signal.pillar || "") === key).length;
+      const previous = comparisonPrevious.filter((signal) => normalizeSearchText(signal.pillar || "") === key).length;
+      stats.set(key, { current, previous, growth: growthFromCounts(current, previous, hasGrowthBaseline) });
+    });
+    return stats;
+  }, [comparisonCurrent, comparisonPrevious, hasGrowthBaseline]);
+
   const metricCards = [
-    { label: "Signals in view", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing intelligence" : "Within the selected time window", icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)" },
-    { label: "Tracked competitors", value: trackedCompetitorCount.toLocaleString(), detail: "Competitors monitored in this workspace", icon: Building2, accent: "var(--chart-2)" },
-    { label: "Signal categories", value: themeCounts.length.toLocaleString(), detail: "Distinct categories represented in this view", icon: Layers3, accent: "var(--chart-3)" },
-    { label: "Markets represented", value: geographyCount.toLocaleString(), detail: "Geographies present in matching signals", icon: Globe2, accent: "var(--chart-4)" },
+    { label: "Signals in view", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing live intelligence" : `Compared with ${periodLabel} before this window`, icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)", trendLabel: signalGrowth.label, trendPositive: signalGrowth.positive },
+    { label: "Tracked competitors", value: trackedCompetitorCount.toLocaleString(), detail: `${activeCompetitorsNow.size} tracked competitors active in this period`, icon: Building2, accent: "var(--chart-2)", trendLabel: activeCompetitorGrowth.label, trendPositive: activeCompetitorGrowth.positive },
+    { label: "Signal categories", value: themeCounts.length.toLocaleString(), detail: "Distinct categories represented in this view", icon: Layers3, accent: "var(--chart-3)", trendLabel: categoryGrowth.label, trendPositive: categoryGrowth.positive },
+    { label: "Markets represented", value: geographyCount.toLocaleString(), detail: "Distinct reported geographies in this view", icon: Globe2, accent: "var(--chart-4)", trendLabel: marketGrowth.label, trendPositive: marketGrowth.positive },
   ];
 
   const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
@@ -365,7 +514,7 @@ export default function CommandCentreDashboard({
               </div>
             </div>
             <div className="relative hidden min-w-0 lg:block">
-              <IntelligenceOrbit signalCount={intelligence.length} competitorCount={trackedCompetitorCount} />
+              <IntelligenceOrbit signalCount={intelligence.length} competitorCount={trackedCompetitorCount} leadCategory={themeCounts[0]?.[0] || "Signal landscape"} marketCount={geographyCount} />
             </div>
           </div>
           <div className="relative flex items-center justify-between border-t border-white/10 bg-black/10 px-5 py-2.5 sm:px-7 lg:px-9">
@@ -428,19 +577,30 @@ export default function CommandCentreDashboard({
           </div>
         </section>
 
-        <CommandCentreVisuals
-          intelligence={intelligence}
-          themeCounts={themeCounts}
-          competitorRows={competitorRows}
-          geographyCounts={geographyCounts}
-          onSelectSignal={(signal) => { onSelectSignal(signal); onOpenExplorer(); }}
-          onSelectCompetitor={(name) => { onSelectCompetitor(name); onOpenExplorer(); }}
-          onSelectGeography={(geography) => {
-            onFiltersChange({ ...filters, geography: [geography] });
-            onOpenExplorer();
-          }}
-          onOpenExplorer={onOpenExplorer}
-        />
+        <div className="grid grid-cols-1 items-stretch gap-4 2xl:grid-cols-[minmax(0,1fr)_318px]">
+          <CommandCentreVisuals
+            intelligence={intelligence}
+            themeCounts={themeCounts}
+            competitorRows={competitorRows}
+            geographyCounts={geographyCounts}
+            onSelectSignal={(signal) => { onSelectSignal(signal); onOpenExplorer(); }}
+            onSelectCompetitor={(name) => { onSelectCompetitor(name); onOpenExplorer(); }}
+            onSelectGeography={(geography) => {
+              onFiltersChange({ ...filters, geography: [geography] });
+              onOpenExplorer();
+            }}
+            onOpenExplorer={onOpenExplorer}
+          />
+          <ExecutiveCopilot
+            intelligence={intelligence}
+            recentSignals={recentSignals}
+            themeCounts={themeCounts}
+            competitorRows={competitorRows}
+            geographyCounts={geographyCounts}
+            onSelectCompetitor={onSelectCompetitor}
+            onOpenExplorer={onOpenExplorer}
+          />
+        </div>
 
         <section className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.35fr)_minmax(350px,.85fr)]">
           <div className="overflow-hidden rounded-[22px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
@@ -451,32 +611,37 @@ export default function CommandCentreDashboard({
               action={<button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--accent)] hover:underline">View explorer <ArrowRight className="h-3 w-3" /></button>}
             />
             {recentSignals.length > 0 ? (
-              <div className="divide-y divide-[var(--border)]/80">
-                {recentSignals.slice(0, 4).map((signal) => {
+              <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 2xl:grid-cols-4">
+                {recentSignals.slice(0, 4).map((signal, index) => {
                   const type = normalizeSignalType(signal.type, signal.category, signal.pillar) || "Signal";
+                  const accent = chartColors[index % chartColors.length];
                   return (
-                    <button key={signal.id} type="button" onClick={() => { onSelectCompetitor(signal.company.name, signal.type); onOpenExplorer(); }}
-                      className="group relative flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-[var(--surface-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]">
-                      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Activity className="h-4 w-4" /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-md bg-[var(--surface-muted)] px-2 py-0.5 text-[9px] font-extrabold text-[var(--accent-strong)]">{type}</span>
-                          <span className="text-[10px] font-semibold text-[var(--text-secondary)]">{signal.company.name}</span>
-                          {signal.geography && <span className="text-[10px] text-[var(--text-muted)]">· {signal.geography}</span>}
+                    <button
+                      key={signal.id}
+                      type="button"
+                      onClick={() => { onSelectCompetitor(signal.company.name, signal.type); onOpenExplorer(); }}
+                      className="group min-w-0 rounded-[17px] border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]/45 hover:bg-[var(--surface)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex max-w-[68%] items-center gap-1.5 truncate rounded-full px-2 py-1 text-[8px] font-black" style={{ color: accent, background: `color-mix(in srgb, ${accent} 12%, var(--surface))` }}>
+                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent }} />
+                          {type}
                         </span>
-                        <span className="mt-1.5 block text-[12px] font-extrabold leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)]">{signal.title}</span>
-                        <span className="mt-1 block line-clamp-2 text-[10px] leading-relaxed text-[var(--text-secondary)]">{signal.implication || signal.whyItMatters || signal.summary}</span>
-                      </span>
-                      <span className="hidden shrink-0 pt-1 text-[9px] font-semibold text-[var(--text-muted)] sm:block">{formatSignalDate(signal)}</span>
+                        <span className="shrink-0 text-[8px] font-semibold text-[var(--text-muted)]">{formatSignalDate(signal)}</span>
+                      </div>
+                      <p className="mt-3 text-[9px] font-extrabold text-[var(--text-secondary)]">{signal.company.name}{signal.geography ? ` · ${signal.geography}` : ""}</p>
+                      <p className="mt-1.5 line-clamp-2 text-[11px] font-extrabold leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)]">{signal.title}</p>
+                      <p className="mt-2 line-clamp-2 text-[9px] leading-relaxed text-[var(--text-secondary)]">{signal.implication || signal.whyItMatters || signal.summary || "Open the source record for more context."}</p>
+                      <span className="mt-3 inline-flex items-center gap-1 text-[9px] font-extrabold text-[var(--accent)]">Inspect movement <ArrowUpRight className="h-3 w-3" /></span>
                     </button>
                   );
                 })}
               </div>
             ) : (
-              <div className="px-5 py-12 text-center">
+              <div className="px-5 py-10 text-center">
                 <Activity className="mx-auto h-6 w-6 text-[var(--text-muted)]" />
-                <p className="mt-2 text-[12px] font-bold text-[var(--text-primary)]">No intelligence in this view</p>
-                <p className="mt-1 text-[10px] text-[var(--text-secondary)]">Broaden the date range or clear one of the active filters.</p>
+                <p className="mt-2 text-[11px] font-bold text-[var(--text-primary)]">No recent movements in this view</p>
+                <p className="mt-1 text-[9px] text-[var(--text-secondary)]">Broaden the date range or clear one of the active filters.</p>
               </div>
             )}
           </div>
@@ -519,7 +684,7 @@ export default function CommandCentreDashboard({
             detail="Choose a pillar to open its closest existing intelligence workspace."
             action={<span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[9px] font-extrabold text-[var(--accent-strong)]">12 domains</span>}
           />
-          <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-3 xl:grid-cols-4 xl:gap-3">
+          <div className="grid grid-cols-2 gap-2.5 p-3 sm:grid-cols-3 xl:grid-cols-6 xl:gap-3">
             {PILLARS.map((pillar, index) => {
               const Icon = pillar.icon;
               const color = chartColors[index % chartColors.length];
@@ -531,17 +696,24 @@ export default function CommandCentreDashboard({
                     </span>
                     <span className="text-[9px] font-black tabular-nums tracking-[0.12em] text-[var(--text-muted)]">{String(index + 1).padStart(2, "0")} <span className="opacity-50">/ 12</span></span>
                   </div>
-                  <div className="mt-4 min-w-0">
-                    <span className="block text-[11px] font-extrabold leading-snug tracking-tight text-[var(--text-primary)]">{pillar.name}</span>
-                    <span className="mt-1.5 block text-[9px] leading-relaxed text-[var(--text-secondary)]">{pillar.description}</span>
+                  <div className="mt-3 min-w-0">
+                    <span className="block min-h-[30px] text-[10px] font-extrabold leading-snug tracking-tight text-[var(--text-primary)]">{pillar.name}</span>
+                    <span className="mt-1 block text-[8px] leading-relaxed text-[var(--text-secondary)]">{pillar.description}</span>
                   </div>
-                  <div className="mt-auto flex items-center justify-between pt-4">
-                    <span className="h-1 w-9 rounded-full" style={{ background: color }} />
-                    <ChevronRight className="h-4 w-4 text-[var(--text-muted)] transition group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" />
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--border)] pt-2.5">
+                    <span className="text-[15px] font-black tabular-nums text-[var(--text-primary)]">{pillarStats.get(normalizeSearchText(pillar.name))?.current ? pillarStats.get(normalizeSearchText(pillar.name))?.current.toLocaleString() : "—"}</span>
+                    {pillarStats.get(normalizeSearchText(pillar.name))?.growth.label ? (
+                      <span className={`rounded-full px-1.5 py-0.5 text-[8px] font-black tabular-nums ${pillarStats.get(normalizeSearchText(pillar.name))?.growth.positive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>
+                        {pillarStats.get(normalizeSearchText(pillar.name))?.growth.label}
+                      </span>
+                    ) : (
+                      <span className="text-[8px] font-semibold text-[var(--text-muted)]">linked signals</span>
+                    )}
+                    <ChevronRight className="h-3.5 w-3.5 text-[var(--text-muted)] transition group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" />
                   </div>
                 </>
               );
-              const className = "group relative flex min-h-[142px] min-w-0 flex-col overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-3.5 text-left shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-1 hover:border-[var(--accent)]/45 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+              const className = "group relative flex min-h-[156px] min-w-0 flex-col overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-3.5 text-left shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-1 hover:border-[var(--accent)]/45 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
               return pillar.explore ? (
                 <button key={pillar.name} type="button" onClick={onOpenExplorer} className={className}>{content}</button>
               ) : (
@@ -550,7 +722,7 @@ export default function CommandCentreDashboard({
             })}
           </div>
           <p className="px-5 pb-4 text-[10px] leading-relaxed text-[var(--text-muted)]">
-            Pillar destinations are connected to the closest existing RivalMap modules. Individual pillar scores and permission-aware pillar drill-downs are not inferred from raw signals.
+            Counts reflect records whose source data explicitly maps to each pillar. Unmapped pillars remain unscored; no synthetic pillar scores are created.
           </p>
         </section>
 
