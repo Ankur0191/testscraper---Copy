@@ -14,7 +14,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import type { IntelligenceSignal } from "@/lib/types";
-import { normalizeSearchText, normalizeSignalType } from "@/lib/intelligence/normalization";
+import { normalizeSearchText } from "@/lib/intelligence/normalization";
 
 type CompetitorEntry = {
   slug: string;
