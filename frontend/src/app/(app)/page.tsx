@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import IntelHeader from "@/components/intel/IntelHeader";
+import CommandCentreDashboard from "@/components/intel/CommandCentreDashboard";
 import WhatChanged from "@/components/intel/WhatChanged";
 import ExecutiveBrief from "@/components/intel/ExecutiveBrief";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
@@ -153,6 +155,7 @@ export default function IntelPage() {
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
   const [globalSearchQuery, setGlobalSearchQuery] = useState("");
+  const [dashboardMode, setDashboardMode] = useState<"command-centre" | "explorer">("command-centre");
 
   const [sectionVisibility, setSectionVisibility] = useState({
     brief: true,
@@ -248,6 +251,26 @@ export default function IntelPage() {
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [organizationId]);
+
+  useEffect(() => {
+    try {
+      const savedLayout = window.localStorage.getItem("rivalmap:dashboard-layout");
+      if (savedLayout === "explorer" || savedLayout === "command-centre") {
+        setDashboardMode(savedLayout);
+      }
+    } catch {
+      // Use the CEO-first Command Centre when browser storage is unavailable.
+    }
+  }, []);
+
+  const changeDashboardMode = (mode: "command-centre" | "explorer") => {
+    setDashboardMode(mode);
+    try {
+      window.localStorage.setItem("rivalmap:dashboard-layout", mode);
+    } catch {
+      // Keep the selected layout active for this session if storage is unavailable.
+    }
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -450,8 +473,45 @@ export default function IntelPage() {
     }));
   };
 
+  if (dashboardMode === "command-centre") {
+    return (
+      <CommandCentreDashboard
+        intelligence={filteredIntelligence}
+        feedIntelligence={feedIntelligence}
+        competitors={trackedCompetitors}
+        trackedCompetitorCount={trackedCompetitorCount}
+        totalSignalCount={allSignals.length}
+        filters={filters}
+        onFiltersChange={setFilters}
+        onTimeFilterChange={(time) => setFilters((previous) => ({ ...previous, time }))}
+        customStartDate={customStartDate}
+        customEndDate={customEndDate}
+        onCustomStartDateChange={setCustomStartDate}
+        onCustomEndDateChange={setCustomEndDate}
+        globalSearchQuery={globalSearchQuery}
+        onClearSearch={() => {
+          setGlobalSearchQuery("");
+          window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+          window.dispatchEvent(new CustomEvent("rivalmap:global-search", { detail: "" }));
+        }}
+        loading={loading}
+        lastRefreshedAt={lastRefreshedAt}
+        refreshError={refreshError}
+        onSelectSignal={selectSignal}
+        onSelectCompetitor={selectCompetitor}
+        onOpenExplorer={() => changeDashboardMode("explorer")}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col min-h-full">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 sm:px-6">
+        <span className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-[var(--text-secondary)]">Intelligence Explorer</span>
+        <button type="button" onClick={() => changeDashboardMode("command-centre")} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-[10px] font-extrabold text-white transition hover:opacity-90">
+          <ArrowRight className="h-3 w-3 rotate-180" /> Back to Command Centre
+        </button>
+      </div>
       <IntelHeader
         intelligence={filteredIntelligence}
         competitors={trackedCompetitors}
