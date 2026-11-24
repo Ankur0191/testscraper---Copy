@@ -419,8 +419,6 @@ export default function CommandCentreDashboard({
   const comparisonPrevious = comparison?.previous ?? [];
   const hasGrowthBaseline = Boolean(comparison?.hasBaseline && comparisonPrevious.length > 0);
   const signalGrowth = growthFromCounts(intelligence.length, comparisonPrevious.length, hasGrowthBaseline);
-  const trackedSlugs = new Set(competitors.filter((competitor) => competitor.isTracked && !competitor.isPrimary).map((competitor) => competitor.slug));
-  const activeCompetitorsNow = new Set(comparisonCurrent.filter((signal) => trackedSlugs.has(signal.company.slug)).map((signal) => signal.company.slug));
   const periodLabel = filters.time === "Custom"
     ? "the previous matching custom window"
     : `the previous ${(filters.time || "selected period").replace("Last ", "").toLowerCase()} window`;
