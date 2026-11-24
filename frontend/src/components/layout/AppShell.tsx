@@ -14,17 +14,13 @@ interface AppShellProps {
 }
 
 export default function AppShell({ children, serverUser }: AppShellProps) {
-  // Start collapsed=true on both server and client to prevent hydration mismatch.
-  // After mount, open the sidebar automatically on desktop screens.
+  // Start collapsed on all screen sizes. Users can expand it with the
+  // topbar toggle; do not auto-open it after hydration on desktop.
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    // Open sidebar by default on medium+ screens
-    if (window.innerWidth >= 768) {
-      setIsSidebarCollapsed(false);
-    }
   }, []);
 
   return (
