@@ -5,13 +5,10 @@ import Link from "next/link";
 import {
   Activity,
   ArrowRight,
-  ArrowUpRight,
   BarChart3,
   Building2,
   BriefcaseBusiness,
-  CalendarClock,
   CheckCircle2,
-  ChevronRight,
   CircleDollarSign,
   Cpu,
   FileSearch,
@@ -21,9 +18,7 @@ import {
   Lightbulb,
   Network,
   Layers3,
-  RadioTower,
   ShieldAlert,
-  Sparkles,
   Target,
   TrendingDown,
   TrendingUp,
@@ -424,16 +419,8 @@ export default function CommandCentreDashboard({
   const comparisonPrevious = comparison?.previous ?? [];
   const hasGrowthBaseline = Boolean(comparison?.hasBaseline && comparisonPrevious.length > 0);
   const signalGrowth = growthFromCounts(intelligence.length, comparisonPrevious.length, hasGrowthBaseline);
-  const currentCategories = new Set(comparisonCurrent.map((signal) => normalizeSignalType(signal.type, signal.category, signal.pillar) || "Other"));
-  const previousCategories = new Set(comparisonPrevious.map((signal) => normalizeSignalType(signal.type, signal.category, signal.pillar) || "Other"));
-  const categoryGrowth = growthFromCounts(currentCategories.size, previousCategories.size, hasGrowthBaseline);
-  const currentMarkets = new Set(comparisonCurrent.map((signal) => signal.geography?.trim()).filter(Boolean));
-  const previousMarkets = new Set(comparisonPrevious.map((signal) => signal.geography?.trim()).filter(Boolean));
-  const marketGrowth = growthFromCounts(currentMarkets.size, previousMarkets.size, hasGrowthBaseline);
   const trackedSlugs = new Set(competitors.filter((competitor) => competitor.isTracked && !competitor.isPrimary).map((competitor) => competitor.slug));
   const activeCompetitorsNow = new Set(comparisonCurrent.filter((signal) => trackedSlugs.has(signal.company.slug)).map((signal) => signal.company.slug));
-  const activeCompetitorsPrevious = new Set(comparisonPrevious.filter((signal) => trackedSlugs.has(signal.company.slug)).map((signal) => signal.company.slug));
-  const activeCompetitorGrowth = growthFromCounts(activeCompetitorsNow.size, activeCompetitorsPrevious.size, hasGrowthBaseline);
   const periodLabel = filters.time === "Custom"
     ? "the previous matching custom window"
     : `the previous ${(filters.time || "selected period").replace("Last ", "").toLowerCase()} window`;
@@ -483,7 +470,6 @@ export default function CommandCentreDashboard({
   ];
 
   const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
-  const primaryCompany = competitors.find((competitor) => competitor.isPrimary);
   const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
 
   const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
