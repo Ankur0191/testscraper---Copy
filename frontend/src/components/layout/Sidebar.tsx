@@ -217,7 +217,7 @@ function NavItem({
       {!isCollapsed && (
         <span className="truncate text-[13px] font-semibold leading-none">{item.name}</span>
       )}
-    </a>ink>
+    </a>
   );
 }
 
