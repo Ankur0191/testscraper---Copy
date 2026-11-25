@@ -24,7 +24,7 @@ function sectionPresentation(title: string) {
   if (value.includes("landscape")) return { eyebrow: "03 / MARKET POSITION", accent: "bg-emerald-500" };
   if (value.includes("service") || value.includes("business mix")) return { eyebrow: "04 / PORTFOLIO MIX", accent: "bg-amber-500" };
   if (value.includes("expansion")) return { eyebrow: "05 / GEOGRAPHIC MOVES", accent: "bg-indigo-500" };
-  if (value.includes("brief")) return { eyebrow: "01 / EXECUTIVE READOUT", accent: "bg-violet-500" };
+  if (value.includes("brief")) return { eyebrow: "01 / EXECUTIVE READOUT", accent: "bg-blue-500" };
   return { eyebrow: "MARKET INTELLIGENCE", accent: "bg-slate-500" };
 }
 
