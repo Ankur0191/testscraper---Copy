@@ -155,7 +155,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
             aria-label="Search competitors, intelligence and workspace pages"
             aria-expanded={searchOpen}
             aria-controls="topbar-search-results"
-            className="block w-full pl-10 pr-10 py-2 border-none bg-gray-50/80 hover:bg-gray-100 rounded-lg text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-violet-200 focus:bg-white text-[13px] font-medium transition-all"
+            className="block w-full pl-10 pr-10 py-2 border-none bg-gray-50/80 hover:bg-gray-100 rounded-lg text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-200 focus:bg-white text-[13px] font-medium transition-all"
             placeholder="Search competitors, intelligence, markets..."
           />
           {searchQuery && (
@@ -169,8 +169,8 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
                 <>
                   <p className="px-4 pb-1 pt-2 text-[10px] font-extrabold uppercase tracking-[0.15em] text-slate-400">Competitors</p>
                   {matchingCompetitors.map((competitor) => (
-                    <button key={competitor.slug} type="button" role="option" aria-selected={false} onClick={() => openPage(`/competitors/${encodeURIComponent(competitor.slug)}`)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-violet-50 focus-visible:bg-violet-50 focus-visible:outline-none">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-[10px] font-black text-violet-700">{competitor.name.slice(0, 2).toUpperCase()}</span>
+                    <button key={competitor.slug} type="button" role="option" aria-selected={false} onClick={() => openPage(`/competitors/${encodeURIComponent(competitor.slug)}`)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-blue-50 focus-visible:bg-blue-50 focus-visible:outline-none">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-[10px] font-black text-blue-700">{competitor.name.slice(0, 2).toUpperCase()}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[12px] font-extrabold text-slate-900">{competitor.name}</span>
                         <span className="block truncate text-[10px] text-slate-500">{competitor.domain || "Competitor intelligence profile"}</span>
@@ -188,7 +188,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
                 </button>
               ))}
               {normalizedQuery.length > 1 && (
-                <button type="button" onClick={runGlobalSearch} className="mt-1 flex w-full items-center gap-2 border-t border-slate-100 px-4 py-3 text-left text-[12px] font-bold text-violet-700 hover:bg-violet-50">
+                <button type="button" onClick={runGlobalSearch} className="mt-1 flex w-full items-center gap-2 border-t border-slate-100 px-4 py-3 text-left text-[12px] font-bold text-blue-700 hover:bg-blue-50">
                   <Search className="h-3.5 w-3.5" /> Search all intelligence for “{searchQuery.trim()}”
                 </button>
               )}
@@ -202,7 +202,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
 
       <div className="flex items-center gap-2 sm:gap-4 ml-4">
         {/* Company Context */}
-        <button type="button" title="Open workspace team and membership" onClick={() => router.push("/team")} className="hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-lg border border-gray-100 hover:border-violet-200 hover:shadow-sm hover:bg-violet-50/30 bg-white transition-all text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+        <button type="button" title="Open workspace team and membership" onClick={() => router.push("/team")} className="hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-lg border border-gray-100 hover:border-blue-200 hover:shadow-sm hover:bg-blue-50/30 bg-white transition-all text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
           <div className="w-7 h-7 rounded bg-[var(--color-brand-primary)]/10 flex items-center justify-center shrink-0">
             <Building2 className="w-4 h-4 text-[var(--color-brand-primary)]" />
           </div>
@@ -222,7 +222,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
         <WorkspaceThemeSwitcher />
         <NotificationBell />
         <div className="relative hidden sm:block">
-          <button type="button" onClick={() => setHelpOpen((open) => !open)} aria-label="Open help and navigation menu" aria-expanded={helpOpen} className="p-2 rounded-full text-gray-400 hover:text-gray-900 hover:bg-gray-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+          <button type="button" onClick={() => setHelpOpen((open) => !open)} aria-label="Open help and navigation menu" aria-expanded={helpOpen} className="p-2 rounded-full text-gray-400 hover:text-gray-900 hover:bg-gray-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
             <HelpCircle className="w-5 h-5" />
           </button>
           {helpOpen && (
@@ -249,7 +249,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
             aria-label="Open account menu"
             aria-expanded={profileOpen}
             onClick={() => setProfileOpen((open) => !open)}
-            className="w-8 h-8 rounded-full bg-gradient-to-tr from-[var(--color-brand-primary)] to-[var(--color-brand-secondary)] text-white flex items-center justify-center font-bold text-sm ring-2 ring-transparent hover:ring-[var(--color-brand-primary)]/30 transition-all shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+            className="w-8 h-8 rounded-full bg-gradient-to-tr from-[var(--color-brand-primary)] to-[var(--color-brand-secondary)] text-white flex items-center justify-center font-bold text-sm ring-2 ring-transparent hover:ring-[var(--color-brand-primary)]/30 transition-all shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
           >
             {initials}
           </button>
