@@ -146,7 +146,7 @@ function MiniSparkline({ values, color, label }: { values: number[]; color: stri
   );
 }
 
-function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLabel, trendPositive, meaning, sparklineValues }: {
+function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLabel, trendPositive, trendNeutral, meaning, sparklineValues }: {
   label: string;
   value: string | number;
   detail: string;
@@ -244,7 +244,7 @@ function IntelligenceOrbit({ signalCount, competitorCount, leadCategory, marketC
         <p className="text-[8px] font-black uppercase tracking-[0.15em] text-white/65">Competitive coverage</p>
         <p className="mt-0.5 text-[12px] font-extrabold">{competitorCount} tracked · {marketCount} markets</p>
       </div>
-      <div className="absolute right-[18%] top-[49%] flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-violet-300/35 shadow-[0_0_0_8px_rgba(255,255,255,.09),0_0_36px_rgba(196,181,253,.75)] backdrop-blur-sm">
+      <div className="absolute right-[18%] top-[49%] flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-blue-300/35 shadow-[0_0_0_8px_rgba(255,255,255,.09),0_0_36px_rgba(196,181,253,.75)] backdrop-blur-sm">
         <span className="h-2.5 w-2.5 rounded-full bg-white" />
       </div>
     </div>
