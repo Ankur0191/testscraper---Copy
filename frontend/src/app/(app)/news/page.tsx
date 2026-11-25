@@ -6,6 +6,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { useOrgContext } from "@/lib/context/OrgContext";
 import { fetchAllDevelopments } from "../actions";
 import { fetchAllCompetitors } from "../competitors/actions";
 import type { DevelopmentRow } from "@/lib/supabase/types";
@@ -233,6 +234,7 @@ function CompanySection({ group, onToggle, competitorMap }: {
 }
 
 export default function NewsPage() {
+  const { organizationId } = useOrgContext();
   const [allDevs, setAllDevs] = useState<DevelopmentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -258,7 +260,7 @@ export default function NewsPage() {
     setError(null);
     try {
       // 1. Fetch competitors for logo resolution (non-blocking — keep going on error)
-      fetchAllCompetitors(null).then(rows => {
+      fetchAllCompetitors(organizationId).then(rows => {
         if (rows && rows.length > 0) {
           const m = new Map<string, { domain?: string; logo_url?: string }>();
           // Seed with mock baseline first
