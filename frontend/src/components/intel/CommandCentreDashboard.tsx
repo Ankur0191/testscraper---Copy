@@ -155,6 +155,7 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
   accent: string;
   trendLabel?: string | null;
   trendPositive?: boolean | null;
+  trendNeutral?: boolean;
   meaning?: string;
   sparklineValues: number[];
 }) {
@@ -169,7 +170,7 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
           <p className="truncate text-[10px] font-extrabold tracking-tight text-[var(--text-secondary)]">{label}</p>
         </div>
         {trendLabel && (
-          <span title={meaning || "Compared with the immediately preceding equal-length period"} className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[8px] font-black tabular-nums ${trendPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>
+          <span title={meaning || "Compared with the immediately preceding equal-length period"} className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[8px] font-black tabular-nums ${trendNeutral ? "bg-[var(--status-info-soft)] text-[var(--status-info)]" : trendPositive === false ? "bg-[var(--status-critical-soft)] text-[var(--status-critical)]" : "bg-[var(--status-positive-soft)] text-[var(--status-positive)]"}`}>
             {trendPositive === false ? <TrendingDown className="h-2.5 w-2.5" /> : <TrendingUp className="h-2.5 w-2.5" />}
             {trendLabel}
           </span>
@@ -516,13 +517,13 @@ export default function CommandCentreDashboard({
   const strategicRiskGrowth = growthFromCounts(strategicRiskCount, previousStrategicRiskCount, hasGrowthBaseline);
 
   const metricCards = [
-    { label: "Total signals", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing live intelligence" : `Compared with ${periodLabel}`, icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)", trendLabel: signalGrowth.label, trendPositive: signalGrowth.positive, sparklineValues: totalTrend },
-    { label: "Competitor moves", value: competitorMoveCount.toLocaleString(), detail: "M&A, expansion, launches and partnerships", icon: Building2, accent: "var(--chart-2)", trendLabel: competitorMoveGrowth.label, trendPositive: competitorMoveGrowth.positive, meaning: "Records matched by movement tags and wording; compared with the previous period.", sparklineValues: competitorMoveTrend },
-    { label: "Opportunity signals", value: opportunityCount.toLocaleString(), detail: "Growth, demand, partnerships and wins", icon: Target, accent: "var(--chart-3)", trendLabel: opportunityGrowth.label, trendPositive: opportunityGrowth.positive, meaning: "Records matched by opportunity-related tags and wording; not an AI opportunity score.", sparklineValues: opportunityTrend },
-    { label: "Strategic risks", value: strategicRiskCount.toLocaleString(), detail: "Regulatory, compliance and risk-related records", icon: ShieldAlert, accent: "var(--chart-4)", trendLabel: strategicRiskGrowth.label, trendPositive: strategicRiskGrowth.positive, meaning: "Records matched by risk-related tags and wording; not an AI risk score.", sparklineValues: riskTrend },
+    { label: "Total signals", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing live intelligence" : `Compared with ${periodLabel}`, icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)", trendLabel: signalGrowth.label, trendPositive: signalGrowth.positive, trendNeutral: true, sparklineValues: totalTrend },
+    { label: "Competitor moves", value: competitorMoveCount.toLocaleString(), detail: "M&A, expansion, launches and partnerships", icon: Building2, accent: "var(--status-info)", trendLabel: competitorMoveGrowth.label, trendPositive: competitorMoveGrowth.positive, trendNeutral: true, meaning: "Records matched by movement tags and wording; compared with the previous period.", sparklineValues: competitorMoveTrend },
+    { label: "Opportunity signals", value: opportunityCount.toLocaleString(), detail: "Growth, demand, partnerships and wins", icon: Target, accent: "var(--opportunity)", trendLabel: opportunityGrowth.label, trendPositive: opportunityGrowth.positive, meaning: "Records matched by opportunity-related tags and wording; not an AI opportunity score.", sparklineValues: opportunityTrend },
+    { label: "Strategic risks", value: strategicRiskCount.toLocaleString(), detail: "Regulatory, compliance and risk-related records", icon: ShieldAlert, accent: "var(--status-high)", trendLabel: strategicRiskGrowth.label, trendPositive: strategicRiskGrowth.label ? !strategicRiskGrowth.positive : null, meaning: "Records matched by risk-related tags and wording; not an AI risk score.", sparklineValues: riskTrend },
   ];
 
-  const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+  const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]; // Categorical hues; do not read these as status or severity.
   const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
 
   const periodLabelShort = (filters.time || "Last 7 Days").replace("Last ", "");
