@@ -654,7 +654,33 @@
   background-color: var(--surface) !important;
 }
 
-:root[data-theme="intelligence-glass"] body {
+:root[data-theme="intelligence-glass"] /* Branded keyboard focus and hover treatment for the interactive activity-chart day targets. */
+.rm-chart-day-target {
+  cursor: crosshair;
+  outline: none;
+  transition: fill-opacity 140ms ease, stroke-opacity 140ms ease;
+}
+
+.rm-chart-day-target:focus {
+  outline: none;
+}
+
+.rm-chart-day-target:focus-visible {
+  fill: var(--accent-soft);
+  fill-opacity: .72;
+  stroke: var(--action-primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+  stroke-opacity: .78;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-chart-day-target {
+    transition: none;
+  }
+}
+
+body {
   background-image:
     radial-gradient(ellipse at 12% 8%, rgba(85,91,214,.11), transparent 36%),
     radial-gradient(ellipse at 88% 20%, rgba(20,154,154,.09), transparent 30%);
