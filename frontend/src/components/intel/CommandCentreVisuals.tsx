@@ -162,6 +162,7 @@ function SignalActivityChart({
 }) {
   const [visibleSeries, setVisibleSeries] = useState<TrendKey[]>(["signals", "moves", "opportunities", "risks"]);
   const [expanded, setExpanded] = useState(false);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const closeExpanded = () => setExpanded(false);
 
   const buckets = useMemo(() => {
@@ -240,11 +241,13 @@ function SignalActivityChart({
   };
 
   const chartGraphic = hasData && active.length > 0 ? (
+    <div className="relative">
     <svg
       viewBox="0 0 820 260"
-      role="img"
-      aria-label="Rolling 30-day daily intelligence chart with selectable lines for total signals, competitor moves, opportunities and risks. Click to expand."
+      role="group"
+      aria-label="Rolling 30-day daily intelligence chart. Hover or focus a day to inspect all series; click to expand."
       onClick={() => setExpanded(true)}
+      onMouseLeave={() => setHoveredIndex(null)}
       className={`mt-1 w-full cursor-zoom-in overflow-visible ${expanded ? "h-[min(58vh,560px)]" : "h-[220px] sm:h-[250px]"}`}
     >
       <title>Click to expand the 30-day intelligence activity chart</title>
@@ -279,10 +282,50 @@ function SignalActivityChart({
           </g>
         );
       })}
+      <g aria-label="Daily hover targets">
+        {buckets.map((bucket, index) => {
+          const x = xStart + (index * (xEnd - xStart)) / 29;
+          return (
+            <rect
+              key={bucket.label}
+              x={x - 12}
+              y={yTop}
+              width="24"
+              height={chartHeight}
+              fill={hoveredIndex === index ? "var(--accent-soft)" : "transparent"}
+              opacity={hoveredIndex === index ? ".55" : "1"}
+              role="button"
+              tabIndex={0}
+              aria-label={bucket.label + ": " + bucket.signals + " total signals, " + bucket.moves + " competitor moves, " + bucket.opportunities + " opportunities, " + bucket.risks + " strategic risks"}
+              onMouseEnter={() => setHoveredIndex(index)}
+              onFocus={() => setHoveredIndex(index)}
+              onBlur={() => setHoveredIndex(null)}
+              onClick={() => setExpanded(true)}
+            />
+          );
+        })}
+      </g>
+      {hoveredIndex !== null && (
+        <line x1={xStart + (hoveredIndex * (xEnd - xStart)) / 29} x2={xStart + (hoveredIndex * (xEnd - xStart)) / 29} y1={yTop} y2={yBottom} stroke="var(--text-secondary)" strokeDasharray="4 4" strokeWidth="1.2" pointerEvents="none" />
+      )}
       {[0, 7, 14, 21, 29].map((index) => (
         <text key={index} x={xStart + (index * (xEnd - xStart)) / 29} y="244" textAnchor="middle" fill="var(--text-muted)" fontSize="9" fontWeight="600">{buckets[index].label}</text>
       ))}
     </svg>
+    {hoveredIndex !== null && (
+      <div className="pointer-events-none absolute right-3 top-2 z-20 min-w-[176px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 shadow-xl">
+        <p className="mb-1.5 text-[9px] font-black uppercase tracking-[0.12em] text-[var(--text-primary)]">{buckets[hoveredIndex].label}</p>
+        <div className="space-y-1">
+          {active.map((series) => (
+            <div key={series.key} className="flex items-center justify-between gap-4 text-[9px]">
+              <span className="flex items-center gap-1.5 text-[var(--text-secondary)]"><span className="h-2 w-2 rounded-full" style={{ background: series.color }} />{series.label}</span>
+              <strong className="tabular-nums text-[var(--text-primary)]">{buckets[hoveredIndex][series.key]}</strong>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+    </div>
   ) : (
     <div className="mt-3 flex h-[220px] items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] text-center">
       <div><Activity className="mx-auto h-6 w-6 text-[var(--text-muted)]" /><p className="mt-2 text-[11px] font-bold text-[var(--text-primary)]">{hasData ? "Select at least one indicator" : "No signals in the last 30 days"}</p><p className="mt-1 text-[9px] text-[var(--text-secondary)]">The chart follows the current search and facet filters.</p></div>
@@ -317,7 +360,7 @@ function SignalActivityChart({
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
             <span className="text-[8px] font-semibold text-[var(--text-muted)]">{chartIntelligence.length.toLocaleString()} matching records · last 30 days · current facets</span>
-            <span className="text-[8px] font-semibold text-[var(--text-muted)]">Click graph to expand · {dateBasis === "detected" ? "ingestion" : "published/event"} dates</span>
+            <span className="text-[8px] font-semibold text-[var(--text-muted)]">Hover a day for exact counts · Click to expand · {dateBasis === "detected" ? "ingestion" : "published/event"} dates</span>
           </div>
         </div>
       </section>
