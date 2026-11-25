@@ -410,7 +410,7 @@ function SignalMixChart({ themeCounts, total, onSelectSignal }: {
           const currentOffset = offset;
           offset += length;
           return (
-            <circle key={name} cx="70" cy="70" r={radius} fill="none" stroke={CHART_COLORS[index % CHART_COLORS.length]} strokeWidth={expanded ? "11" : "15"} strokeLinecap="round" strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`} strokeDashoffset={-currentOffset}
+            <circle key={name} cx="70" cy="70" r={radius} fill="none" stroke={CHART_COLORS[index % CHART_COLORS.length]} strokeLinecap="round" strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`} strokeDashoffset={-currentOffset}
             strokeWidth={hoveredSlice === index ? (expanded ? "15" : "18") : (expanded ? "11" : "15")}
             role="button"
             tabIndex={0}
