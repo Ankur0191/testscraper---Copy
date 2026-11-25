@@ -147,7 +147,7 @@ export default function IntelPage() {
     geography: [],
     businessLine: [],
     function: [],
-    time: "Last 90 Days",
+    time: "Last 7 Days",
   });
   // Default to when RivalMap discovered the signal so newly ingested records are visible;
   // users can switch to source event date to analyze when the underlying event happened.
@@ -522,7 +522,7 @@ export default function IntelPage() {
         loading={loading}
         filters={filters}
         onRestoreFilters={setFilters}
-        timeFilter={filters.time ?? "Last 90 Days"}
+        timeFilter={filters.time ?? "Last 7 Days"}
         setTimeFilter={(time) => setFilters((previous) => ({ ...previous, time }))}
         customStartDate={customStartDate}
         customEndDate={customEndDate}

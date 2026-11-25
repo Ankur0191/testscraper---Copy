@@ -131,7 +131,22 @@ function PanelTitle({ eyebrow, title, detail, action }: {
   );
 }
 
-function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLabel, trendPositive, meaning }: {
+function MiniSparkline({ values, color, label }: { values: number[]; color: string; label: string }) {
+  const max = Math.max(1, ...values);
+  const points = values.map((value, index) => ({
+    x: 2 + (index * 96) / Math.max(1, values.length - 1),
+    y: 30 - (value / max) * 25,
+  }));
+  const path = points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
+  return (
+    <svg viewBox="0 0 100 34" role="img" aria-label={label} className="h-8 w-full overflow-visible">
+      <path d={path} fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      {points.length > 0 && <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y} r="2.8" fill={color} stroke="var(--surface)" strokeWidth="1.5" />}
+    </svg>
+  );
+}
+
+function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLabel, trendPositive, meaning, sparklineValues }: {
   label: string;
   value: string | number;
   detail: string;
@@ -141,41 +156,36 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
   trendLabel?: string | null;
   trendPositive?: boolean | null;
   meaning?: string;
+  sparklineValues: number[];
 }) {
   const content = (
-    <div className="relative flex min-h-[100px] items-center gap-3 overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-7 -top-8 h-24 w-24 rounded-full blur-2xl opacity-40"
-        style={{ background: accent }}
-      />
-      <span
-        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border"
-        style={{ color: accent, borderColor: `color-mix(in srgb, ${accent} 26%, var(--border))`, background: `color-mix(in srgb, ${accent} 11%, var(--surface))` }}
-      >
-        <Icon className="h-[19px] w-[19px]" strokeWidth={2.2} />
-      </span>
-      <div className="relative min-w-0 flex-1">
-        <p className="truncate text-[10px] font-extrabold tracking-tight text-[var(--text-secondary)]">{label}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <p className="font-display text-[27px] font-black leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)]">{value}</p>
-          {trendLabel && (
-            <span
-              title={meaning || "Compared with the immediately preceding equal-length period"}
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-black tabular-nums ${trendPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}
-            >
-              {trendPositive === false ? <TrendingDown className="h-3 w-3" /> : <TrendingUp className="h-3 w-3" />}
-              {trendLabel}
-            </span>
-          )}
+    <div className="relative flex min-h-[88px] flex-col justify-between gap-1.5 overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-7 -top-8 h-20 w-20 rounded-full blur-2xl opacity-30" style={{ background: accent }} />
+      <div className="relative flex min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] border" style={{ color: accent, borderColor: `color-mix(in srgb, ${accent} 26%, var(--border))`, background: `color-mix(in srgb, ${accent} 11%, var(--surface))` }}>
+            <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
+          </span>
+          <p className="truncate text-[10px] font-extrabold tracking-tight text-[var(--text-secondary)]">{label}</p>
         </div>
-        <p className="mt-1 truncate text-[9px] leading-relaxed text-[var(--text-muted)]">{detail}</p>
+        {trendLabel && (
+          <span title={meaning || "Compared with the immediately preceding equal-length period"} className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[8px] font-black tabular-nums ${trendPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>
+            {trendPositive === false ? <TrendingDown className="h-2.5 w-2.5" /> : <TrendingUp className="h-2.5 w-2.5" />}
+            {trendLabel}
+          </span>
+        )}
       </div>
-      {onClick && <ArrowUpRight className="relative h-4 w-4 shrink-0 text-[var(--text-muted)] transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]" />}
+      <div className="relative grid grid-cols-[minmax(72px,.72fr)_minmax(0,1.28fr)] items-center gap-3">
+        <p className="font-display text-[26px] font-black leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)]">{value}</p>
+        <div className="min-w-0">
+          <MiniSparkline values={sparklineValues} color={accent} label={`${label} daily activity over the last 30 days`} />
+        </div>
+      </div>
+      <div className="relative flex min-w-0 items-center justify-between gap-2 text-[8px] leading-relaxed text-[var(--text-muted)]">\n        <p title={detail} className="min-w-0 truncate">{detail}</p>\n        <span className="shrink-0 font-semibold uppercase tracking-[0.1em]">Daily · 30D</span>\n      </div>
     </div>
   );
 
-  const className = "group relative min-w-0 overflow-hidden rounded-[19px] border border-[var(--border)] border-t-[3px] bg-[var(--surface)] px-3.5 py-3 shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+  const className = "group relative min-w-0 overflow-hidden rounded-[16px] border border-[var(--border)] border-t-[3px] bg-[var(--surface)] px-3 py-2 shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
   return onClick ? (
     <button type="button" onClick={onClick} className={className} style={{ borderTopColor: accent }}>{content}</button>
   ) : (
@@ -258,6 +268,34 @@ function isOpportunitySignal(signal: IntelligenceSignal) {
 
 function isStrategicRisk(signal: IntelligenceSignal) {
   return /risk|threat|regulat|compliance|lawsuit|penalty|investigation|sanction|pricing pressure|disruption|recall|cyber|security|litigation|fine|exposure/.test(signalSearchText(signal));
+}
+
+function dailySeries(
+  signals: IntelligenceSignal[],
+  dateBasis: "detected" | "event",
+  predicate: (signal: IntelligenceSignal) => boolean,
+) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const start = new Date(today);
+  start.setDate(start.getDate() - 29);
+  const values = Array.from({ length: 30 }, () => 0);
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  signals.forEach((signal) => {
+    if (!predicate(signal)) return;
+    const rawDate = dateBasis === "detected"
+      ? signal.detectedAt ?? signal.date
+      : signal.source?.publishedAt ?? signal.date;
+    const parsed = parseSignalDate(rawDate);
+    if (!parsed) return;
+    const day = new Date(parsed);
+    day.setHours(0, 0, 0, 0);
+    const index = Math.floor((day.getTime() - start.getTime()) / dayMs);
+    if (index >= 0 && index < values.length) values[index] += 1;
+  });
+
+  return values;
 }
 
 type Growth = { label: string | null; positive: boolean | null };
@@ -366,8 +404,6 @@ export default function CommandCentreDashboard({
 
   const comparison = useMemo(() => {
     const range = comparisonRange(filters.time, customStartDate, customEndDate);
-    if (!range) return null;
-
     const query = normalizeSearchText(globalSearchQuery);
     const facetMatches = (signal: IntelligenceSignal) => {
       if (query) {
@@ -404,6 +440,17 @@ export default function CommandCentreDashboard({
     };
 
     const matching = allIntelligence.filter(facetMatches);
+    const now = new Date();
+    const monthStart = new Date(now);
+    monthStart.setHours(0, 0, 0, 0);
+    monthStart.setDate(monthStart.getDate() - 29);
+    const month = matching.filter((signal) => {
+      const date = timestamp(signal);
+      return date && date >= monthStart && date <= now;
+    });
+
+    if (!range) return { current: intelligence, previous: [], month, hasBaseline: false };
+
     const current = matching.filter((signal) => {
       const date = timestamp(signal);
       return date && date >= range.start && date <= range.end;
@@ -413,7 +460,7 @@ export default function CommandCentreDashboard({
       return date && date >= range.previousStart && date <= range.previousEnd;
     });
 
-    return { current, previous, hasBaseline: true };
+    return { current, previous, month, hasBaseline: true };
   }, [allIntelligence, dateBasis, filters, customStartDate, customEndDate, globalSearchQuery]);
 
   const comparisonCurrent = comparison?.current ?? intelligence;
@@ -421,8 +468,15 @@ export default function CommandCentreDashboard({
   const hasGrowthBaseline = Boolean(comparison?.hasBaseline && comparisonPrevious.length > 0);
   const signalGrowth = growthFromCounts(intelligence.length, comparisonPrevious.length, hasGrowthBaseline);
   const periodLabel = filters.time === "Custom"
-    ? "the previous matching custom window"
-    : `the previous ${(filters.time || "selected period").replace("Last ", "").toLowerCase()} window`;
+    ? "the previous matching custom period"
+    : `the previous ${filters.time === "Last 7 Days" ? "7-day" : filters.time === "Last 30 Days" ? "30-day" : "90-day"} period`;
+
+  const primaryCompany = competitors.find((competitor) => competitor.isPrimary) ?? null;
+  const chartIntelligence = comparison?.month ?? [];
+  const totalTrend = dailySeries(chartIntelligence, dateBasis, () => true);
+  const competitorMoveTrend = dailySeries(chartIntelligence, dateBasis, isCompetitorMove);
+  const opportunityTrend = dailySeries(chartIntelligence, dateBasis, isOpportunitySignal);
+  const riskTrend = dailySeries(chartIntelligence, dateBasis, isStrategicRisk);
 
   const competitorRows = useMemo(() => {
     const counts = new Map<string, number>();
@@ -462,16 +516,16 @@ export default function CommandCentreDashboard({
   const strategicRiskGrowth = growthFromCounts(strategicRiskCount, previousStrategicRiskCount, hasGrowthBaseline);
 
   const metricCards = [
-    { label: "Total signals", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing live intelligence" : `vs. ${periodLabel}`, icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)", trendLabel: signalGrowth.label, trendPositive: signalGrowth.positive },
-    { label: "Competitor moves", value: competitorMoveCount.toLocaleString(), detail: "M&A, expansion, launches and partnerships", icon: Building2, accent: "var(--chart-2)", trendLabel: competitorMoveGrowth.label, trendPositive: competitorMoveGrowth.positive, meaning: "Records matched by movement tags and wording; compared with the previous period." },
-    { label: "Opportunity signals", value: opportunityCount.toLocaleString(), detail: "Growth, demand, partnerships and wins", icon: Target, accent: "var(--chart-3)", trendLabel: opportunityGrowth.label, trendPositive: opportunityGrowth.positive, meaning: "Records matched by opportunity-related tags and wording; not an AI opportunity score." },
-    { label: "Strategic risks", value: strategicRiskCount.toLocaleString(), detail: "Regulatory, compliance and risk-related records", icon: ShieldAlert, accent: "var(--chart-4)", trendLabel: strategicRiskGrowth.label, trendPositive: strategicRiskGrowth.positive, meaning: "Records matched by risk-related tags and wording; not an AI risk score." },
+    { label: "Total signals", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing live intelligence" : `Compared with ${periodLabel}`, icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)", trendLabel: signalGrowth.label, trendPositive: signalGrowth.positive, sparklineValues: totalTrend },
+    { label: "Competitor moves", value: competitorMoveCount.toLocaleString(), detail: "M&A, expansion, launches and partnerships", icon: Building2, accent: "var(--chart-2)", trendLabel: competitorMoveGrowth.label, trendPositive: competitorMoveGrowth.positive, meaning: "Records matched by movement tags and wording; compared with the previous period.", sparklineValues: competitorMoveTrend },
+    { label: "Opportunity signals", value: opportunityCount.toLocaleString(), detail: "Growth, demand, partnerships and wins", icon: Target, accent: "var(--chart-3)", trendLabel: opportunityGrowth.label, trendPositive: opportunityGrowth.positive, meaning: "Records matched by opportunity-related tags and wording; not an AI opportunity score.", sparklineValues: opportunityTrend },
+    { label: "Strategic risks", value: strategicRiskCount.toLocaleString(), detail: "Regulatory, compliance and risk-related records", icon: ShieldAlert, accent: "var(--chart-4)", trendLabel: strategicRiskGrowth.label, trendPositive: strategicRiskGrowth.positive, meaning: "Records matched by risk-related tags and wording; not an AI risk score.", sparklineValues: riskTrend },
   ];
 
   const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
   const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
 
-  const periodLabelShort = (filters.time || "Last 90 Days").replace("Last ", "");
+  const periodLabelShort = (filters.time || "Last 7 Days").replace("Last ", "");
   const topRecentSignals = recentSignals.slice(0, 4);
 
   return (
@@ -487,6 +541,7 @@ export default function CommandCentreDashboard({
               The Advantage of <span className="text-[var(--accent)]">Knowing More</span>
             </h1>
             <p className="mt-1 text-[11px] text-[var(--text-secondary)]">What changed, why it matters, and where to act next.</p>
+            <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[9px] font-extrabold text-[var(--accent-strong)]">Intelligence briefing for <span className="font-black">{primaryCompany?.name || "your primary company"}</span></p>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1">
@@ -495,8 +550,8 @@ export default function CommandCentreDashboard({
                   key={time}
                   type="button"
                   onClick={() => onTimeFilterChange(time)}
-                  aria-pressed={(filters.time || "Last 90 Days") === time}
-                  className={`rounded-lg px-2.5 py-1.5 text-[9px] font-extrabold transition ${(filters.time || "Last 90 Days") === time ? "bg-[var(--accent)] text-white shadow-sm" : "text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--text-primary)]"}`}
+                  aria-pressed={(filters.time || "Last 7 Days") === time}
+                  className={`rounded-lg px-2.5 py-1.5 text-[9px] font-extrabold transition ${(filters.time || "Last 7 Days") === time ? "bg-[var(--accent)] text-white shadow-sm" : "text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--text-primary)]"}`}
                 >
                   {time === "Custom" ? "Custom" : time.replace("Last ", "")}
                 </button>
@@ -538,7 +593,7 @@ export default function CommandCentreDashboard({
             <h2 className="text-[10px] font-black uppercase tracking-[0.17em] text-[var(--text-secondary)]">Executive snapshot</h2>
             <span className="text-[9px] font-medium text-[var(--text-muted)]">{intelligence.length.toLocaleString()} matching records · {trackedCompetitorCount} tracked competitors · {geographyCount} markets</span>
           </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 2xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {metricCards.map((metric) => (
               <MetricCard key={metric.label} {...metric} />
             ))}
@@ -548,10 +603,12 @@ export default function CommandCentreDashboard({
           </p>
         </section>
 
-        <section className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_310px]">
+        <section className="space-y-3">
           <div className="min-w-0">
             <CommandCentreVisuals
               intelligence={intelligence}
+              chartIntelligence={chartIntelligence}
+              dateBasis={dateBasis}
               themeCounts={themeCounts}
               competitorRows={competitorRows}
               geographyCounts={geographyCounts}
@@ -564,15 +621,17 @@ export default function CommandCentreDashboard({
               onOpenExplorer={onOpenExplorer}
             />
           </div>
-          <ExecutiveCopilot
-            intelligence={intelligence}
-            recentSignals={recentSignals}
-            themeCounts={themeCounts}
-            competitorRows={competitorRows}
-            geographyCounts={geographyCounts}
-            onSelectCompetitor={(name) => onSelectCompetitor(name)}
-            onOpenExplorer={onOpenExplorer}
-          />
+          <div className="min-w-0">
+            <ExecutiveCopilot
+              intelligence={intelligence}
+              recentSignals={recentSignals}
+              themeCounts={themeCounts}
+              competitorRows={competitorRows}
+              geographyCounts={geographyCounts}
+              onSelectCompetitor={(name) => onSelectCompetitor(name)}
+              onOpenExplorer={onOpenExplorer}
+            />
+          </div>
         </section>
 
         <section className="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
