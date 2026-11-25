@@ -916,17 +916,17 @@ function FloatingNotificationBubble() {
     <>
       {!isOpen && latestIncoming && (
         <div
-          className="fixed z-[79] w-[min(286px,calc(100vw-24px))] rounded-2xl border border-violet-100 bg-white p-3 shadow-[0_18px_55px_rgba(31,41,55,0.2)]"
+          className="fixed z-[79] w-[min(286px,calc(100vw-24px))] rounded-2xl border border-blue-100 bg-white p-3 shadow-[0_18px_55px_rgba(31,41,55,0.2)]"
           style={position ? { left: toastLeft ?? undefined, top: toastTop ?? undefined } : { right: 82, bottom: 22 }}
           role="status"
         >
           <div className="flex items-start gap-2.5">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
               <PillarIcon pillar={latestIncoming.pillar} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center gap-1.5">
-                <span className="text-[9px] font-black uppercase tracking-widest text-violet-600">
+                <span className="text-[9px] font-black uppercase tracking-widest text-blue-600">
                   {latestIncomingIsReminder ? "Reminder due" : "New " + pillarLabel(latestIncoming.pillar) + " intelligence"}
                 </span>
               </div>
@@ -938,7 +938,7 @@ function FloatingNotificationBubble() {
                   void markRead(latestIncoming.id);
                   dismissIncoming();
                 }}
-                className="block text-left text-[12px] font-extrabold leading-snug text-gray-900 hover:text-violet-700"
+                className="block text-left text-[12px] font-extrabold leading-snug text-gray-900 hover:text-blue-700"
               >
                 {latestIncoming.title}
               </button>
@@ -979,7 +979,7 @@ function FloatingNotificationBubble() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                     <Bell className="h-4 w-4" />
                   </span>
                   <div>
@@ -1046,12 +1046,12 @@ function FloatingNotificationBubble() {
                       step={5}
                       value={soundVolume}
                       onChange={(event) => setSoundVolume(Number(event.target.value))}
-                      className="mt-2 w-full accent-violet-600"
+                      className="mt-2 w-full accent-blue-600"
                     />
                     <button
                       type="button"
                       onClick={testSound}
-                      className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-700 hover:bg-violet-100"
+                      className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100"
                     >
                       <BellRing className="h-4 w-4" /> Preview sound
                     </button>
@@ -1080,7 +1080,7 @@ function FloatingNotificationBubble() {
                   type="button"
                   onClick={() => setFeedFilter(value)}
                   className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
-                    feedFilter === value ? "bg-violet-600 text-white shadow-sm" : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                    feedFilter === value ? "bg-blue-600 text-white shadow-sm" : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
                   }`}
                 >
                   {label}
@@ -1089,7 +1089,7 @@ function FloatingNotificationBubble() {
               ))}
               <span className="ml-auto text-[10px] font-semibold text-gray-400">{notifications.length} loaded</span>
             </div>
-            {actionFeedback && <p role="status" className="mt-2 text-xs font-semibold text-violet-700">{actionFeedback}</p>}
+            {actionFeedback && <p role="status" className="mt-2 text-xs font-semibold text-blue-700">{actionFeedback}</p>}
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -1127,7 +1127,7 @@ function FloatingNotificationBubble() {
               <article
                 key={notification.id}
                 className={`border-b border-gray-100 px-6 py-4 transition-colors hover:bg-gray-50/80 ${
-                  notification.is_new ? "bg-violet-50/35" : "bg-white"
+                  notification.is_new ? "bg-blue-50/35" : "bg-white"
                 }`}
               >
                 <div className="flex items-start gap-2.5">
@@ -1136,7 +1136,7 @@ function FloatingNotificationBubble() {
                       ? "bg-amber-50 text-amber-700"
                       : notification.pillar === "operational"
                         ? "bg-sky-50 text-sky-700"
-                        : "bg-violet-50 text-violet-700"
+                        : "bg-blue-50 text-blue-700"
                   }`}>
                     <PillarIcon pillar={notification.pillar} />
                   </span>
@@ -1146,16 +1146,16 @@ function FloatingNotificationBubble() {
                         {pillarLabel(notification.pillar)}
                       </span>
                       {notification.label === "new" && (
-                        <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-violet-700">
+                        <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-blue-700">
                           New
                         </span>
                       )}
-                      {notification.is_new && <span className="h-1.5 w-1.5 rounded-full bg-violet-500" />}
+                      {notification.is_new && <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />}
                     </div>
                     <button
                       type="button"
                       onClick={() => void markRead(notification.id)}
-                      className="mt-1 block w-full text-left text-[13px] font-extrabold leading-snug text-gray-900 hover:text-violet-700"
+                      className="mt-1 block w-full text-left text-[13px] font-extrabold leading-snug text-gray-900 hover:text-blue-700"
                     >
                       {notification.title}
                     </button>
@@ -1172,7 +1172,7 @@ function FloatingNotificationBubble() {
                           target="_blank"
                           rel="noreferrer"
                           onClick={() => void markRead(notification.id)}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-violet-600 hover:text-violet-800"
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:text-blue-800"
                         >
                           Source <ExternalLink className="h-3 w-3" />
                         </a>
@@ -1194,7 +1194,7 @@ function FloatingNotificationBubble() {
                               ? toDateTimeLocalValue(new Date(personalState.reminder_at))
                               : toDateTimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-gray-600 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-gray-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
                         >
                           <CalendarClock className="h-3.5 w-3.5" />
                           {personalState?.reminder_at ? "Change reminder" : "Remind me"}
@@ -1239,7 +1239,7 @@ function FloatingNotificationBubble() {
                       )}
                     </div>
                     {reminderTargetId === notification.id && feedFilter !== "dismissed" && (
-                      <div className="mt-3 rounded-xl border border-violet-100 bg-violet-50/60 p-3">
+                      <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
                         <label htmlFor={"reminder-" + notification.id} className="block text-[10px] font-extrabold text-gray-700">
                           Remind me at
                         </label>
@@ -1260,7 +1260,7 @@ function FloatingNotificationBubble() {
                               setActionFeedback(ok ? "Reminder saved. It will alert you while RivalMap is open." : "Could not save reminder. Please retry.");
                               if (ok) setReminderTargetId(null);
                             }}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-xs font-bold text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Check className="h-3.5 w-3.5" /> Save reminder
                           </button>
@@ -1309,7 +1309,7 @@ function FloatingNotificationBubble() {
         aria-label="Drag or open floating intelligence notifications"
         aria-expanded={isOpen}
         title="Drag anywhere · Click to open alerts"
-        className="fixed z-[81] flex h-14 w-14 select-none items-center justify-center rounded-[20px] border border-white/20 bg-gradient-to-br from-violet-600 via-violet-600 to-indigo-700 text-white shadow-[0_12px_35px_rgba(109,40,217,0.42)] transition-[box-shadow,transform] hover:shadow-[0_16px_42px_rgba(109,40,217,0.5)] active:scale-95"
+        className="fixed z-[81] flex h-14 w-14 select-none items-center justify-center rounded-[20px] border border-white/20 bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 text-white shadow-[0_12px_35px_rgba(109,40,217,0.42)] transition-[box-shadow,transform] hover:shadow-[0_16px_42px_rgba(109,40,217,0.5)] active:scale-95"
         style={position ? { left: position.x, top: position.y, touchAction: "none", cursor: "grab" } : { right: 22, bottom: 22, touchAction: "none", cursor: "grab" }}
       >
         <Bell className="h-5 w-5" />
@@ -1319,7 +1319,7 @@ function FloatingNotificationBubble() {
           </span>
         )}
         {connectionState === "live" && (
-          <span className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-violet-700 bg-emerald-300" />
+          <span className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-blue-700 bg-emerald-300" />
         )}
       </button>
     </>
@@ -1364,7 +1364,7 @@ export function TechnologyNotificationFeed() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
               <Activity className="h-4 w-4" />
             </span>
             <div>
@@ -1387,7 +1387,7 @@ export function TechnologyNotificationFeed() {
               type="button"
               onClick={() => setFilter(value)}
               className={`rounded-md px-2.5 py-1.5 text-[10px] font-extrabold transition-colors ${
-                filter === value ? "bg-white text-violet-700 shadow-sm" : "text-gray-500 hover:text-gray-800"
+                filter === value ? "bg-white text-blue-700 shadow-sm" : "text-gray-500 hover:text-gray-800"
               }`}
             >
               <span>{label}</span>
@@ -1432,10 +1432,10 @@ export function TechnologyNotificationFeed() {
             const company = competitorsById[item.competitor_id];
             return (
             <article key={item.id} className={`flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-gray-50/70 ${
-              item.is_new ? "bg-violet-50/25" : ""
+              item.is_new ? "bg-blue-50/25" : ""
             }`}>
               <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                item.pillar === "industrial" ? "bg-amber-50 text-amber-700" : item.pillar === "operational" ? "bg-sky-50 text-sky-700" : "bg-violet-50 text-violet-700"
+                item.pillar === "industrial" ? "bg-amber-50 text-amber-700" : item.pillar === "operational" ? "bg-sky-50 text-sky-700" : "bg-blue-50 text-blue-700"
               }`}>
                 <PillarIcon pillar={item.pillar} />
               </span>
@@ -1445,7 +1445,7 @@ export function TechnologyNotificationFeed() {
                     {pillarLabel(item.pillar)}
                   </span>
                   {item.label === "new" && (
-                    <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[8px] font-black uppercase text-violet-700">
+                    <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[8px] font-black uppercase text-blue-700">
                       New
                     </span>
                   )}
@@ -1454,7 +1454,7 @@ export function TechnologyNotificationFeed() {
                 <button
                   type="button"
                   onClick={() => void markRead(item.id)}
-                  className="mt-1 block text-left text-[11px] font-extrabold text-gray-900 hover:text-violet-700"
+                  className="mt-1 block text-left text-[11px] font-extrabold text-gray-900 hover:text-blue-700"
                 >
                   {item.title}
                 </button>
@@ -1464,13 +1464,13 @@ export function TechnologyNotificationFeed() {
                   {company?.domain && <span className="truncate text-[9px] font-medium text-gray-400">{company.domain}</span>}
                   <span className="text-[9px] font-medium text-gray-400">{formatTime(item.created_at)}</span>
                   {item.source_url && (
-                    <a href={item.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[9px] font-bold text-violet-600 hover:text-violet-800">
+                    <a href={item.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[9px] font-bold text-blue-600 hover:text-blue-800">
                       Source <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                 </div>
               </div>
-              {item.is_new && <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-violet-500" />}
+              {item.is_new && <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />}
             </article>
             );
           })}
