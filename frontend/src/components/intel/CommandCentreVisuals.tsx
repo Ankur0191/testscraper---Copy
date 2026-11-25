@@ -137,6 +137,40 @@ function matchesRisk(signal: IntelligenceSignal) {
   return /risk|threat|regulat|compliance|lawsuit|penalty|investigation|sanction|pricing pressure|disruption|recall|cyber|security|litigation|fine|exposure/.test(movementText(signal));
 }
 
+function rankDailyUpdates(signals: IntelligenceSignal[]) {
+  const ranked = signals.map((signal, originalIndex) => {
+    const searchable = normalizeSearchText([
+      signal.type,
+      signal.category,
+      signal.pillar,
+      signal.title,
+      signal.summary,
+      signal.implication,
+      signal.whyItMatters,
+    ].filter(Boolean).join(" "));
+    let priority = 0;
+
+    // Rank only from fields that exist in RivalMap's canonical signal schema.
+    if (signal.whyItMatters?.trim()) priority += 5;
+    if (signal.implication?.trim()) priority += 3;
+    if (signal.evidence?.length) priority += Math.min(signal.evidence.length, 3) * 2;
+    if (signal.source?.url) priority += 1;
+    if (/acquisition|acquire|merger|m a|regulat|fine|penalt|lawsuit|investigation|sanction|contract award|major contract|market entry/.test(searchable)) priority += 4;
+    if (/expansion|new facility|capacity|investment|partnership|product launch|new service|earnings|revenue|funding|leadership appointment/.test(searchable)) priority += 2;
+    if ((signal.summary || "").length > 140) priority += 1;
+
+    return { signal, priority, originalIndex };
+  }).sort((a, b) => b.priority - a.priority || a.originalIndex - b.originalIndex);
+
+  const seen = new Set<string>();
+  return ranked.filter(({ signal }) => {
+    const key = normalizeSearchText(signal.company.name + " " + signal.title);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 3).map(({ signal }) => signal);
+}
+
 function smoothLine(points: Array<{ x: number; y: number }>) {
   if (!points.length) return "";
   let path = `M ${points[0].x} ${points[0].y}`;
@@ -182,6 +216,7 @@ function SignalActivityChart({
       opportunities: Array.from({ length: 30 }, () => 0),
       risks: Array.from({ length: 30 }, () => 0),
     };
+    const recordsByDay: IntelligenceSignal[][] = Array.from({ length: 30 }, () => []);
 
     chartIntelligence.forEach((signal) => {
       const rawDate = dateBasis === "detected"
@@ -194,6 +229,7 @@ function SignalActivityChart({
       const index = Math.floor((date.getTime() - start.getTime()) / dayMs);
       if (index < 0 || index >= 30) return;
       counts.signals[index] += 1;
+      recordsByDay[index].push(signal);
       if (matchesMove(signal)) counts.moves[index] += 1;
       if (matchesOpportunity(signal)) counts.opportunities[index] += 1;
       if (matchesRisk(signal)) counts.risks[index] += 1;
@@ -203,6 +239,7 @@ function SignalActivityChart({
       date,
       label: date.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
       ...Object.fromEntries(Object.entries(counts).map(([key, values]) => [key, values[index]])) as Record<TrendKey, number>,
+      records: recordsByDay[index],
     }));
   }, [chartIntelligence, dateBasis]);
 
@@ -313,15 +350,46 @@ function SignalActivityChart({
       ))}
     </svg>
     {hoveredIndex !== null && (
-      <div className="pointer-events-none absolute right-3 top-2 z-20 min-w-[176px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-2 shadow-xl">
-        <p className="mb-1.5 text-[9px] font-black uppercase tracking-[0.12em] text-[var(--text-primary)]">{buckets[hoveredIndex].label}</p>
-        <div className="space-y-1">
+      <div className="pointer-events-auto absolute right-3 top-2 z-20 w-[min(370px,calc(100%-24px))] max-h-[min(62vh,470px)] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--surface)]/95 px-3 py-2.5 shadow-2xl backdrop-blur-md">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[var(--text-primary)]">{buckets[hoveredIndex].label}</p>
+          <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[7px] font-extrabold text-[var(--accent)]">{buckets[hoveredIndex].records.length} updates</span>
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 border-b border-[var(--border)] pb-2">
           {active.map((series) => (
-            <div key={series.key} className="flex items-center justify-between gap-4 text-[9px]">
-              <span className="flex items-center gap-1.5 text-[var(--text-secondary)]"><span className="h-2 w-2 rounded-full" style={{ background: series.color }} />{series.label}</span>
+            <div key={series.key} className="flex items-center justify-between gap-2 text-[8px]">
+              <span className="flex min-w-0 items-center gap-1.5 text-[var(--text-secondary)]"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: series.color }} /><span className="truncate">{series.label}</span></span>
               <strong className="tabular-nums text-[var(--text-primary)]">{buckets[hoveredIndex][series.key]}</strong>
             </div>
           ))}
+        </div>
+        <div className="mt-2">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <p className="text-[8px] font-black uppercase tracking-[0.13em] text-[var(--text-primary)]">Key updates that day</p>
+            <span className="text-[7px] font-semibold text-[var(--text-muted)]">Top 3</span>
+          </div>
+          {rankDailyUpdates(buckets[hoveredIndex].records).length ? (
+            <div className="space-y-2">
+              {rankDailyUpdates(buckets[hoveredIndex].records).map((signal, index) => (
+                <article key={signal.id} className="border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[8px] font-black text-[var(--accent)]">{signal.company.name}</span>
+                    <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-1.5 py-0.5 text-[7px] font-bold text-[var(--text-secondary)]">{signal.type || signal.category || signal.pillar}</span>
+                  </div>
+                  <p className="mt-0.5 text-[9px] font-extrabold leading-snug text-[var(--text-primary)]">{signal.title}</p>
+                  <p className="mt-0.5 line-clamp-2 text-[8px] leading-relaxed text-[var(--text-secondary)]">{signal.whyItMatters || signal.implication || signal.summary || "No business implication has been added to this record."}</p>
+                  {signal.source?.url && (
+                    <a href={signal.source.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex text-[7px] font-extrabold text-[var(--accent)] hover:underline">
+                      {signal.source.name ? "Source: " + signal.source.name : "Open source"} ↗
+                    </a>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="py-2 text-[8px] text-[var(--text-muted)]">No matching source records for this day.</p>
+          )}
+          <p className="mt-2 border-t border-[var(--border)] pt-1.5 text-[7px] leading-relaxed text-[var(--text-muted)]">Updates are prioritised using available business-implication text, event wording and evidence links—not an AI-generated impact score.</p>
         </div>
       </div>
     )}
