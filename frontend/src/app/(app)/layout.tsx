@@ -1,5 +1,4 @@
-import { resolveTenant } from "@/lib/tenant/resolveTenant";
-import { getServerUser } from "@/lib/auth/getServerUser";
+import { getTenantContext } from "@/lib/tenant/getTenantContext";
 import AppShell from "@/components/layout/AppShell";
 import { OrgProvider } from "@/lib/context/OrgContext";
 
@@ -15,11 +14,7 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const tenantPromise = resolveTenant();
-  const serverUserPromise = getServerUser(
-    tenantPromise.then((tenant) => tenant?.id ?? null)
-  );
-  const [tenant, serverUser] = await Promise.all([tenantPromise, serverUserPromise]);
+  const { tenant, serverUser } = await getTenantContext();
 
   return (
     <OrgProvider

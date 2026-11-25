@@ -2,10 +2,15 @@
 
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import type { HiringJobRow, TechnologyAssetRow, TechnologyObservationRow, TechnologyDetectionRow, DevelopmentRow, CompetitorRow, TechnologyIntelligenceFindingRow, IndustrialFacilityRow, IndustrialEquipmentInventoryRow } from "@/lib/supabase/types";
-import { resolveTenant } from "@/lib/tenant/resolveTenant";
+import { updateTag } from "next/cache";
+import { getTenantContext } from "@/lib/tenant/getTenantContext";
+import {
+  fetchDashboardDataForOrganization,
+  getDashboardDataCacheTag,
+} from "@/lib/intelligence/dashboardData";
 
-// These actions use the Service Role key to bypass RLS, ensuring we can fetch 
-// all data across all mock organizations for demonstration purposes.
+// Privileged dashboard reads are only run after the active host tenant and
+// authenticated user's organization membership have been verified.
 
 export async function fetchAllHiringJobs() {
   const supabase = await createServiceRoleClient();
@@ -21,9 +26,9 @@ export async function fetchAllHiringJobs() {
 }
 
 export async function fetchAllTechnologyData() {
-  const tenant = await resolveTenant();
-  if (!tenant) {
-    throw new Error("Could not resolve the active workspace. Check the domain-to-workspace configuration.");
+  const { tenant, serverUser } = await getTenantContext();
+  if (!tenant || !serverUser || serverUser.member?.organizationId !== tenant.id) {
+    throw new Error("You do not have access to the active workspace.");
   }
 
   const supabase = await createServiceRoleClient();
@@ -178,34 +183,19 @@ export async function fetchPillarIntelligenceData() {
   };
 }
 
-export async function fetchAllDevelopments() {
-  const supabase = await createServiceRoleClient();
 
-  // Load both sides of the timeline: recent discoveries can refer to older
-  // articles, while recent publication dates may have been ingested earlier.
-  // Merging both bounded sets prevents a publish-date sort from hiding newly
-  // discovered back-catalog records once the table grows beyond a small demo.
-  const [detectedResult, publishedResult] = await Promise.all([
-    supabase
-      .from("developments")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(2000),
-    supabase
-      .from("developments")
-      .select("*")
-      .order("published_at", { ascending: false })
-      .limit(2000),
-  ]);
-
-  if (detectedResult.error) throw new Error("Could not load recently detected signals: " + detectedResult.error.message);
-  if (publishedResult.error) throw new Error("Could not load recently published signals: " + publishedResult.error.message);
-
-  const byId = new Map<string, DevelopmentRow>();
-  for (const row of [...(detectedResult.data ?? []), ...(publishedResult.data ?? [])] as DevelopmentRow[]) {
-    byId.set(row.id, row);
+/**
+ * Client-triggered background refresh. The organization is resolved from the
+ * request hostname and the authenticated membership; the client never supplies
+ * an organization ID. Fresh rows invalidate only that organization's cache.
+ */
+export async function refreshDashboardData() {
+  const { tenant, serverUser } = await getTenantContext();
+  if (!tenant || !serverUser || serverUser.member?.organizationId !== tenant.id) {
+    throw new Error("You do not have access to the active workspace.");
   }
-  return [...byId.values()].sort((a, b) =>
-    new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  );
+
+  const data = await fetchDashboardDataForOrganization(tenant.id);
+  updateTag(getDashboardDataCacheTag(tenant.id));
+  return data;
 }

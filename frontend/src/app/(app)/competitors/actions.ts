@@ -1,6 +1,7 @@
 "use server";
 
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { getTenantContext } from "@/lib/tenant/getTenantContext";
 import { CompetitorRow } from "@/lib/supabase/types";
 import { ScrapingUrls } from "@/lib/competitors/types";
 
@@ -187,25 +188,28 @@ export async function updateCompetitorSources(
 }
 
 export async function fetchAllCompetitors(organizationId: string | null) {
-  dbg("fetchAllCompetitors → orgId", organizationId);
-  const supabase = await createServiceRoleClient();
-  
-  let query = supabase
-    .from("competitors")
-    .select("*")
-    .order("is_primary", { ascending: false })
-    .order("name");
-    
-  if (organizationId) {
-    query = query.eq("organization_id", organizationId);
+  const { tenant, serverUser } = await getTenantContext();
+  if (!tenant || !serverUser || serverUser.member?.organizationId !== tenant.id) {
+    throw new Error("You do not have access to the active workspace.");
+  }
+  if (!organizationId || organizationId !== tenant.id) {
+    throw new Error("Competitor reads must match the authenticated workspace.");
   }
 
-  const { data, error } = await query;
+  dbg("fetchAllCompetitors → authorized orgId", tenant.id);
+  const supabase = await createServiceRoleClient();
+  const { data, error } = await supabase
+    .from("competitors")
+    .select("*")
+    .eq("organization_id", tenant.id)
+    .order("is_primary", { ascending: false })
+    .order("name");
+
   if (error) {
     console.error("Error fetching competitors:", error);
     throw new Error(error.message);
   }
-  
+
   dbg("fetchAllCompetitors → count", data?.length);
   return data;
 }
