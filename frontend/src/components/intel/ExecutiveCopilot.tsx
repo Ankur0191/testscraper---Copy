@@ -135,7 +135,7 @@ export default function ExecutiveCopilot({
 }: Props) {
   const [question, setQuestion] = useState("");
   const [reply, setReply] = useState<CopilotReply | null>(null);
-  const [activePrompt, setActivePrompt] = useState<string | null>(null);
+  const [activePrompt, setActivePrompt] = useState<string | null>("Summarise key moves");
   const [expanded, setExpanded] = useState(false);
 
   const quickPrompts = [
@@ -207,67 +207,82 @@ export default function ExecutiveCopilot({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setExpanded(true)}
-        aria-haspopup="dialog"
-        aria-label="Open RivalMap AI full-screen executive intelligence workspace"
-        className="group relative isolate block w-full overflow-hidden rounded-[20px] border border-[#40317f] bg-[#171033] text-left text-white shadow-[0_18px_42px_rgba(48,27,109,.16)] transition hover:shadow-[0_22px_48px_rgba(48,27,109,.24)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-      >
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80" style={{
-          backgroundImage: "radial-gradient(circle at 84% 4%, rgba(145,104,255,.34), transparent 34%), radial-gradient(circle at 7% 76%, rgba(40,117,255,.18), transparent 36%), linear-gradient(155deg, transparent 48%, rgba(255,255,255,.045) 100%)",
-        }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -right-10 top-0 h-44 w-44 rounded-full border border-violet-300/10" />
+      <section aria-labelledby="rivalmap-ai-inline-title" className="relative isolate w-full overflow-hidden rounded-[22px] border border-[#43327e] bg-[#15102d] text-white shadow-[0_18px_48px_rgba(35,21,83,.18)]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80" style={{ backgroundImage: "radial-gradient(circle at 88% 0%, rgba(145,104,255,.26), transparent 30%), radial-gradient(circle at 5% 100%, rgba(40,117,255,.14), transparent 34%), linear-gradient(120deg, transparent 45%, rgba(255,255,255,.035) 100%)" }} />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border border-violet-200/[0.08]" />
 
-        <div className="relative grid items-center gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[220px_minmax(0,1.15fr)_minmax(0,1fr)_205px] lg:gap-5 lg:px-6">
-          <div className="flex min-w-0 items-center gap-3 lg:border-r lg:border-white/10 lg:pr-5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-violet-200/20 bg-violet-300/15 text-violet-100">
-              <BrainCircuit className="h-5 w-5" />
-            </span>
+        <header className="relative flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3.5 sm:px-5 lg:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-violet-200/20 bg-violet-300/15 text-violet-100"><BrainCircuit className="h-5 w-5" /></span>
             <div className="min-w-0">
-              <h2 className="font-display text-[17px] font-black tracking-tight">RivalMap AI</h2>
-              <p className="mt-0.5 text-[9px] font-medium text-violet-200/70">Executive intelligence co-pilot</p>
-              <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[7px] font-extrabold uppercase tracking-[0.1em] text-emerald-200">Evidence mode <Sparkles className="h-2.5 w-2.5" /></span>
-            </div>
-          </div>
-
-          <div className="min-w-0">
-            <div className="mb-1.5 flex items-center gap-1.5 text-violet-200">
-              <Sparkles className="h-3 w-3" />
-              <span className="text-[8px] font-black uppercase tracking-[0.16em]">Executive briefing</span>
-              <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[7px] font-bold text-violet-100/75">{visibleReply.evidence.length} evidence items</span>
-            </div>
-            <p className="line-clamp-3 text-[10px] leading-[1.7] text-white/90">{visibleReply.summary}</p>
-          </div>
-
-          <div className="min-w-0 rounded-[14px] border border-violet-200/15 bg-[#24194a]/65 p-2.5">
-            <p className="mb-2 text-[7px] font-black uppercase tracking-[0.15em] text-violet-200/70">Evidence to inspect</p>
-            {visibleReply.evidence.length > 0 ? (
-              <div className="space-y-2">
-                {visibleReply.evidence.slice(0, 2).map((signal) => (
-                  <div key={signal.id} className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[8px] font-black text-violet-100">{signal.company.name.slice(0, 1)}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[8px] font-extrabold text-white/90">{signal.company.name}</span>
-                      <span className="mt-0.5 block truncate text-[8px] text-violet-100/65">{signal.title}</span>
-                    </span>
-                  </div>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="rivalmap-ai-inline-title" className="font-display text-[16px] font-black tracking-tight">RivalMap AI</h2>
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[7px] font-extrabold uppercase tracking-[0.11em] text-emerald-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Evidence mode</span>
               </div>
-            ) : (
-              <p className="text-[8px] leading-relaxed text-violet-100/60">No matching evidence records in the current view.</p>
-            )}
+              <p className="mt-0.5 text-[9px] text-violet-200/65">An interactive briefing across the intelligence in your current view</p>
+            </div>
           </div>
+          <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-violet-200/25 bg-white/[0.09] px-3.5 py-2 text-[9px] font-extrabold text-white transition hover:border-violet-200/45 hover:bg-white/[0.15] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+            Open full AI workspace <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+        </header>
 
-          <div className="flex flex-col gap-2 lg:pl-1">
-            <span className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl border border-violet-200/20 bg-white/[0.09] px-3 py-2.5 transition group-hover:bg-white/[0.14]">
-              <span className="text-[9px] font-extrabold text-violet-50">Open AI workspace</span>
-              <Maximize2 className="h-4 w-4 shrink-0 text-violet-100 transition group-hover:scale-110" />
-            </span>
-            <span className="text-[7px] leading-relaxed text-violet-200/60">Evidence-linked preview · Generative responses require a provider connection</span>
-          </div>
+        <div className="relative grid gap-3 p-3 sm:p-4 lg:grid-cols-12 lg:gap-3.5 lg:p-5">
+          <section className="min-w-0 rounded-[16px] border border-violet-200/15 bg-[#211a42]/75 p-3.5 sm:p-4 lg:col-span-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-violet-200"><Sparkles className="h-3.5 w-3.5" /><h3 className="text-[8px] font-black uppercase tracking-[0.16em]">Executive briefing</h3></div>
+              <span className="rounded-full bg-white/10 px-2 py-1 text-[7px] font-bold text-violet-100/75">{visibleReply.evidence.length} linked evidence items</span>
+            </div>
+            <h4 className="mt-3 text-[13px] font-extrabold leading-snug text-white">{visibleReply.heading}</h4>
+            <p className="mt-2 text-[10px] leading-[1.75] text-violet-50/85">{visibleReply.summary}</p>
+            {visibleReply.note && <p className="mt-3 border-t border-white/10 pt-2.5 text-[8px] leading-relaxed text-violet-200/60">{visibleReply.note}</p>}
+          </section>
+
+          <section className="min-w-0 rounded-[16px] border border-violet-200/15 bg-[#211a42]/55 p-3.5 sm:p-4 lg:col-span-4">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-violet-200"><RadioTower className="h-3.5 w-3.5" /><h3 className="text-[8px] font-black uppercase tracking-[0.16em]">Priority evidence</h3></div>
+              <span className="text-[7px] font-semibold text-violet-200/55">Select to inspect</span>
+            </div>
+            {visibleReply.evidence.length > 0 ? (
+              <div className="space-y-2">{visibleReply.evidence.slice(0, 3).map((signal) => evidenceButton(signal, true))}</div>
+            ) : (
+              <div className="flex min-h-[92px] items-center justify-center rounded-xl border border-dashed border-white/15 px-3 text-center text-[9px] leading-relaxed text-violet-100/55">No evidence records match this briefing. Try another investigation.</div>
+            )}
+          </section>
+
+          <section className="min-w-0 rounded-[16px] border border-violet-200/15 bg-[#211a42]/55 p-3.5 sm:p-4 lg:col-span-3">
+            <div className="mb-2.5 flex items-center gap-2 text-violet-200"><Lightbulb className="h-3.5 w-3.5" /><h3 className="text-[8px] font-black uppercase tracking-[0.16em]">Investigate</h3></div>
+            <div className="grid grid-cols-3 gap-1.5 lg:grid-cols-1">
+              {quickPrompts.map(({ label, fullLabel, icon: Icon }) => (
+                <button key={label} type="button" onClick={() => runPrompt(fullLabel)} className={`flex min-w-0 items-center gap-2 rounded-lg border px-2 py-2 text-left transition ${activePrompt === fullLabel ? "border-violet-300/45 bg-violet-300/15 text-white" : "border-white/10 bg-white/[0.045] text-violet-100/75 hover:border-violet-200/30 hover:bg-white/[0.09]"}`}>
+                  <Icon className="h-3.5 w-3.5 shrink-0 text-violet-200" /><span className="truncate text-[8px] font-extrabold">{label}</span><ArrowRight className="ml-auto hidden h-3 w-3 shrink-0 opacity-60 lg:block" />
+                </button>
+              ))}
+            </div>
+            <form onSubmit={submitQuestion} className="mt-3 rounded-xl border border-violet-200/20 bg-[#100c25]/70 p-1.5 focus-within:border-violet-200/50">
+              <label htmlFor="rivalmap-ai-inline-question" className="sr-only">Ask RivalMap AI about the current intelligence</label>
+              <div className="flex items-center gap-1.5">
+                <input id="rivalmap-ai-inline-question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about a competitor or risk…" className="min-w-0 flex-1 bg-transparent px-1.5 py-2 text-[8px] text-white outline-none placeholder:text-violet-100/40" />
+                <button type="submit" aria-label="Investigate question" disabled={!question.trim()} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-300 text-violet-950 transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-3 w-3" /></button>
+              </div>
+            </form>
+          </section>
         </div>
-      </button>
+
+        <footer className="relative flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-black/10 px-4 py-2.5 sm:px-5 lg:px-6">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            {[
+              ["Records in view", intelligence.length],
+              ["Categories", themeCounts.length],
+              ["Competitors", competitorRows.length],
+              ["Markets", geographyCounts.length],
+            ].map(([label, value]) => (
+              <span key={label} className="inline-flex items-center gap-1.5 text-[8px] text-violet-100/60"><strong className="text-[10px] font-black tabular-nums text-white">{Number(value).toLocaleString()}</strong> {label}</span>
+            ))}
+          </div>
+          <span className="text-[7px] leading-relaxed text-violet-200/50">Evidence-led summaries · Generative responses require a connected model provider</span>
+        </footer>
+      </section>
 
       {expanded && typeof document !== "undefined" && createPortal(
         <div
