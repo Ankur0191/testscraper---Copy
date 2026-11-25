@@ -434,19 +434,17 @@ function CompetitivePulse({ competitorRows, onSelectCompetitor }: {
     <div className={`w-full ${expanded ? "space-y-5" : "space-y-2.5"}`}>
       {competitorRows.length ? competitorRows.map((competitor, index) => (
         <div key={competitor.slug} className={expanded ? "rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4" : ""}>
-          <button type="button" onClick={() => { onSelectCompetitor(competitor.name); setExpanded(false); }} className="group w-full text-left">
-            <span className="mb-1 flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-2.5">
-                <span className={`flex shrink-0 items-center justify-center rounded-lg font-black text-white ${expanded ? "h-8 w-8 text-[10px]" : "h-6 w-6 text-[8px]"}`} style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}>{index + 1}</span>
-                <span className={`truncate font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)] ${expanded ? "text-[12px]" : "text-[9px]"}`}>{competitor.name}{competitor.isPrimary ? " · Primary" : ""}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5"><span className={`font-black tabular-nums text-[var(--text-primary)] ${expanded ? "text-[14px]" : "text-[10px]"}`}>{competitor.signalCount}</span>{competitor.growthLabel && <span className={`rounded-full px-1.5 py-0.5 font-black ${expanded ? "text-[9px]" : "text-[7px]"} ${competitor.growthPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>{competitor.growthLabel}</span>}</span>
-            </span>
-            <span className={`block overflow-hidden rounded-full bg-[var(--surface-subtle)] ${expanded ? "h-4" : "h-2"}`}>
-              <span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(2, (competitor.signalCount / max) * 100)}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} />
-            </span>
-            {expanded && <span className="mt-1 block text-[9px] text-[var(--text-muted)]">{displayedTotal ? Math.round((competitor.signalCount / displayedTotal) * 100) : 0}% of displayed top competitors' signal volume</span>}
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <button type="button" onClick={() => { onSelectCompetitor(competitor.name); setExpanded(false); }} className="group flex min-w-0 items-center gap-2.5 text-left">
+              <span className={`flex shrink-0 items-center justify-center rounded-lg font-black text-white ${expanded ? "h-8 w-8 text-[10px]" : "h-6 w-6 text-[8px]"}`} style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}>{index + 1}</span>
+              <span className={`truncate font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)] ${expanded ? "text-[12px]" : "text-[9px]"}`}>{competitor.name}{competitor.isPrimary ? " · Primary" : ""}</span>
+            </button>
+            <span className="flex shrink-0 items-center gap-1.5"><span className={`font-black tabular-nums text-[var(--text-primary)] ${expanded ? "text-[14px]" : "text-[10px]"}`}>{competitor.signalCount}</span>{competitor.growthLabel && <span className={`rounded-full px-1.5 py-0.5 font-black ${expanded ? "text-[9px]" : "text-[7px]"} ${competitor.growthPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>{competitor.growthLabel}</span>}</span>
+          </div>
+          <button type="button" onClick={() => setExpanded(true)} aria-label={`Expand competitor activity chart for ${competitor.name}`} className={`block w-full overflow-hidden rounded-full bg-[var(--surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${expanded ? "h-4" : "h-2"}`}>
+            <span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(2, (competitor.signalCount / max) * 100)}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} />
           </button>
+          {expanded && <p className="mt-1 text-[9px] text-[var(--text-muted)]">{displayedTotal ? Math.round((competitor.signalCount / displayedTotal) * 100) : 0}% of displayed top competitors' signal volume</p>}
         </div>
       )) : <p className="py-8 text-center text-[10px] text-[var(--text-secondary)]">No tracked competitor activity in this view.</p>}
     </div>
@@ -456,7 +454,7 @@ function CompetitivePulse({ competitorRows, onSelectCompetitor }: {
     <>
       <section className="relative overflow-hidden rounded-[19px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--card-shadow)] sm:p-4">
         <PanelHeader eyebrow="Competitive pulse" title="Competitor activity" detail="Tracked competitors ranked by matching signals." action={<button type="button" onClick={() => setExpanded(true)} className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-[8px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)]"><Maximize2 className="h-3 w-3" /> Expand</button>} />
-        <div className="mt-3 cursor-zoom-in" onClick={() => setExpanded(true)}>{bars}</div>
+        <div className="mt-3">{bars}</div>
         <p className="mt-2 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-[9px] leading-[1.65] text-[var(--text-secondary)]">{insight}</p>
       </section>
       <ChartModal open={expanded} onClose={() => setExpanded(false)} title="Competitor activity" subtitle="Ranked signal volume across tracked competitors in the current view" insight={insight}>
