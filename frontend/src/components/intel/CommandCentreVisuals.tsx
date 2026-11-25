@@ -322,15 +322,21 @@ function SignalActivityChart({
       <g aria-label="Daily hover targets">
         {buckets.map((bucket, index) => {
           const x = xStart + (index * (xEnd - xStart)) / 29;
+          const isActiveDay = hoveredIndex === index;
           return (
             <rect
               key={bucket.label}
+              className="rm-chart-day-target"
               x={x - 12}
               y={yTop}
               width="24"
               height={chartHeight}
-              fill={hoveredIndex === index ? "var(--accent-soft)" : "transparent"}
-              opacity={hoveredIndex === index ? ".55" : "1"}
+              rx="7"
+              fill={isActiveDay ? "var(--accent-soft)" : "transparent"}
+              fillOpacity={isActiveDay ? ".72" : "0"}
+              stroke={isActiveDay ? "var(--action-primary)" : "transparent"}
+              strokeWidth={isActiveDay ? "1.25" : "0"}
+              strokeOpacity=".42"
               role="button"
               tabIndex={0}
               aria-label={bucket.label + ": " + bucket.signals + " total signals, " + bucket.moves + " competitor moves, " + bucket.opportunities + " opportunities, " + bucket.risks + " strategic risks"}
@@ -338,12 +344,40 @@ function SignalActivityChart({
               onFocus={() => setHoveredIndex(index)}
               onBlur={() => setHoveredIndex(null)}
               onClick={() => setExpanded(true)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setHoveredIndex(index);
+                  setExpanded(true);
+                }
+              }}
             />
           );
         })}
       </g>
       {hoveredIndex !== null && (
-        <line x1={xStart + (hoveredIndex * (xEnd - xStart)) / 29} x2={xStart + (hoveredIndex * (xEnd - xStart)) / 29} y1={yTop} y2={yBottom} stroke="var(--text-secondary)" strokeDasharray="4 4" strokeWidth="1.2" pointerEvents="none" />
+        <>
+          <line
+            x1={xStart + (hoveredIndex * (xEnd - xStart)) / 29}
+            x2={xStart + (hoveredIndex * (xEnd - xStart)) / 29}
+            y1={yTop}
+            y2={yBottom}
+            stroke="var(--action-primary)"
+            strokeDasharray="3 5"
+            strokeWidth="1.5"
+            strokeOpacity=".72"
+            pointerEvents="none"
+          />
+          <circle
+            cx={xStart + (hoveredIndex * (xEnd - xStart)) / 29}
+            cy={yTop}
+            r="4"
+            fill="var(--action-primary)"
+            stroke="var(--surface)"
+            strokeWidth="1.5"
+            pointerEvents="none"
+          />
+        </>
       )}
       {[0, 7, 14, 21, 29].map((index) => (
         <text key={index} x={xStart + (index * (xEnd - xStart)) / 29} y="244" textAnchor="middle" fill="var(--text-muted)" fontSize="9" fontWeight="600">{buckets[index].label}</text>
