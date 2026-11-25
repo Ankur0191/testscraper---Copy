@@ -215,7 +215,7 @@ export default function IntelFilters({
           <button
             type="button"
             onClick={clearFilters}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-[11px] font-extrabold text-violet-700 transition-colors hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-extrabold text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
             aria-label={`Clear all ${activeFilterCount} active filters`}
           >
             Clear filters <span className="rounded-full bg-white px-1.5 py-0.5 tabular-nums">{activeFilterCount}</span>
