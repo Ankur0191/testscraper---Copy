@@ -181,7 +181,7 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
           <MiniSparkline values={sparklineValues} color={accent} label={`${label} daily activity over the last 30 days`} />
         </div>
       </div>
-      <p className="relative truncate text-[8px] leading-relaxed text-[var(--text-muted)]">{detail}</p>
+      <div className="relative flex min-w-0 items-center justify-between gap-2 text-[8px] leading-relaxed text-[var(--text-muted)]">\n        <p title={detail} className="min-w-0 truncate">{detail}</p>\n        <span className="shrink-0 font-semibold uppercase tracking-[0.1em]">Daily · 30D</span>\n      </div>
     </div>
   );
 
@@ -468,8 +468,8 @@ export default function CommandCentreDashboard({
   const hasGrowthBaseline = Boolean(comparison?.hasBaseline && comparisonPrevious.length > 0);
   const signalGrowth = growthFromCounts(intelligence.length, comparisonPrevious.length, hasGrowthBaseline);
   const periodLabel = filters.time === "Custom"
-    ? "the previous matching custom window"
-    : `the previous ${(filters.time || "selected period").replace("Last ", "").toLowerCase()} window`;
+    ? "the previous matching custom period"
+    : `the previous ${filters.time === "Last 7 Days" ? "7-day" : filters.time === "Last 30 Days" ? "30-day" : "90-day"} period`;
 
   const primaryCompany = competitors.find((competitor) => competitor.isPrimary) ?? null;
   const chartIntelligence = comparison?.month ?? [];
@@ -516,7 +516,7 @@ export default function CommandCentreDashboard({
   const strategicRiskGrowth = growthFromCounts(strategicRiskCount, previousStrategicRiskCount, hasGrowthBaseline);
 
   const metricCards = [
-    { label: "Total signals", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing live intelligence" : `vs. ${periodLabel}`, icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)", trendLabel: signalGrowth.label, trendPositive: signalGrowth.positive, sparklineValues: totalTrend },
+    { label: "Total signals", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing live intelligence" : `Compared with ${periodLabel}`, icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)", trendLabel: signalGrowth.label, trendPositive: signalGrowth.positive, sparklineValues: totalTrend },
     { label: "Competitor moves", value: competitorMoveCount.toLocaleString(), detail: "M&A, expansion, launches and partnerships", icon: Building2, accent: "var(--chart-2)", trendLabel: competitorMoveGrowth.label, trendPositive: competitorMoveGrowth.positive, meaning: "Records matched by movement tags and wording; compared with the previous period.", sparklineValues: competitorMoveTrend },
     { label: "Opportunity signals", value: opportunityCount.toLocaleString(), detail: "Growth, demand, partnerships and wins", icon: Target, accent: "var(--chart-3)", trendLabel: opportunityGrowth.label, trendPositive: opportunityGrowth.positive, meaning: "Records matched by opportunity-related tags and wording; not an AI opportunity score.", sparklineValues: opportunityTrend },
     { label: "Strategic risks", value: strategicRiskCount.toLocaleString(), detail: "Regulatory, compliance and risk-related records", icon: ShieldAlert, accent: "var(--chart-4)", trendLabel: strategicRiskGrowth.label, trendPositive: strategicRiskGrowth.positive, meaning: "Records matched by risk-related tags and wording; not an AI risk score.", sparklineValues: riskTrend },
