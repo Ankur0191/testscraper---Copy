@@ -732,7 +732,7 @@ function CanvasBlock({
                     onChange={(event) => onDraftChange(event.target.value)}
                     rows={3}
                     aria-label={"Edit " + block.title + " item"}
-                    className="w-full resize-y rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[11px] leading-4 text-slate-800 outline-none ring-violet-500/20 focus:border-violet-400 focus:ring-4"
+                    className="w-full resize-y rounded-md border border-slate-300 bg-white px-2.5 py-2 text-[11px] leading-4 text-slate-800 outline-none ring-blue-500/20 focus:border-blue-400 focus:ring-4"
                   />
                   <div className="flex justify-end gap-1.5">
                     <button type="button" onClick={() => onCancelEdit(item)} className="rounded-md px-2 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-100">Cancel</button>
@@ -748,7 +748,7 @@ function CanvasBlock({
                     {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer" title="Open source evidence" className="inline-flex items-center gap-0.5 text-[9px] font-bold text-blue-600 hover:text-blue-800">Source <ExternalLink size={9} /></a>}
                     {item.publishedAt && <span className="inline-flex items-center gap-0.5 text-[9px] text-slate-300"><Clock3 size={9} />{formatDate(item.publishedAt)}</span>}
                     <span className="ml-auto flex items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                      <button type="button" onClick={() => onStartEdit(item)} title="Edit canvas text" aria-label="Edit canvas text" className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-violet-50 hover:text-violet-700"><Pencil size={11} /></button>
+                      <button type="button" onClick={() => onStartEdit(item)} title="Edit canvas text" aria-label="Edit canvas text" className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-blue-50 hover:text-blue-700"><Pencil size={11} /></button>
                       <button type="button" onClick={() => onRemoveItem(block.id, item)} title="Remove from canvas" aria-label="Remove from canvas" className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={11} /></button>
                     </span>
                   </div>
@@ -1151,7 +1151,7 @@ export default function CanvasPage() {
   }, [bundle]);
 
   if (loadingCompanies) {
-    return <div className="flex h-full min-h-[420px] items-center justify-center bg-[#F6F7F9]"><Loader2 className="h-5 w-5 animate-spin text-violet-600" /><span className="ml-2 text-sm text-slate-500">Connecting to RivalMap intelligence…</span></div>;
+    return <div className="flex h-full min-h-[420px] items-center justify-center bg-[#F6F7F9]"><Loader2 className="h-5 w-5 animate-spin text-blue-600" /><span className="ml-2 text-sm text-slate-500">Connecting to RivalMap intelligence…</span></div>;
   }
 
   if (error && !companies.length) {
@@ -1174,7 +1174,7 @@ export default function CanvasPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-[15px] font-extrabold tracking-tight text-slate-950">Business Model Canvas</h1>
-              <span className="rounded-full border border-violet-100 bg-violet-50 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-violet-700">9-block model</span>
+              <span className="rounded-full border border-blue-100 bg-blue-50 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-blue-700">9-block model</span>
             </div>
             <p className="mt-0.5 text-[10px] text-slate-400">Source-linked intelligence · editable workspace model</p>
           </div>
@@ -1186,7 +1186,7 @@ export default function CanvasPage() {
             <select
               value={activeCompanyId}
               onChange={(event) => setActiveCompanyId(event.target.value)}
-              className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-8 text-[11px] font-bold text-slate-700 outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10"
+              className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-8 text-[11px] font-bold text-slate-700 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
             >
               {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
             </select>
@@ -1321,7 +1321,7 @@ export default function CanvasPage() {
           <form onSubmit={createTask} className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
               <div>
-                <div className="flex items-center gap-2 text-violet-700"><ClipboardList size={16} /><span className="text-[9px] font-extrabold uppercase tracking-[0.15em]">Workspace action</span></div>
+                <div className="flex items-center gap-2 text-blue-700"><ClipboardList size={16} /><span className="text-[9px] font-extrabold uppercase tracking-[0.15em]">Workspace action</span></div>
                 <h2 id="canvas-task-title" className="mt-1 text-[16px] font-extrabold text-slate-950">Create a follow-up task</h2>
                 <p className="mt-1 text-[11px] text-slate-500">This creates a real task linked to the selected competitor and canvas block.</p>
               </div>
@@ -1330,28 +1330,28 @@ export default function CanvasPage() {
             <div className="space-y-4 px-5 py-4">
               <label className="block">
                 <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Canvas block</span>
-                <select value={taskBlock} onChange={(event) => setTaskBlock(event.target.value as BlockId)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-800 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10">
+                <select value={taskBlock} onChange={(event) => setTaskBlock(event.target.value as BlockId)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-800 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10">
                   {BLOCKS.map((block) => <option key={block.id} value={block.id}>{block.title}</option>)}
                 </select>
               </label>
               <label className="block">
                 <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Task title</span>
-                <input required maxLength={180} value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-[11px] outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10" />
+                <input required maxLength={180} value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-[11px] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10" />
               </label>
               <label className="block">
                 <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Description</span>
-                <textarea rows={3} value={taskDescription} onChange={(event) => setTaskDescription(event.target.value)} className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2.5 text-[11px] leading-5 outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10" />
+                <textarea rows={3} value={taskDescription} onChange={(event) => setTaskDescription(event.target.value)} className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2.5 text-[11px] leading-5 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10" />
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Priority</span>
-                  <select value={taskPriority} onChange={(event) => setTaskPriority(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] outline-none focus:border-violet-400">
+                  <select value={taskPriority} onChange={(event) => setTaskPriority(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] outline-none focus:border-blue-400">
                     <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
                   </select>
                 </label>
                 <label className="block">
                   <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Due date (optional)</span>
-                  <input type="date" value={taskDueDate} onChange={(event) => setTaskDueDate(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] outline-none focus:border-violet-400" />
+                  <input type="date" value={taskDueDate} onChange={(event) => setTaskDueDate(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] outline-none focus:border-blue-400" />
                 </label>
               </div>
             </div>
