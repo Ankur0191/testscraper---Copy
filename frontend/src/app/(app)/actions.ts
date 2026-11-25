@@ -184,6 +184,23 @@ export async function fetchPillarIntelligenceData() {
 }
 
 
+
+/**
+ * Compatibility read for the News & Developments page. It uses the same
+ * authenticated workspace scoping as the CEO dashboard; developments do not
+ * carry organization_id, so the shared server query limits rows to that
+ * workspace's competitor identifiers.
+ */
+export async function fetchAllDevelopments() {
+  const { tenant, serverUser } = await getTenantContext();
+  if (!tenant || !serverUser || serverUser.member?.organizationId !== tenant.id) {
+    throw new Error("You do not have access to the active workspace.");
+  }
+
+  const data = await fetchDashboardDataForOrganization(tenant.id);
+  return data.developments;
+}
+
 /**
  * Client-triggered background refresh. The organization is resolved from the
  * request hostname and the authenticated membership; the client never supplies
