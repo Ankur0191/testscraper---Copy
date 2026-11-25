@@ -64,33 +64,43 @@ export async function fetchAllDevelopments(
   if (identifiers.length === 0) return [];
 
   const queryStartedAt = performance.now();
-  const [detectedResult, publishedResult] = await Promise.all([
-    supabase
-      .from("developments")
-      .select(DEVELOPMENT_COLUMNS)
-      .in("company_id", identifiers)
-      .order("created_at", { ascending: false })
-      .limit(2000),
-    supabase
-      .from("developments")
-      .select(DEVELOPMENT_COLUMNS)
-      .in("company_id", identifiers)
-      .order("published_at", { ascending: false })
-      .limit(2000),
-  ]);
 
-  if (detectedResult.error) {
-    throw new Error("Could not load recently detected signals: " + detectedResult.error.message);
-  }
-  if (publishedResult.error) {
-    throw new Error("Could not load recently published signals: " + publishedResult.error.message);
-  }
+  // A single created_at-ordered read contains every row while the workspace
+  // has fewer than 2,000 developments. Only fetch the published_at window if
+  // the first window reaches its cap; this preserves older ingestion / newer
+  // publication cases without paying for a second read on normal workspaces.
+  const readSortedWindow = async (column: "created_at" | "published_at") => {
+    const rows: DevelopmentRow[] = [];
+    for (let from = 0; from < 2000; from += 1000) {
+      const { data, error } = await supabase
+        .from("developments")
+        .select(DEVELOPMENT_COLUMNS)
+        .in("company_id", identifiers)
+        .order(column, { ascending: false })
+        .range(from, from + 999);
+
+      if (error) {
+        throw new Error(
+          column === "created_at"
+            ? "Could not load recently detected signals: " + error.message
+            : "Could not load recently published signals: " + error.message
+        );
+      }
+
+      const page = (data ?? []) as unknown as DevelopmentRow[];
+      rows.push(...page);
+      if (page.length < 1000) break;
+    }
+    return rows;
+  };
+
+  const detectedRows = await readSortedWindow("created_at");
+  const publishedRows = detectedRows.length === 2000
+    ? await readSortedWindow("published_at")
+    : [];
 
   const byId = new Map<string, DevelopmentRow>();
-  for (const row of [
-    ...((detectedResult.data ?? []) as unknown as DevelopmentRow[]),
-    ...((publishedResult.data ?? []) as unknown as DevelopmentRow[]),
-  ]) {
+  for (const row of [...detectedRows, ...publishedRows]) {
     byId.set(row.id, row);
   }
 
@@ -101,8 +111,8 @@ export async function fetchAllDevelopments(
   console.info("[RivalMapPerf] developments-query", JSON.stringify({
     durationMs: Math.round((performance.now() - queryStartedAt) * 100) / 100,
     organizationCompanyKeyCount: identifiers.length,
-    detectedRows: detectedResult.data?.length ?? 0,
-    publishedRows: publishedResult.data?.length ?? 0,
+    detectedRows: detectedRows.length,
+    publishedRows: publishedRows.length,
     deduplicatedRows: developments.length,
   }));
 
