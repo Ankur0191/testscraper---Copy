@@ -1,7 +1,7 @@
 "use server";
 
 import { createServiceRoleClient } from "@/lib/supabase/server";
-import type { HiringJobRow, TechnologyAssetRow, TechnologyObservationRow, TechnologyDetectionRow, DevelopmentRow, CompetitorRow, TechnologyIntelligenceFindingRow, IndustrialFacilityRow, IndustrialEquipmentInventoryRow } from "@/lib/supabase/types";
+import type { HiringJobRow, TechnologyAssetRow, TechnologyObservationRow, TechnologyDetectionRow, CompetitorRow, TechnologyIntelligenceFindingRow, IndustrialFacilityRow, IndustrialEquipmentInventoryRow } from "@/lib/supabase/types";
 import { updateTag } from "next/cache";
 import { getTenantContext } from "@/lib/tenant/getTenantContext";
 import {
@@ -144,9 +144,9 @@ export async function fetchAllTechnologyData() {
 
 /** Workspace-scoped industrial and cross-pillar signal records for the intelligence terminal. */
 export async function fetchPillarIntelligenceData() {
-  const tenant = await resolveTenant();
-  if (!tenant) {
-    throw new Error("Could not resolve the active workspace. Check the domain-to-workspace configuration.");
+  const { tenant, serverUser } = await getTenantContext();
+  if (!tenant || !serverUser || serverUser.member?.organizationId !== tenant.id) {
+    throw new Error("You do not have access to the active workspace.");
   }
 
   const supabase = await createServiceRoleClient();
