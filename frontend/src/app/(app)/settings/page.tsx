@@ -168,7 +168,7 @@ export default function WorkspaceSettingsPage() {
 
         <section id="appearance" className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-sm sm:p-6">
           <SectionHeading icon={Palette} eyebrow="Appearance" title="Choose a workspace theme" description="Choose a visual system for the same workspace. Theme changes apply immediately and are remembered in this browser; your data and navigation stay unchanged." />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
             {WORKSPACE_THEMES.map((theme) => {
               const active = settings.theme === theme.id;
               return (
