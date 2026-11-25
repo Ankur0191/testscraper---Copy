@@ -254,7 +254,7 @@ export default function CompetitiveLandscape({
                       isExpanded
                         ? "bg-emerald-50/70"
                         : "bg-white hover:bg-slate-50/80",
-                      competitor.isPrimary && "!bg-violet-50/45"
+                      competitor.isPrimary && "!bg-blue-50/45"
                     )}
                   >
                     {/* Company */}
