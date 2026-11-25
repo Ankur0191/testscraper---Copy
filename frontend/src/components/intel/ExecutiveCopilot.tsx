@@ -212,63 +212,60 @@ export default function ExecutiveCopilot({
         onClick={() => setExpanded(true)}
         aria-haspopup="dialog"
         aria-label="Open RivalMap AI full-screen executive intelligence workspace"
-        className="group relative isolate flex h-full min-h-[300px] w-full flex-col overflow-hidden rounded-[20px] border border-[#40317f] bg-[#171033] text-left text-white shadow-[0_18px_42px_rgba(48,27,109,.20)] transition hover:-translate-y-0.5 hover:shadow-[0_22px_48px_rgba(48,27,109,.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+        className="group relative isolate block w-full overflow-hidden rounded-[20px] border border-[#40317f] bg-[#171033] text-left text-white shadow-[0_18px_42px_rgba(48,27,109,.16)] transition hover:shadow-[0_22px_48px_rgba(48,27,109,.24)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80" style={{
           backgroundImage: "radial-gradient(circle at 84% 4%, rgba(145,104,255,.34), transparent 34%), radial-gradient(circle at 7% 76%, rgba(40,117,255,.18), transparent 36%), linear-gradient(155deg, transparent 48%, rgba(255,255,255,.045) 100%)",
         }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -right-10 top-24 h-36 w-36 rounded-full border border-violet-300/10" />
-        <div className="relative flex items-center justify-between gap-2 border-b border-white/10 px-3.5 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] border border-violet-200/20 bg-violet-300/15 text-violet-100">
-              <BrainCircuit className="h-[18px] w-[18px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 top-0 h-44 w-44 rounded-full border border-violet-300/10" />
+
+        <div className="relative grid items-center gap-3 px-4 py-4 sm:px-5 lg:grid-cols-[220px_minmax(0,1.15fr)_minmax(0,1fr)_205px] lg:gap-5 lg:px-6">
+          <div className="flex min-w-0 items-center gap-3 lg:border-r lg:border-white/10 lg:pr-5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-violet-200/20 bg-violet-300/15 text-violet-100">
+              <BrainCircuit className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <h2 className="font-display text-[15px] font-black tracking-tight">RivalMap AI</h2>
-              <p className="text-[8px] font-medium text-violet-200/70">Executive intelligence co-pilot</p>
+              <h2 className="font-display text-[17px] font-black tracking-tight">RivalMap AI</h2>
+              <p className="mt-0.5 text-[9px] font-medium text-violet-200/70">Executive intelligence co-pilot</p>
+              <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[7px] font-extrabold uppercase tracking-[0.1em] text-emerald-200">Evidence mode <Sparkles className="h-2.5 w-2.5" /></span>
             </div>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[7px] font-extrabold uppercase tracking-[0.1em] text-emerald-200">Evidence mode <Maximize2 className="h-2.5 w-2.5" /></span>
-        </div>
 
-        <div className="relative flex flex-1 flex-col gap-3 px-3.5 py-3">
-          <div>
+          <div className="min-w-0">
             <div className="mb-1.5 flex items-center gap-1.5 text-violet-200">
               <Sparkles className="h-3 w-3" />
               <span className="text-[8px] font-black uppercase tracking-[0.16em]">Executive briefing</span>
               <span className="ml-auto rounded-full bg-white/10 px-2 py-0.5 text-[7px] font-bold text-violet-100/75">{visibleReply.evidence.length} evidence items</span>
             </div>
-            <p className="line-clamp-4 text-[10px] leading-[1.65] text-white/90">{visibleReply.summary}</p>
+            <p className="line-clamp-3 text-[10px] leading-[1.7] text-white/90">{visibleReply.summary}</p>
           </div>
 
-          {visibleReply.evidence.length > 0 && (
-            <div className="rounded-[13px] border border-violet-200/15 bg-[#24194a]/75 p-2.5">
-              <p className="mb-2 text-[7px] font-black uppercase tracking-[0.15em] text-violet-200/70">Evidence to inspect</p>
-              <div className="space-y-1.5">
+          <div className="min-w-0 rounded-[14px] border border-violet-200/15 bg-[#24194a]/65 p-2.5">
+            <p className="mb-2 text-[7px] font-black uppercase tracking-[0.15em] text-violet-200/70">Evidence to inspect</p>
+            {visibleReply.evidence.length > 0 ? (
+              <div className="space-y-2">
                 {visibleReply.evidence.slice(0, 2).map((signal) => (
-                  <div key={signal.id} className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/10 text-[8px] font-black text-violet-100">{signal.company.name.slice(0, 1)}</span>
+                  <div key={signal.id} className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[8px] font-black text-violet-100">{signal.company.name.slice(0, 1)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[8px] font-extrabold text-white/90">{signal.company.name}</span>
-                      <span className="block truncate text-[8px] text-violet-100/65">{signal.title}</span>
+                      <span className="mt-0.5 block truncate text-[8px] text-violet-100/65">{signal.title}</span>
                     </span>
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-
-          <div className="mt-auto flex items-center justify-between gap-2 rounded-xl border border-violet-200/20 bg-white/[0.07] px-3 py-2.5">
-            <span className="text-[9px] font-extrabold text-violet-100">Open full-screen intelligence workspace</span>
-            <Maximize2 className="h-4 w-4 shrink-0 text-violet-100 transition group-hover:scale-110" />
+            ) : (
+              <p className="text-[8px] leading-relaxed text-violet-100/60">No matching evidence records in the current view.</p>
+            )}
           </div>
-        </div>
 
-        <div className="relative border-t border-white/10 bg-black/10 px-3.5 py-2">
-          <p className="flex items-start gap-1.5 text-[7px] leading-relaxed text-violet-200/65">
-            <Lightbulb className="mt-px h-2.5 w-2.5 shrink-0" />
-            Evidence-linked preview. Generative model responses require a provider connection.
-          </p>
+          <div className="flex flex-col gap-2 lg:pl-1">
+            <span className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl border border-violet-200/20 bg-white/[0.09] px-3 py-2.5 transition group-hover:bg-white/[0.14]">
+              <span className="text-[9px] font-extrabold text-violet-50">Open AI workspace</span>
+              <Maximize2 className="h-4 w-4 shrink-0 text-violet-100 transition group-hover:scale-110" />
+            </span>
+            <span className="text-[7px] leading-relaxed text-violet-200/60">Evidence-linked preview · Generative responses require a provider connection</span>
+          </div>
         </div>
       </button>
 
