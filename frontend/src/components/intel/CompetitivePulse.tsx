@@ -389,7 +389,7 @@ export default function CompetitivePulse({
           }}
         />
         <div className="absolute left-5 top-4 z-10 flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.07] text-violet-200">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.07] text-blue-200">
             <Layers3 className="h-4 w-4" />
           </div>
           <div>
@@ -699,7 +699,7 @@ export default function CompetitivePulse({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="truncate text-[14px] font-black tracking-tight text-slate-950">{selectedNode.name}</h3>
-                <span className="rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-violet-700">
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-blue-700">
                   {selectedNode.isPrimary ? "Your company" : "Tracked"}
                 </span>
               </div>
@@ -722,7 +722,7 @@ export default function CompetitivePulse({
                 className={
                   "rounded-lg px-2 py-2 text-[9px] font-extrabold transition " +
                   (selectedTab === tab
-                    ? "bg-violet-50 text-violet-700 ring-1 ring-violet-200"
+                    ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200"
                     : "text-slate-500 hover:bg-slate-50 hover:text-slate-800")
                 }
               >
@@ -772,7 +772,7 @@ export default function CompetitivePulse({
                 <section className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.035)]">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <p className="text-[10px] font-extrabold text-slate-900">Latest developments</p>
-                    <button type="button" onClick={() => setSelectedTab("Developments")} className="inline-flex items-center gap-1 text-[8px] font-extrabold text-violet-700 hover:text-violet-900">
+                    <button type="button" onClick={() => setSelectedTab("Developments")} className="inline-flex items-center gap-1 text-[8px] font-extrabold text-blue-700 hover:text-blue-900">
                       View all <ChevronRight className="h-3 w-3" />
                     </button>
                   </div>
@@ -793,7 +793,7 @@ export default function CompetitivePulse({
                           <div className="mt-1.5 flex min-w-0 items-center gap-1.5 truncate text-[8px] text-slate-400">
                             <Globe2 className="h-3 w-3 shrink-0" />
                             <span className="truncate">{signal.source?.name || "Source not specified"}</span>
-                            {signal.source?.url && <a href={signal.source.url} target="_blank" rel="noreferrer" className="ml-auto inline-flex shrink-0 items-center gap-1 font-bold text-violet-700 hover:text-violet-900">Source <ExternalLink className="h-2.5 w-2.5" /></a>}
+                            {signal.source?.url && <a href={signal.source.url} target="_blank" rel="noreferrer" className="ml-auto inline-flex shrink-0 items-center gap-1 font-bold text-blue-700 hover:text-blue-900">Source <ExternalLink className="h-2.5 w-2.5" /></a>}
                           </div>
                         </article>
                       );
@@ -837,10 +837,10 @@ export default function CompetitivePulse({
                       </div>
                       <h4 className="mt-2 text-[9px] font-extrabold leading-relaxed text-slate-900">{signal.title}</h4>
                       <p className="mt-1 text-[8px] leading-relaxed text-slate-500">{signal.summary}</p>
-                      {signal.whyItMatters && <p className="mt-2 border-l-2 border-violet-300 pl-2 text-[8px] leading-relaxed text-violet-800">{signal.whyItMatters}</p>}
+                      {signal.whyItMatters && <p className="mt-2 border-l-2 border-blue-300 pl-2 text-[8px] leading-relaxed text-blue-800">{signal.whyItMatters}</p>}
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[8px] text-slate-400">
                         <span>{signal.source?.name || "Source not specified"}</span>
-                        {signal.source?.url && <a href={signal.source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-violet-700 hover:text-violet-900">Open source <ExternalLink className="h-2.5 w-2.5" /></a>}
+                        {signal.source?.url && <a href={signal.source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-blue-700 hover:text-blue-900">Open source <ExternalLink className="h-2.5 w-2.5" /></a>}
                       </div>
                     </article>
                   );
@@ -899,7 +899,7 @@ export default function CompetitivePulse({
               </button>
               <Link
                 href={"/competitors/" + encodeURIComponent(selectedNode.slug)}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-3 py-2.5 text-[9px] font-extrabold text-white shadow-sm transition hover:bg-violet-700"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2.5 text-[9px] font-extrabold text-white shadow-sm transition hover:bg-blue-700"
               >
                 Full profile <ArrowUpRight className="h-3 w-3" />
               </Link>
