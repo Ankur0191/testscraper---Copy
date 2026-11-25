@@ -384,6 +384,7 @@ function SignalMixChart({ themeCounts, total, onSelectSignal }: {
   onSelectSignal: (type: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
   const slices = useMemo(() => {
     const top = themeCounts.slice(0, 5);
     const remainder = themeCounts.slice(5).reduce((sum, [, count]) => sum + count, 0);
@@ -392,6 +393,7 @@ function SignalMixChart({ themeCounts, total, onSelectSignal }: {
   const topCategory = slices[0];
   const secondCategory = slices[1];
   const topShare = total && topCategory ? Math.round((topCategory[1] / total) * 100) : 0;
+  const focusedSlice = hoveredSlice === null ? null : slices[hoveredSlice];
   const insight = topCategory
     ? `${topCategory[0]} is the largest category with ${topCategory[1].toLocaleString()} records (${topShare}% of the current view).${secondCategory ? ` ${secondCategory[0]} follows with ${secondCategory[1].toLocaleString()} records.` : ""} The distribution reflects source tagging and classification in the current filtered dataset; category share is not a measure of market size.`
     : "No signal categories are available in the current filtered dataset.";
@@ -408,15 +410,33 @@ function SignalMixChart({ themeCounts, total, onSelectSignal }: {
           const currentOffset = offset;
           offset += length;
           return (
-            <circle key={name} cx="70" cy="70" r={radius} fill="none" stroke={CHART_COLORS[index % CHART_COLORS.length]} strokeWidth={expanded ? "11" : "15"} strokeLinecap="round" strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`} strokeDashoffset={-currentOffset}>
+            <circle key={name} cx="70" cy="70" r={radius} fill="none" stroke={CHART_COLORS[index % CHART_COLORS.length]} strokeWidth={expanded ? "11" : "15"} strokeLinecap="round" strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`} strokeDashoffset={-currentOffset}
+            strokeWidth={hoveredSlice === index ? (expanded ? "15" : "18") : (expanded ? "11" : "15")}
+            role="button"
+            tabIndex={0}
+            aria-label={name + ": " + count + " signals, " + (total ? Math.round((count / total) * 100) : 0) + " percent"}
+            onMouseEnter={() => setHoveredSlice(index)}
+            onMouseLeave={() => setHoveredSlice(null)}
+            onFocus={() => setHoveredSlice(index)}
+            onBlur={() => setHoveredSlice(null)}>
               <title>{name}: {count} signals</title>
             </circle>
           );
         })}
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className={`font-display font-black leading-none tracking-tight text-[var(--text-primary)] ${expanded ? "text-[42px]" : "text-[23px]"}`}>{total.toLocaleString()}</span>
-        <span className="mt-1 text-[8px] font-black uppercase tracking-[0.16em] text-[var(--text-muted)]">Signals</span>
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-2 text-center">
+        {focusedSlice ? (
+          <>
+            <span className="max-w-full truncate text-[8px] font-extrabold leading-tight text-[var(--text-secondary)]">{focusedSlice[0]}</span>
+            <span className={`mt-0.5 font-display font-black leading-none tracking-tight text-[var(--text-primary)] ${expanded ? "text-[34px]" : "text-[19px]"}`}>{focusedSlice[1].toLocaleString()}</span>
+            <span className="mt-0.5 text-[8px] font-black text-[var(--accent)]">{total ? Math.round((focusedSlice[1] / total) * 100) : 0}% share</span>
+          </>
+        ) : (
+          <>
+            <span className={`font-display font-black leading-none tracking-tight text-[var(--text-primary)] ${expanded ? "text-[42px]" : "text-[23px]"}`}>{total.toLocaleString()}</span>
+            <span className="mt-1 text-[8px] font-black uppercase tracking-[0.16em] text-[var(--text-muted)]">Signals</span>
+          </>
+        )}
       </div>
     </div>
   );
@@ -426,7 +446,11 @@ function SignalMixChart({ themeCounts, total, onSelectSignal }: {
       {slices.length ? slices.map(([name, count], index) => {
         const percentage = total ? Math.round((count / total) * 100) : 0;
         return (
-          <button key={name} type="button" onClick={() => name !== "Other" && onSelectSignal(name)} disabled={name === "Other"} className={`group flex w-full items-center gap-2 text-left disabled:cursor-default ${expanded ? "rounded-xl px-3 py-2.5 hover:bg-[var(--surface-muted)]" : ""}`}>
+          <button key={name} type="button" onClick={() => name !== "Other" && onSelectSignal(name)} disabled={name === "Other"} className={`group flex w-full items-center gap-2 text-left disabled:cursor-default ${expanded ? "rounded-xl px-3 py-2.5 hover:bg-[var(--surface-muted)]" : ""}`}
+            onMouseEnter={() => setHoveredSlice(index)}
+            onMouseLeave={() => setHoveredSlice(null)}
+            onFocus={() => setHoveredSlice(index)}
+            onBlur={() => setHoveredSlice(null)}>
             <span className={`shrink-0 rounded-[4px] ${expanded ? "h-3 w-3" : "h-2.5 w-2.5"}`} style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />
             <span className={`min-w-0 flex-1 truncate font-bold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] ${expanded ? "text-[12px]" : "text-[9px]"}`}>{name}</span>
             <span className={`font-black tabular-nums text-[var(--text-primary)] ${expanded ? "text-[12px]" : "text-[9px]"}`}>{percentage}%</span>
