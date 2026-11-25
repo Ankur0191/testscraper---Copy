@@ -658,7 +658,7 @@ export default function IntelDashboardClient({
         onExpandAll={() => setAllSections(true)}
       />
       {globalSearchQuery && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 bg-blue-50/70 px-5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 bg-blue-50/70 px-5 py-2.5">
           <p className="text-xs font-semibold text-blue-900">
             Search results for <span className="font-extrabold">“{globalSearchQuery}”</span>
             <span className="ml-2 text-blue-700">· {filteredIntelligence.length} matching signals in the active date range</span>
