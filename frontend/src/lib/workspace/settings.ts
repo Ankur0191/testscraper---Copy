@@ -1,14 +1,24 @@
 export const WORKSPACE_THEMES = [
-  { id: "executive-light", name: "Executive Light", description: "Premium, calm and presentation-ready.", mode: "light", accent: "#5B46D6", accentSoft: "#EEEAFE", surface: "#FFFFFF", preview: ["#F4F6FB", "#5B46D6", "#E1E6EF"] },
-  { id: "midnight", name: "Midnight Intelligence", description: "Focused dark workspace for long research sessions.", mode: "dark", accent: "#A18BFF", accentSoft: "#282143", surface: "#131D30", preview: ["#0A1020", "#A18BFF", "#2A3A52"] },
-  { id: "blue-horizon", name: "Blue Horizon", description: "Crisp blue enterprise styling with clear data contrast.", mode: "light", accent: "#1769B2", accentSoft: "#E5F1FC", surface: "#FFFFFF", preview: ["#F0F6FC", "#1769B2", "#D8E4F0"] },
-  { id: "editorial", name: "Editorial", description: "Warm, understated and boardroom-friendly.", mode: "light", accent: "#8B6541", accentSoft: "#F3E9DC", surface: "#FFFCF6", preview: ["#F5F1E9", "#8B6541", "#E4DACE"] },
-  { id: "intelligence-glass", name: "Intelligence Glass", description: "Soft translucent surfaces with restrained depth.", mode: "glass", accent: "#555BD6", accentSoft: "#E9EAFE", surface: "rgba(255,255,255,.78)", preview: ["#EDF2FB", "#555BD6", "rgba(148,163,184,.34)"] },
-  { id: "high-contrast", name: "High Contrast", description: "Strong text, borders and status distinction.", mode: "light", accent: "#003DB8", accentSoft: "#E8F0FF", surface: "#FFFFFF", preview: ["#FFFFFF", "#003DB8", "#98A2B3"] },
-  { id: "ocean", name: "Ocean", description: "Clear blue accents with a crisp executive canvas.", mode: "light", accent: "#3478D4", accentSoft: "#EAF3FF", surface: "#FFFFFF", preview: ["#F7FAFF", "#3478D4", "#E2E8F0"] },
-  { id: "sage", name: "Sage", description: "Calm green accents for a measured operating view.", mode: "light", accent: "#39856C", accentSoft: "#E8F5EF", surface: "#FFFFFF", preview: ["#F7FBF8", "#39856C", "#E2EBE5"] },
-  { id: "coral", name: "Coral", description: "Warm terracotta accents for a distinct workspace.", mode: "light", accent: "#C46652", accentSoft: "#FBECE7", surface: "#FFFFFF", preview: ["#FFFAF7", "#C46652", "#EFE2DC"] },
-  { id: "violet", name: "Violet", description: "A restrained purple accent on a cool light canvas.", mode: "light", accent: "#7959B6", accentSoft: "#F0EBFA", surface: "#FFFFFF", preview: ["#FAF9FE", "#7959B6", "#E9E5F0"] },
+  {
+    id: "executive-light",
+    name: "Signal & Evidence",
+    description: "RivalMap's standard light system: precise, calm and information-led.",
+    mode: "light",
+    accent: "#234F9B",
+    accentSoft: "#EAF1FA",
+    surface: "#FFFFFF",
+    preview: ["#F5F7F9", "#234F9B", "#D5DEE7"],
+  },
+  {
+    id: "midnight",
+    name: "Midnight Intelligence",
+    description: "The same RivalMap colour language, calibrated for focused dark work.",
+    mode: "dark",
+    accent: "#477CBF",
+    accentSoft: "#1D3551",
+    surface: "#142338",
+    preview: ["#0C1726", "#477CBF", "#2A3D54"],
+  },
 ] as const;
 
 export type WorkspaceThemeId = (typeof WORKSPACE_THEMES)[number]["id"];
