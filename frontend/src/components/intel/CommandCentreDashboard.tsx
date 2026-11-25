@@ -159,12 +159,12 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
   sparklineValues: number[];
 }) {
   const content = (
-    <div className="relative flex min-h-[112px] flex-col justify-between gap-2 overflow-hidden">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-7 -top-8 h-24 w-24 rounded-full blur-2xl opacity-35" style={{ background: accent }} />
-      <div className="relative flex items-center justify-between gap-2">
+    <div className="relative flex min-h-[88px] flex-col justify-between gap-1.5 overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-7 -top-8 h-20 w-20 rounded-full blur-2xl opacity-30" style={{ background: accent }} />
+      <div className="relative flex min-w-0 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] border" style={{ color: accent, borderColor: `color-mix(in srgb, ${accent} 26%, var(--border))`, background: `color-mix(in srgb, ${accent} 11%, var(--surface))` }}>
-            <Icon className="h-4 w-4" strokeWidth={2.2} />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[10px] border" style={{ color: accent, borderColor: `color-mix(in srgb, ${accent} 26%, var(--border))`, background: `color-mix(in srgb, ${accent} 11%, var(--surface))` }}>
+            <Icon className="h-3.5 w-3.5" strokeWidth={2.2} />
           </span>
           <p className="truncate text-[10px] font-extrabold tracking-tight text-[var(--text-secondary)]">{label}</p>
         </div>
@@ -175,20 +175,17 @@ function MetricCard({ label, value, detail, icon: Icon, onClick, accent, trendLa
           </span>
         )}
       </div>
-      <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3">
+      <div className="relative grid grid-cols-[minmax(72px,.72fr)_minmax(0,1.28fr)] items-center gap-3">
+        <p className="font-display text-[26px] font-black leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)]">{value}</p>
         <div className="min-w-0">
-          <p className="font-display text-[25px] font-black leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)]">{value}</p>
-          <p className="mt-1 max-w-[170px] truncate text-[8px] leading-relaxed text-[var(--text-muted)]">{detail}</p>
-        </div>
-        <div className="min-w-0 pb-0.5">
           <MiniSparkline values={sparklineValues} color={accent} label={`${label} daily activity over the last 30 days`} />
-          <p className="mt-0.5 text-right text-[7px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">30D activity</p>
         </div>
       </div>
+      <p className="relative truncate text-[8px] leading-relaxed text-[var(--text-muted)]">{detail}</p>
     </div>
   );
 
-  const className = "group relative min-w-0 overflow-hidden rounded-[17px] border border-[var(--border)] border-t-[3px] bg-[var(--surface)] px-3 py-2.5 shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+  const className = "group relative min-w-0 overflow-hidden rounded-[16px] border border-[var(--border)] border-t-[3px] bg-[var(--surface)] px-3 py-2 shadow-[var(--card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
   return onClick ? (
     <button type="button" onClick={onClick} className={className} style={{ borderTopColor: accent }}>{content}</button>
   ) : (
@@ -528,7 +525,7 @@ export default function CommandCentreDashboard({
   const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
   const lastUpdatedLabel = formatRefreshTime(lastRefreshedAt);
 
-  const periodLabelShort = (filters.time || "Last 90 Days").replace("Last ", "");
+  const periodLabelShort = (filters.time || "Last 7 Days").replace("Last ", "");
   const topRecentSignals = recentSignals.slice(0, 4);
 
   return (
@@ -543,7 +540,8 @@ export default function CommandCentreDashboard({
             <h1 className="mt-1 font-display text-[clamp(24px,2.3vw,34px)] font-black leading-[1.05] tracking-[-0.05em] text-[var(--text-primary)]">
               The Advantage of <span className="text-[var(--accent)]">Knowing More</span>
             </h1>
-            <p className="mt-1 text-[11px] text-[var(--text-secondary)]">What changed, why it matters, and where to act next.</p>\n            <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[9px] font-extrabold text-[var(--accent-strong)]">Intelligence briefing for <span className="font-black">{primaryCompany?.name || "your primary company"}</span></p>
+            <p className="mt-1 text-[11px] text-[var(--text-secondary)]">What changed, why it matters, and where to act next.</p>
+            <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[9px] font-extrabold text-[var(--accent-strong)]">Intelligence briefing for <span className="font-black">{primaryCompany?.name || "your primary company"}</span></p>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1">
@@ -552,8 +550,8 @@ export default function CommandCentreDashboard({
                   key={time}
                   type="button"
                   onClick={() => onTimeFilterChange(time)}
-                  aria-pressed={(filters.time || "Last 90 Days") === time}
-                  className={`rounded-lg px-2.5 py-1.5 text-[9px] font-extrabold transition ${(filters.time || "Last 90 Days") === time ? "bg-[var(--accent)] text-white shadow-sm" : "text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--text-primary)]"}`}
+                  aria-pressed={(filters.time || "Last 7 Days") === time}
+                  className={`rounded-lg px-2.5 py-1.5 text-[9px] font-extrabold transition ${(filters.time || "Last 7 Days") === time ? "bg-[var(--accent)] text-white shadow-sm" : "text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--text-primary)]"}`}
                 >
                   {time === "Custom" ? "Custom" : time.replace("Last ", "")}
                 </button>
