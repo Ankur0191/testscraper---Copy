@@ -145,7 +145,7 @@ function StatCard({
   tone: "violet" | "teal" | "blue" | "amber";
 }) {
   const tones = {
-    violet: "bg-violet-50 text-violet-700",
+    violet: "bg-blue-50 text-blue-700",
     teal: "bg-teal-50 text-teal-700",
     blue: "bg-sky-50 text-sky-700",
     amber: "bg-amber-50 text-amber-700",
@@ -206,7 +206,7 @@ function PillarCard({
       type="button"
       onClick={onClick}
       className={`group rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${
-        active ? "border-violet-300 bg-violet-50/60 shadow-sm ring-1 ring-violet-200" : "border-slate-200 bg-white hover:border-slate-300"
+        active ? "border-blue-300 bg-blue-50/60 shadow-sm ring-1 ring-blue-200" : "border-slate-200 bg-white hover:border-slate-300"
       }`}
     >
       <div className="flex items-center justify-between gap-3">
@@ -223,13 +223,13 @@ function HelpStrip() {
   return (
     <details className="group rounded-xl border border-slate-200 bg-white">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[11px] font-bold text-slate-600">
-        <Sparkles className="h-4 w-4 text-violet-500" />
+        <Sparkles className="h-4 w-4 text-blue-500" />
         How to read this terminal
         <ChevronDown className="ml-auto h-4 w-4 transition-transform group-open:rotate-180" />
       </summary>
       <div className="grid gap-3 border-t border-slate-100 p-4 md:grid-cols-3">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-violet-700">Digital</p>
+          <p className="text-[10px] font-black uppercase tracking-wider text-blue-700">Digital</p>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-600">Observed website technologies, hosting, analytics, frameworks, versions and changes on the company’s monitored domains.</p>
         </div>
         <div>
@@ -288,9 +288,9 @@ function DigitalInventory({
                 ? sortedDetections.reduce((sum, item) => sum + item.confidence, 0) / sortedDetections.length
                 : 0;
               return (
-                <tr key={record.asset.id} className="group border-b border-slate-100 last:border-0 hover:bg-violet-50/20">
+                <tr key={record.asset.id} className="group border-b border-slate-100 last:border-0 hover:bg-blue-50/20">
                   <td className="px-4 py-3 align-top">
-                    <button type="button" onClick={() => onOpenCompany(record.companyId)} className="block text-left text-[11px] font-extrabold text-slate-800 hover:text-violet-700">
+                    <button type="button" onClick={() => onOpenCompany(record.companyId)} className="block text-left text-[11px] font-extrabold text-slate-800 hover:text-blue-700">
                       {record.companyName}
                     </button>
                     <span className="mt-0.5 block text-[10px] text-slate-400">{record.companyDomain || "Domain unavailable"}</span>
@@ -298,7 +298,7 @@ function DigitalInventory({
                   <td className="px-4 py-3 align-top">
                     <details className="min-w-[170px]">
                       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-bold text-slate-800">
-                        <Globe2 className="h-3.5 w-3.5 shrink-0 text-violet-500" />
+                        <Globe2 className="h-3.5 w-3.5 shrink-0 text-blue-500" />
                         <span className="break-all">{record.asset.hostname}</span>
                         <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" />
                       </summary>
@@ -308,7 +308,7 @@ function DigitalInventory({
                         <p><strong>First seen:</strong> {formatDate(record.asset.first_seen_at)}</p>
                         <p><strong>Last seen:</strong> {formatDate(record.asset.last_seen_at)}</p>
                         <p><strong>Reachable:</strong> {record.reachable === null ? "Unknown" : record.reachable ? "Yes" : "No"}</p>
-                        <button type="button" onClick={() => onOpenCompany(record.companyId)} className="mt-2 inline-flex items-center gap-1 font-extrabold text-violet-700">Open company profile <ArrowUpRight className="h-3 w-3" /></button>
+                        <button type="button" onClick={() => onOpenCompany(record.companyId)} className="mt-2 inline-flex items-center gap-1 font-extrabold text-blue-700">Open company profile <ArrowUpRight className="h-3 w-3" /></button>
                       </div>
                     </details>
                   </td>
@@ -316,13 +316,13 @@ function DigitalInventory({
                     {sortedDetections.length ? (
                       <div className="flex max-w-[330px] flex-wrap gap-1.5">
                         {sortedDetections.slice(0, 3).map((detection) => (
-                          <span key={detection.id} title={`${detection.category} · ${detection.vendor || "Unknown vendor"}`} className="rounded-md border border-violet-100 bg-violet-50/70 px-2 py-1 text-[9px] font-bold text-violet-800">
+                          <span key={detection.id} title={`${detection.category} · ${detection.vendor || "Unknown vendor"}`} className="rounded-md border border-blue-100 bg-blue-50/70 px-2 py-1 text-[9px] font-bold text-blue-800">
                             {detection.technology}{detection.version ? ` ${detection.version}` : ""}
                           </span>
                         ))}
                         {sortedDetections.length > 3 && <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-bold text-slate-600">+{sortedDetections.length - 3} more</span>}
                         <details className="w-full">
-                          <summary className="mt-1 cursor-pointer text-[9px] font-extrabold text-violet-700">View full stack ({sortedDetections.length})</summary>
+                          <summary className="mt-1 cursor-pointer text-[9px] font-extrabold text-blue-700">View full stack ({sortedDetections.length})</summary>
                           <div className="mt-2 space-y-1.5 rounded-lg border border-slate-100 bg-slate-50 p-2.5">
                             {sortedDetections.map((detection) => (
                               <div key={detection.id} className="flex flex-wrap items-start justify-between gap-2 text-[10px]">
@@ -406,7 +406,7 @@ function IntelligenceRegister({
                   <p className="mt-1 text-[10px] leading-relaxed text-slate-500">{record.summary}</p>
                   {record.detail && <p className="mt-1 text-[9px] leading-relaxed text-slate-400">{record.detail}</p>}
                   {(record.sourceUrl || record.sourceTitle) && (
-                    <a href={record.sourceUrl || "#"} target={record.sourceUrl ? "_blank" : undefined} rel={record.sourceUrl ? "noreferrer" : undefined} className="mt-1.5 inline-flex items-center gap-1 text-[9px] font-extrabold text-violet-700 hover:text-violet-900">
+                    <a href={record.sourceUrl || "#"} target={record.sourceUrl ? "_blank" : undefined} rel={record.sourceUrl ? "noreferrer" : undefined} className="mt-1.5 inline-flex items-center gap-1 text-[9px] font-extrabold text-blue-700 hover:text-blue-900">
                       {record.sourceTitle || "Open source"} {record.sourceUrl && <ArrowUpRight className="h-3 w-3" />}
                     </a>
                   )}
@@ -715,14 +715,14 @@ export default function TechnologyTerminal() {
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4">
           <div>
             <div className="mb-2 flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.18em] text-slate-400">
-              <TerminalSquare className="h-3.5 w-3.5 text-violet-500" /> Market intelligence / competitive monitoring
+              <TerminalSquare className="h-3.5 w-3.5 text-blue-500" /> Market intelligence / competitive monitoring
             </div>
             <h1 className="text-[24px] font-black tracking-tight text-slate-950 sm:text-[28px]">Competitive Intelligence Terminal</h1>
             <p className="mt-1 max-w-3xl text-[12px] leading-relaxed text-slate-500">One evidence-led view of competitors’ digital footprint, industrial capacity and operational signals.</p>
           </div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-[9px] font-black uppercase tracking-wider text-slate-600"><ShieldCheck className="h-3.5 w-3.5" /> Workspace-scoped</span>
-            <button type="button" onClick={() => void load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-extrabold text-slate-600 shadow-sm transition-colors hover:border-violet-200 hover:text-violet-700 disabled:opacity-60">
+            <button type="button" onClick={() => void load(true)} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] font-extrabold text-slate-600 shadow-sm transition-colors hover:border-blue-200 hover:text-blue-700 disabled:opacity-60">
               {refreshing ? <RivalMapLoader variant="inline" title="Refreshing technology intelligence" /> : <RefreshCw className="h-3.5 w-3.5" />} Refresh data
             </button>
           </div>
@@ -746,7 +746,7 @@ export default function TechnologyTerminal() {
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <PillarCard active={pillar === "overview"} label="Overview" descriptor="Company coverage, signal flow and key definitions" count={findings.length.toLocaleString() + " findings"} icon={Gauge} tone="bg-slate-100 text-slate-700" onClick={() => setPillar("overview")} />
-          <PillarCard active={pillar === "digital"} label="Digital intelligence" descriptor="Observed web stack, vendors, versions and changes" count={assets.length.toLocaleString() + " assets"} icon={Cpu} tone="bg-violet-50 text-violet-700" onClick={() => setPillar("digital")} />
+          <PillarCard active={pillar === "digital"} label="Digital intelligence" descriptor="Observed web stack, vendors, versions and changes" count={assets.length.toLocaleString() + " assets"} icon={Cpu} tone="bg-blue-50 text-blue-700" onClick={() => setPillar("digital")} />
           <PillarCard active={pillar === "industrial"} label="Industrial intelligence" descriptor="Facilities, labs, equipment and capabilities" count={(facilities.length + equipment.length).toLocaleString() + " records"} icon={Factory} tone="bg-amber-50 text-amber-700" onClick={() => setPillar("industrial")} />
           <PillarCard active={pillar === "operational"} label="Operational intelligence" descriptor="Operating-model findings with source and evidence state" count={findings.filter((finding) => finding.pillar === "operational").length.toLocaleString() + " signals"} icon={Workflow} tone="bg-sky-50 text-sky-700" onClick={() => setPillar("operational")} />
         </div>
@@ -769,7 +769,7 @@ export default function TechnologyTerminal() {
         {pillar === "overview" && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div><p className="text-[10px] font-black uppercase tracking-[0.15em] text-violet-600">Executive coverage</p><h2 className="mt-1 text-[17px] font-black tracking-tight text-slate-900">Company intelligence matrix</h2><p className="mt-1 text-[11px] text-slate-500">Select a company to open its Digital asset profile. Counts represent records currently stored in Supabase.</p></div>
+              <div><p className="text-[10px] font-black uppercase tracking-[0.15em] text-blue-600">Executive coverage</p><h2 className="mt-1 text-[17px] font-black tracking-tight text-slate-900">Company intelligence matrix</h2><p className="mt-1 text-[11px] text-slate-500">Select a company to open its Digital asset profile. Counts represent records currently stored in Supabase.</p></div>
               <span className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-500">{coverage.length} companies mapped</span>
             </div>
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -778,15 +778,15 @@ export default function TechnologyTerminal() {
                   <thead><tr className="border-b border-slate-100 bg-slate-50/80">{["Company", "Digital assets", "Stack breadth", "Facilities", "Equipment", "Findings", "Latest digital observation", ""].map((label) => <th key={label} className="whitespace-nowrap px-4 py-3 text-[9px] font-black uppercase tracking-[0.12em] text-slate-400">{label}</th>)}</tr></thead>
                   <tbody>
                     {coverage.map((row) => (
-                      <tr key={row.company.id} className="border-b border-slate-100 last:border-0 hover:bg-violet-50/20">
+                      <tr key={row.company.id} className="border-b border-slate-100 last:border-0 hover:bg-blue-50/20">
                         <td className="px-4 py-3"><p className="text-[11px] font-extrabold text-slate-800">{row.company.name}</p><p className="mt-0.5 text-[10px] text-slate-400">{row.company.domain}</p></td>
                         <td className="px-4 py-3"><p className="text-[12px] font-black tabular-nums text-slate-800">{row.assetCount.toLocaleString()}</p><p className="text-[9px] text-slate-400">{row.activeAssets.toLocaleString()} active</p></td>
-                        <td className="px-4 py-3"><span className="text-[12px] font-black tabular-nums text-violet-700">{row.technologyCount}</span><p className="text-[9px] text-slate-400">{row.assetsWithDetections} assets with detections</p></td>
+                        <td className="px-4 py-3"><span className="text-[12px] font-black tabular-nums text-blue-700">{row.technologyCount}</span><p className="text-[9px] text-slate-400">{row.assetsWithDetections} assets with detections</p></td>
                         <td className="px-4 py-3 text-[12px] font-bold tabular-nums text-slate-700">{row.facilityCount}</td>
                         <td className="px-4 py-3 text-[12px] font-bold tabular-nums text-slate-700">{row.equipmentCount}</td>
                         <td className="px-4 py-3 text-[12px] font-bold tabular-nums text-slate-700">{row.findingCount}</td>
                         <td className="whitespace-nowrap px-4 py-3 text-[10px] text-slate-500">{formatDateTime(row.latestObservation)}</td>
-                        <td className="px-4 py-3"><button type="button" onClick={() => chooseCompany(row.company.id)} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-extrabold text-slate-600 hover:border-violet-200 hover:text-violet-700">Open company <ArrowUpRight className="h-3 w-3" /></button></td>
+                        <td className="px-4 py-3"><button type="button" onClick={() => chooseCompany(row.company.id)} className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-extrabold text-slate-600 hover:border-blue-200 hover:text-blue-700">Open company <ArrowUpRight className="h-3 w-3" /></button></td>
                       </tr>
                     ))}
                     {coverage.length === 0 && <tr><td colSpan={8} className="px-4 py-10 text-center text-[11px] text-slate-400">No competitors are configured for this workspace.</td></tr>}
@@ -795,7 +795,7 @@ export default function TechnologyTerminal() {
               </div>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
-              <div className="rounded-2xl border border-violet-100 bg-white p-4"><div className="flex items-center gap-2 text-violet-700"><Cpu className="h-4 w-4" /><h3 className="text-[11px] font-extrabold">Digital: what technology do they use?</h3></div><p className="mt-2 text-[10px] leading-relaxed text-slate-500">Compare monitored domains, detected vendor stack, confidence, asset reachability and changes over time. Use it to spot technology adoption or changes in their web estate.</p><button type="button" onClick={() => setPillar("digital")} className="mt-3 inline-flex items-center gap-1 text-[10px] font-extrabold text-violet-700">Explore Digital <ArrowUpRight className="h-3 w-3" /></button></div>
+              <div className="rounded-2xl border border-blue-100 bg-white p-4"><div className="flex items-center gap-2 text-blue-700"><Cpu className="h-4 w-4" /><h3 className="text-[11px] font-extrabold">Digital: what technology do they use?</h3></div><p className="mt-2 text-[10px] leading-relaxed text-slate-500">Compare monitored domains, detected vendor stack, confidence, asset reachability and changes over time. Use it to spot technology adoption or changes in their web estate.</p><button type="button" onClick={() => setPillar("digital")} className="mt-3 inline-flex items-center gap-1 text-[10px] font-extrabold text-blue-700">Explore Digital <ArrowUpRight className="h-3 w-3" /></button></div>
               <div className="rounded-2xl border border-amber-100 bg-white p-4"><div className="flex items-center gap-2 text-amber-700"><Factory className="h-4 w-4" /><h3 className="text-[11px] font-extrabold">Industrial: what can they operate?</h3></div><p className="mt-2 text-[10px] leading-relaxed text-slate-500">Compare candidate and supported facilities, labs, equipment types, manufacturers and source evidence. Validate candidates before treating them as owned or operated assets.</p><button type="button" onClick={() => setPillar("industrial")} className="mt-3 inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-700">Explore Industrial <ArrowUpRight className="h-3 w-3" /></button></div>
               <div className="rounded-2xl border border-sky-100 bg-white p-4"><div className="flex items-center gap-2 text-sky-700"><Workflow className="h-4 w-4" /><h3 className="text-[11px] font-extrabold">Operational: how do they work?</h3></div><p className="mt-2 text-[10px] leading-relaxed text-slate-500">Review the current operating-model signals and their source, confidence and evidence state. Sparse data is shown explicitly instead of silently blending it into another pillar.</p><button type="button" onClick={() => setPillar("operational")} className="mt-3 inline-flex items-center gap-1 text-[10px] font-extrabold text-sky-700">Explore Operational <ArrowUpRight className="h-3 w-3" /></button></div>
             </div>
@@ -806,7 +806,7 @@ export default function TechnologyTerminal() {
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.15em] text-violet-600">{pillar} intelligence / search and screening</p>
+                <p className="text-[10px] font-black uppercase tracking-[0.15em] text-blue-600">{pillar} intelligence / search and screening</p>
                 <h2 className="mt-1 text-[17px] font-black tracking-tight text-slate-900">{pillar === "digital" ? "Digital footprint register" : pillar === "industrial" ? "Industrial capability register" : "Operational signal register"}</h2>
                 <p className="mt-1 max-w-3xl text-[11px] text-slate-500">{pillar === "digital" ? "Every monitored asset is associated with its competitor; expand an asset to inspect the latest detected technologies." : pillar === "industrial" ? "Facilities and equipment are separated into their own evidence-backed inventories, with candidate vs supported status preserved." : "Operational findings are not mixed into Digital or Industrial. Source, confidence and inferred/observed status remain visible."}</p>
               </div>
@@ -814,23 +814,23 @@ export default function TechnologyTerminal() {
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-              <div className="mb-3 flex items-center gap-2 px-1"><SlidersHorizontal className="h-4 w-4 text-violet-600" /><span className="text-[11px] font-extrabold text-slate-700">Screen & filter</span><span className="text-[10px] text-slate-400">Filters apply to the active pillar</span></div>
+              <div className="mb-3 flex items-center gap-2 px-1"><SlidersHorizontal className="h-4 w-4 text-blue-600" /><span className="text-[11px] font-extrabold text-slate-700">Screen & filter</span><span className="text-[10px] text-slate-400">Filters apply to the active pillar</span></div>
               <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-6">
                 <label className="relative md:col-span-2 xl:col-span-2">
                   <span className="sr-only">Search intelligence</span>
                   <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search companies, domains, items, vendors…" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-[11px] text-slate-800 outline-none transition focus:border-violet-300 focus:bg-white focus:ring-2 focus:ring-violet-100" />
+                  <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search companies, domains, items, vendors…" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-[11px] text-slate-800 outline-none transition focus:border-blue-300 focus:bg-white focus:ring-2 focus:ring-blue-100" />
                 </label>
                 <label>
                   <span className="sr-only">Filter by company</span>
-                  <select value={companyFilter} onChange={(event) => { setCompanyFilter(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-violet-300">
+                  <select value={companyFilter} onChange={(event) => { setCompanyFilter(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-blue-300">
                     <option value="all">All companies</option>
                     {competitors.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
                   </select>
                 </label>
                 <label>
                   <span className="sr-only">Filter by category</span>
-                  <select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-violet-300">
+                  <select value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-blue-300">
                     <option value="all">All categories</option>
                     {currentCategories.map((category) => <option key={category} value={category}>{category.replaceAll("_", " ")}</option>)}
                   </select>
@@ -838,7 +838,7 @@ export default function TechnologyTerminal() {
                 {pillar === "digital" ? (
                   <label>
                     <span className="sr-only">Filter by vendor</span>
-                    <select value={vendorFilter} onChange={(event) => { setVendorFilter(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-violet-300">
+                    <select value={vendorFilter} onChange={(event) => { setVendorFilter(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-blue-300">
                       <option value="all">All vendors</option>
                       {allVendors.map((vendor) => <option key={vendor} value={vendor}>{vendor}</option>)}
                     </select>
@@ -846,7 +846,7 @@ export default function TechnologyTerminal() {
                 ) : (
                   <label>
                     <span className="sr-only">Filter by evidence status</span>
-                    <select value={reviewStatusFilter} onChange={(event) => { setReviewStatusFilter(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-violet-300">
+                    <select value={reviewStatusFilter} onChange={(event) => { setReviewStatusFilter(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-blue-300">
                       <option value="all">All evidence states</option>
                       {currentStatuses.map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}
                     </select>
@@ -854,25 +854,25 @@ export default function TechnologyTerminal() {
                 )}
                 <label>
                   <span className="sr-only">Filter by confidence</span>
-                  <select value={confidenceFilter} onChange={(event) => { setConfidenceFilter(event.target.value as ConfidenceFilter); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-violet-300">
+                  <select value={confidenceFilter} onChange={(event) => { setConfidenceFilter(event.target.value as ConfidenceFilter); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-blue-300">
                     <option value="all">Any confidence</option><option value="high">High ≥80%</option><option value="medium">Medium 50–79%</option><option value="low">Low &lt;50%</option>
                   </select>
                 </label>
                 <label>
                   <span className="sr-only">Sort intelligence</span>
-                  <select value={sortBy} onChange={(event) => { setSortBy(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-violet-300">
+                  <select value={sortBy} onChange={(event) => { setSortBy(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-blue-300">
                     <option value="company">Sort: Company</option><option value="latest">Sort: Latest</option><option value="confidence">Sort: Confidence</option>
                   </select>
                 </label>
                 {pillar === "digital" && (
                   <label>
                     <span className="sr-only">Filter asset state</span>
-                    <select value={assetStatusFilter} onChange={(event) => { setAssetStatusFilter(event.target.value as AssetStatusFilter); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-violet-300">
+                    <select value={assetStatusFilter} onChange={(event) => { setAssetStatusFilter(event.target.value as AssetStatusFilter); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-700 outline-none focus:border-blue-300">
                       <option value="all">Active & inactive</option><option value="active">Active only</option><option value="inactive">Inactive only</option>
                     </select>
                   </label>
                 )}
-                <button type="button" onClick={() => { setSearch(""); setCompanyFilter("all"); setCategoryFilter("all"); setVendorFilter("all"); setConfidenceFilter("all"); setAssetStatusFilter("all"); setReviewStatusFilter("all"); setSortBy("company"); setPage(1); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2.5 text-[10px] font-extrabold text-slate-500 hover:border-violet-200 hover:text-violet-700"><ArrowDownWideNarrow className="h-3.5 w-3.5" /> Reset filters</button>
+                <button type="button" onClick={() => { setSearch(""); setCompanyFilter("all"); setCategoryFilter("all"); setVendorFilter("all"); setConfidenceFilter("all"); setAssetStatusFilter("all"); setReviewStatusFilter("all"); setSortBy("company"); setPage(1); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2.5 text-[10px] font-extrabold text-slate-500 hover:border-blue-200 hover:text-blue-700"><ArrowDownWideNarrow className="h-3.5 w-3.5" /> Reset filters</button>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                 <p className="text-[10px] text-slate-400">{pillar === "digital" ? filteredDigitalAssets.length.toLocaleString() + " matching assets · " + currentCategories.length + " categories" : industrialRecords.length.toLocaleString() + " matching records"}</p>
@@ -898,10 +898,10 @@ export default function TechnologyTerminal() {
               <>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   {coverage.slice(0, 8).map((row) => (
-                    <button key={row.company.id} type="button" onClick={() => setCompanyFilter(companyFilter === row.company.id ? "all" : row.company.id)} className={`rounded-xl border p-3 text-left transition-colors ${companyFilter === row.company.id ? "border-violet-300 bg-violet-50" : "border-slate-200 bg-white hover:border-violet-200"}`}>
+                    <button key={row.company.id} type="button" onClick={() => setCompanyFilter(companyFilter === row.company.id ? "all" : row.company.id)} className={`rounded-xl border p-3 text-left transition-colors ${companyFilter === row.company.id ? "border-blue-300 bg-blue-50" : "border-slate-200 bg-white hover:border-blue-200"}`}>
                       <span className="block truncate text-[11px] font-extrabold text-slate-800">{row.company.name}</span>
                       <span className="mt-1 block text-[10px] text-slate-400">{row.assetCount} assets · {row.technologyCount} technologies</span>
-                      <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-violet-500" style={{ width: assets.length ? `${Math.min(100, row.assetCount / assets.length * 100)}%` : "0%" }} /></span>
+                      <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-blue-500" style={{ width: assets.length ? `${Math.min(100, row.assetCount / assets.length * 100)}%` : "0%" }} /></span>
                     </button>
                   ))}
                 </div>
