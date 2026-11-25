@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Activity, ArrowUpRight, BarChart3, Globe2, PieChart } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { Activity, ArrowUpRight, BarChart3, Globe2, Maximize2, PieChart, X } from "lucide-react";
 import type { IntelligenceSignal } from "@/lib/types";
 import { normalizeSearchText, parseSignalDate } from "@/lib/intelligence/normalization";
 
@@ -44,6 +45,67 @@ function PanelHeader({ eyebrow, title, detail, action }: {
       </div>
       {action}
     </div>
+  );
+}
+
+function ChartModal({ open, onClose, title, subtitle, insight, children }: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle: string;
+  insight: string;
+  children: React.ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[3100] flex items-center justify-center bg-slate-950/75 p-2 backdrop-blur-md sm:p-4"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="flex h-[min(96vh,980px)] w-full max-w-[1500px] flex-col overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] shadow-[0_30px_100px_rgba(0,0,0,.5)]"
+      >
+        <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4 sm:px-7">
+          <div className="min-w-0">
+            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">RivalMap analytics · Expanded view</p>
+            <h2 className="mt-1 truncate text-[18px] font-black tracking-tight sm:text-[21px]">{title}</h2>
+            <p className="mt-1 text-[10px] text-[var(--text-secondary)]">{subtitle}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close expanded chart" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]">
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
+          {children}
+          <div className="mt-6 rounded-[18px] border border-[var(--accent)]/15 bg-[var(--accent-soft)] px-4 py-4 sm:px-5">
+            <p className="text-[9px] font-black uppercase tracking-[0.15em] text-[var(--accent)]">What this shows</p>
+            <p className="mt-2 max-w-5xl text-[11px] leading-[1.8] text-[var(--text-primary)] sm:text-[12px]">{insight}</p>
+          </div>
+        </div>
+        <footer className="flex items-center justify-between gap-3 border-t border-[var(--border)] px-5 py-3 text-[8px] text-[var(--text-muted)] sm:px-7">
+          <span>Based on current workspace records and filters</span>
+          <span>Press Esc to close</span>
+        </footer>
+      </section>
+    </div>,
+    document.body
   );
 }
 
@@ -99,6 +161,8 @@ function SignalActivityChart({
   onOpenExplorer: () => void;
 }) {
   const [visibleSeries, setVisibleSeries] = useState<TrendKey[]>(["signals", "moves", "opportunities", "risks"]);
+  const [expanded, setExpanded] = useState(false);
+  const closeExpanded = () => setExpanded(false);
 
   const buckets = useMemo(() => {
     const today = new Date();
@@ -163,6 +227,11 @@ function SignalActivityChart({
     series.key,
     buckets.reduce((sum, bucket) => sum + bucket[series.key], 0),
   ])) as Record<TrendKey, number>;
+  const peak = buckets.reduce((best, bucket) => bucket.signals > best.signals ? bucket : best, buckets[0] || { signals: 0, label: "—" });
+  const firstHalf = buckets.slice(0, 15).reduce((sum, bucket) => sum + bucket.signals, 0);
+  const secondHalf = buckets.slice(15).reduce((sum, bucket) => sum + bucket.signals, 0);
+  const change = firstHalf > 0 ? Math.round(((secondHalf - firstHalf) / firstHalf) * 100) : null;
+  const insight = `Over the last 30 days, ${totals.signals.toLocaleString()} matching signals were recorded. The highest single-day volume was ${peak.signals.toLocaleString()} on ${peak.label}. Of the total, ${totals.moves.toLocaleString()} records matched competitor-movement terms, ${totals.opportunities.toLocaleString()} matched opportunity terms and ${totals.risks.toLocaleString()} matched risk terms. ${change === null ? "There is not enough activity in the first half of the period to calculate a reliable half-to-half change." : `Signal volume in the second 15-day period was ${Math.abs(change)}% ${change >= 0 ? "higher" : "lower"} than the first 15 days.`} These classifications are tag/keyword indicators, not AI-generated scores.`;
 
   const toggleSeries = (key: TrendKey) => {
     setVisibleSeries((current) => current.includes(key)
@@ -170,83 +239,99 @@ function SignalActivityChart({
       : [...current, key]);
   };
 
-  return (
-    <section className="relative overflow-hidden rounded-[19px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--card-shadow)] sm:p-4">
-      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[var(--accent-soft)] opacity-55 blur-3xl" />
-      <div className="relative">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <PanelHeader eyebrow="Market movement · 30 days" title="Intelligence activity" detail="Daily signal volume across four executive indicators." action={<span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-[8px] font-bold text-[var(--text-secondary)]">1M · Daily</span>} />
-          <button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-1 text-[9px] font-extrabold text-[var(--accent)] hover:underline">Explore <ArrowUpRight className="h-3 w-3" /></button>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {TREND_SERIES.map((series) => {
-            const selected = visibleSeries.includes(series.key);
-            return (
-              <button
-                key={series.key}
-                type="button"
-                onClick={() => toggleSeries(series.key)}
-                aria-pressed={selected}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[8px] font-bold transition ${selected ? "border-[var(--border-strong)] bg-[var(--surface-muted)] text-[var(--text-primary)]" : "border-transparent bg-transparent text-[var(--text-muted)] opacity-60"}`}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ background: series.color, opacity: selected ? 1 : .35 }} />
-                {series.label}
-                <span className="tabular-nums text-[var(--text-muted)]">{totals[series.key]}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {hasData && active.length > 0 ? (
-          <svg viewBox="0 0 820 260" role="img" aria-label="Rolling 30-day daily intelligence chart with selectable lines for total signals, competitor moves, opportunities and risks" className="mt-1 h-[190px] w-full overflow-visible sm:h-[210px]">
-            <defs>
-              {TREND_SERIES.map((series) => (
-                <linearGradient key={series.key} id={`rm-line-fill-${series.key}`} x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor={series.color} stopOpacity=".20" />
-                  <stop offset="100%" stopColor={series.color} stopOpacity="0" />
-                </linearGradient>
-              ))}
-            </defs>
-            {[0, 1, 2, 3, 4].map((tick) => {
-              const y = yBottom - (tick / 4) * chartHeight;
-              const value = Math.round((tick / 4) * yMax);
-              return (
-                <g key={tick}>
-                  <line x1={xStart} x2={xEnd} y1={y} y2={y} stroke="var(--border)" strokeDasharray="3 6" />
-                  <text x="36" y={y + 3} textAnchor="end" fill="var(--text-muted)" fontSize="9">{value}</text>
-                </g>
-              );
-            })}
-            {active.map((series) => {
-              const points = pointsBySeries[series.key] || [];
-              return (
-                <g key={series.key}>
-                  <path d={smoothLine(points)} fill="none" stroke={series.color} strokeWidth={series.key === "signals" ? 3.2 : 2.5} strokeLinecap="round" strokeLinejoin="round" opacity=".96" />
-                  {points.filter((_, index) => index % 5 === 0 || index === 29).map((point, index) => (
-                    <circle key={index} cx={point.x} cy={point.y} r="3.2" fill="var(--surface)" stroke={series.color} strokeWidth="2">
-                      <title>{series.label}: {point.value} on {point.date}</title>
-                    </circle>
-                  ))}
-                </g>
-              );
-            })}
-            {[0, 7, 14, 21, 29].map((index) => (
-              <text key={index} x={xStart + (index * (xEnd - xStart)) / 29} y="244" textAnchor="middle" fill="var(--text-muted)" fontSize="9" fontWeight="600">{buckets[index].label}</text>
+  const chartGraphic = hasData && active.length > 0 ? (
+    <svg
+      viewBox="0 0 820 260"
+      role="img"
+      aria-label="Rolling 30-day daily intelligence chart with selectable lines for total signals, competitor moves, opportunities and risks. Click to expand."
+      onClick={() => setExpanded(true)}
+      className={`mt-1 w-full cursor-zoom-in overflow-visible ${expanded ? "h-[min(58vh,560px)]" : "h-[220px] sm:h-[250px]"}`}
+    >
+      <title>Click to expand the 30-day intelligence activity chart</title>
+      <defs>
+        {TREND_SERIES.map((series) => (
+          <linearGradient key={series.key} id={`rm-line-fill-${series.key}`} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor={series.color} stopOpacity=".20" />
+            <stop offset="100%" stopColor={series.color} stopOpacity="0" />
+          </linearGradient>
+        ))}
+      </defs>
+      {[0, 1, 2, 3, 4].map((tick) => {
+        const y = yBottom - (tick / 4) * chartHeight;
+        const value = Math.round((tick / 4) * yMax);
+        return (
+          <g key={tick}>
+            <line x1={xStart} x2={xEnd} y1={y} y2={y} stroke="var(--border)" strokeDasharray="3 6" />
+            <text x="36" y={y + 3} textAnchor="end" fill="var(--text-muted)" fontSize="9">{value}</text>
+          </g>
+        );
+      })}
+      {active.map((series) => {
+        const points = pointsBySeries[series.key] || [];
+        return (
+          <g key={series.key}>
+            <path d={smoothLine(points)} fill="none" stroke={series.color} strokeWidth={series.key === "signals" ? 3.5 : 2.8} strokeLinecap="round" strokeLinejoin="round" opacity=".96" />
+            {points.filter((_, index) => index % 5 === 0 || index === 29).map((point, index) => (
+              <circle key={index} cx={point.x} cy={point.y} r={expanded ? "4.2" : "3.2"} fill="var(--surface)" stroke={series.color} strokeWidth="2">
+                <title>{series.label}: {point.value} on {point.date}</title>
+              </circle>
             ))}
-          </svg>
-        ) : (
-          <div className="mt-3 flex h-[190px] items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] text-center">
-            <div><Activity className="mx-auto h-6 w-6 text-[var(--text-muted)]" /><p className="mt-2 text-[11px] font-bold text-[var(--text-primary)]">{hasData ? "Select at least one indicator" : "No signals in the last 30 days"}</p><p className="mt-1 text-[9px] text-[var(--text-secondary)]">The chart follows the current search and facet filters.</p></div>
-          </div>
-        )}
+          </g>
+        );
+      })}
+      {[0, 7, 14, 21, 29].map((index) => (
+        <text key={index} x={xStart + (index * (xEnd - xStart)) / 29} y="244" textAnchor="middle" fill="var(--text-muted)" fontSize="9" fontWeight="600">{buckets[index].label}</text>
+      ))}
+    </svg>
+  ) : (
+    <div className="mt-3 flex h-[220px] items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] text-center">
+      <div><Activity className="mx-auto h-6 w-6 text-[var(--text-muted)]" /><p className="mt-2 text-[11px] font-bold text-[var(--text-primary)]">{hasData ? "Select at least one indicator" : "No signals in the last 30 days"}</p><p className="mt-1 text-[9px] text-[var(--text-secondary)]">The chart follows the current search and facet filters.</p></div>
+    </div>
+  );
 
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
-          <span className="text-[8px] font-semibold text-[var(--text-muted)]">{chartIntelligence.length.toLocaleString()} matching records · last 30 days · current facets</span>
-          <span className="text-[8px] font-semibold text-[var(--text-muted)]">Source dates: {dateBasis === "detected" ? "ingestion" : "published/event"}</span>
+  return (
+    <>
+      <section className="relative overflow-hidden rounded-[19px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--card-shadow)] sm:p-4">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[var(--accent-soft)] opacity-55 blur-3xl" />
+        <div className="relative">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <PanelHeader eyebrow="Market movement · 30 days" title="Intelligence activity" detail="Daily signal volume across four executive indicators." action={<button type="button" onClick={() => setExpanded(true)} className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-[8px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)]"><Maximize2 className="h-3 w-3" /> Expand</button>} />
+            <button type="button" onClick={onOpenExplorer} className="inline-flex items-center gap-1 text-[9px] font-extrabold text-[var(--accent)] hover:underline">Explore <ArrowUpRight className="h-3 w-3" /></button>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {TREND_SERIES.map((series) => {
+              const selected = visibleSeries.includes(series.key);
+              return (
+                <button key={series.key} type="button" onClick={() => toggleSeries(series.key)} aria-pressed={selected} className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[8px] font-bold transition ${selected ? "border-[var(--border-strong)] bg-[var(--surface-muted)] text-[var(--text-primary)]" : "border-transparent bg-transparent text-[var(--text-muted)] opacity-60"}`}>
+                  <span className="h-2 w-2 rounded-full" style={{ background: series.color, opacity: selected ? 1 : .35 }} />
+                  {series.label}
+                  <span className="tabular-nums text-[var(--text-muted)]">{totals[series.key]}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {chartGraphic}
+          <p className="mt-2 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-[9px] leading-[1.65] text-[var(--text-secondary)]">{insight}</p>
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
+            <span className="text-[8px] font-semibold text-[var(--text-muted)]">{chartIntelligence.length.toLocaleString()} matching records · last 30 days · current facets</span>
+            <span className="text-[8px] font-semibold text-[var(--text-muted)]">Click graph to expand · {dateBasis === "detected" ? "ingestion" : "published/event"} dates</span>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+      <ChartModal open={expanded} onClose={closeExpanded} title="Intelligence activity" subtitle="Rolling 30-day view · daily resolution · toggle each series to inspect it" insight={insight}>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {TREND_SERIES.map((series) => (
+            <button key={series.key} type="button" onClick={() => toggleSeries(series.key)} aria-pressed={visibleSeries.includes(series.key)} className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-[10px] font-bold ${visibleSeries.includes(series.key) ? "border-[var(--border-strong)] bg-[var(--surface-muted)]" : "border-[var(--border)] opacity-55"}`}>
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: series.color }} />{series.label}<strong>{totals[series.key]}</strong>
+            </button>
+          ))}
+        </div>
+        <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-5">{chartGraphic}</div>
+      </ChartModal>
+    </>
   );
 }
 
@@ -255,64 +340,80 @@ function SignalMixChart({ themeCounts, total, onSelectSignal }: {
   total: number;
   onSelectSignal: (type: string) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const slices = useMemo(() => {
     const top = themeCounts.slice(0, 5);
     const remainder = themeCounts.slice(5).reduce((sum, [, count]) => sum + count, 0);
     return [...top, ...(remainder ? [["Other", remainder] as CountEntry] : [])];
   }, [themeCounts]);
+  const topCategory = slices[0];
+  const secondCategory = slices[1];
+  const topShare = total && topCategory ? Math.round((topCategory[1] / total) * 100) : 0;
+  const insight = topCategory
+    ? `${topCategory[0]} is the largest category with ${topCategory[1].toLocaleString()} records (${topShare}% of the current view).${secondCategory ? ` ${secondCategory[0]} follows with ${secondCategory[1].toLocaleString()} records.` : ""} The distribution reflects source tagging and classification in the current filtered dataset; category share is not a measure of market size.`
+    : "No signal categories are available in the current filtered dataset.";
 
   const radius = 53;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
+  const donut = (
+    <div className={`relative mx-auto shrink-0 ${expanded ? "h-[min(42vh,360px)] w-[min(42vh,360px)]" : "h-[112px] w-[112px]"}`}>
+      <svg viewBox="0 0 140 140" role="img" aria-label="Signal category distribution donut chart" className="h-full w-full -rotate-90">
+        <circle cx="70" cy="70" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth={expanded ? "11" : "15"} />
+        {slices.map(([name, count], index) => {
+          const length = total > 0 ? (count / total) * circumference : 0;
+          const currentOffset = offset;
+          offset += length;
+          return (
+            <circle key={name} cx="70" cy="70" r={radius} fill="none" stroke={CHART_COLORS[index % CHART_COLORS.length]} strokeWidth={expanded ? "11" : "15"} strokeLinecap="round" strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`} strokeDashoffset={-currentOffset}>
+              <title>{name}: {count} signals</title>
+            </circle>
+          );
+        })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className={`font-display font-black leading-none tracking-tight text-[var(--text-primary)] ${expanded ? "text-[42px]" : "text-[23px]"}`}>{total.toLocaleString()}</span>
+        <span className="mt-1 text-[8px] font-black uppercase tracking-[0.16em] text-[var(--text-muted)]">Signals</span>
+      </div>
+    </div>
+  );
+
+  const legend = (
+    <div className={`w-full min-w-0 ${expanded ? "space-y-3" : "space-y-1.5"}`}>
+      {slices.length ? slices.map(([name, count], index) => {
+        const percentage = total ? Math.round((count / total) * 100) : 0;
+        return (
+          <button key={name} type="button" onClick={() => name !== "Other" && onSelectSignal(name)} disabled={name === "Other"} className={`group flex w-full items-center gap-2 text-left disabled:cursor-default ${expanded ? "rounded-xl px-3 py-2.5 hover:bg-[var(--surface-muted)]" : ""}`}>
+            <span className={`shrink-0 rounded-[4px] ${expanded ? "h-3 w-3" : "h-2.5 w-2.5"}`} style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />
+            <span className={`min-w-0 flex-1 truncate font-bold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] ${expanded ? "text-[12px]" : "text-[9px]"}`}>{name}</span>
+            <span className={`font-black tabular-nums text-[var(--text-primary)] ${expanded ? "text-[12px]" : "text-[9px]"}`}>{percentage}%</span>
+            <span className={`text-right font-semibold tabular-nums text-[var(--text-muted)] ${expanded ? "w-12 text-[11px]" : "w-7 text-[9px]"}`}>{count}</span>
+          </button>
+        );
+      }) : <p className="text-[10px] text-[var(--text-secondary)]">No categories available.</p>}
+    </div>
+  );
 
   return (
-    <section className="relative overflow-hidden rounded-[19px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--card-shadow)] sm:p-4">
-      <div className="pointer-events-none absolute -bottom-20 -right-16 h-48 w-48 rounded-full bg-[var(--info-soft)] opacity-70 blur-3xl" />
-      <div className="relative">
-        <PanelHeader eyebrow="Signal composition" title="Where attention is moving" detail="Share of intelligence by detected category." action={<PieChart className="h-5 w-5 text-[var(--accent)]" />} />
-        <div className="mt-3 flex flex-col items-center gap-2">
-          <div className="relative h-[112px] w-[112px] shrink-0">
-            <svg viewBox="0 0 140 140" role="img" aria-label="Signal category distribution donut chart" className="h-full w-full -rotate-90">
-              <circle cx="70" cy="70" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth="15" />
-              {slices.map(([name, count], index) => {
-                const length = total > 0 ? (count / total) * circumference : 0;
-                const currentOffset = offset;
-                offset += length;
-                return (
-                  <circle
-                    key={name}
-                    cx="70" cy="70" r={radius}
-                    fill="none"
-                    stroke={CHART_COLORS[index % CHART_COLORS.length]}
-                    strokeWidth="15"
-                    strokeLinecap="round"
-                    strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`}
-                    strokeDashoffset={-currentOffset}
-                  />
-                );
-              })}
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-display text-[23px] font-black leading-none tracking-tight text-[var(--text-primary)]">{total.toLocaleString()}</span>
-              <span className="mt-1 text-[8px] font-black uppercase tracking-[0.16em] text-[var(--text-muted)]">Signals</span>
-            </div>
+    <>
+      <section className="relative overflow-hidden rounded-[19px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--card-shadow)] sm:p-4">
+        <div className="pointer-events-none absolute -bottom-20 -right-16 h-48 w-48 rounded-full bg-[var(--info-soft)] opacity-70 blur-3xl" />
+        <div className="relative">
+          <PanelHeader eyebrow="Signal composition" title="Where attention is moving" detail="Share of intelligence by detected category." action={<button type="button" onClick={() => setExpanded(true)} className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-[8px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)]"><Maximize2 className="h-3 w-3" /> Expand</button>} />
+          <div className="mt-3 flex flex-col items-center gap-2">
+            <button type="button" onClick={() => setExpanded(true)} aria-label="Expand signal composition graph" className="cursor-zoom-in rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]">{donut}</button>
+            {legend}
           </div>
-          <div className="w-full min-w-0 space-y-1.5">
-            {slices.length ? slices.map(([name, count], index) => {
-              const percentage = total ? Math.round((count / total) * 100) : 0;
-              return (
-                <button key={name} type="button" onClick={() => name !== "Other" && onSelectSignal(name)} disabled={name === "Other"} className="group flex w-full items-center gap-2 text-left disabled:cursor-default">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />
-                  <span className="min-w-0 flex-1 truncate text-[9px] font-bold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">{name}</span>
-                  <span className="text-[9px] font-black tabular-nums text-[var(--text-primary)]">{percentage}%</span>
-                  <span className="w-7 text-right text-[9px] font-semibold tabular-nums text-[var(--text-muted)]">{count}</span>
-                </button>
-              );
-            }) : <p className="text-[10px] text-[var(--text-secondary)]">No categories available.</p>}
-          </div>
+          <p className="mt-2 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-[9px] leading-[1.65] text-[var(--text-secondary)]">{insight}</p>
         </div>
-      </div>
-    </section>
+      </section>
+      <ChartModal open={expanded} onClose={() => setExpanded(false)} title="Signal composition" subtitle="Distribution of matching records by detected category" insight={insight}>
+        <div className="grid grid-cols-1 items-center gap-5 rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 md:grid-cols-[minmax(260px,.85fr)_minmax(0,1.15fr)] md:p-7">
+          <button type="button" onClick={() => setExpanded(false)} aria-label="Close expanded chart" className="mx-auto cursor-zoom-out rounded-full">{donut}</button>
+          {legend}
+        </div>
+      </ChartModal>
+    </>
   );
 }
 
@@ -320,27 +421,48 @@ function CompetitivePulse({ competitorRows, onSelectCompetitor }: {
   competitorRows: CompetitorEntry[];
   onSelectCompetitor: (name: string) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const max = Math.max(1, ...competitorRows.map((row) => row.signalCount));
-  return (
-    <section className="relative overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--card-shadow)] sm:p-6">
-      <PanelHeader eyebrow="Competitive pulse" title="Competitor activity" detail="Tracked competitors ranked by matching signals." action={<BarChart3 className="h-5 w-5 text-[var(--accent)]" />} />
-      <div className="mt-3 space-y-2.5">
-        {competitorRows.length ? competitorRows.map((competitor, index) => (
-          <button key={competitor.slug} type="button" onClick={() => onSelectCompetitor(competitor.name)} className="group w-full text-left">
+  const displayedTotal = competitorRows.reduce((sum, row) => sum + row.signalCount, 0);
+  const leader = competitorRows[0];
+  const leaderShare = displayedTotal && leader ? Math.round((leader.signalCount / displayedTotal) * 100) : 0;
+  const insight = leader
+    ? `${leader.name} leads the tracked competitors shown with ${leader.signalCount.toLocaleString()} matching signals, representing ${leaderShare}% of the displayed top-${competitorRows.length} competitor signal volume. Compare the remaining bars to see relative observed activity. Signal counts reflect source coverage and do not imply market share, revenue or overall competitive strength.`
+    : "No tracked competitor activity is available in the current filtered dataset.";
+
+  const bars = (
+    <div className={`w-full ${expanded ? "space-y-5" : "space-y-2.5"}`}>
+      {competitorRows.length ? competitorRows.map((competitor, index) => (
+        <div key={competitor.slug} className={expanded ? "rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4" : ""}>
+          <button type="button" onClick={() => { onSelectCompetitor(competitor.name); setExpanded(false); }} className="group w-full text-left">
             <span className="mb-1 flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[8px] font-black text-white" style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}>{index + 1}</span>
-                <span className="truncate text-[9px] font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)]">{competitor.name}{competitor.isPrimary ? " · Primary" : ""}</span>
+                <span className={`flex shrink-0 items-center justify-center rounded-lg font-black text-white ${expanded ? "h-8 w-8 text-[10px]" : "h-6 w-6 text-[8px]"}`} style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}>{index + 1}</span>
+                <span className={`truncate font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)] ${expanded ? "text-[12px]" : "text-[9px]"}`}>{competitor.name}{competitor.isPrimary ? " · Primary" : ""}</span>
               </span>
-              <span className="flex shrink-0 items-center gap-1.5"><span className="text-[10px] font-black tabular-nums text-[var(--text-primary)]">{competitor.signalCount}</span>{competitor.growthLabel && <span className={`rounded-full px-1.5 py-0.5 text-[7px] font-black ${competitor.growthPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>{competitor.growthLabel}</span>}</span>
+              <span className="flex shrink-0 items-center gap-1.5"><span className={`font-black tabular-nums text-[var(--text-primary)] ${expanded ? "text-[14px]" : "text-[10px]"}`}>{competitor.signalCount}</span>{competitor.growthLabel && <span className={`rounded-full px-1.5 py-0.5 font-black ${expanded ? "text-[9px]" : "text-[7px]"} ${competitor.growthPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>{competitor.growthLabel}</span>}</span>
             </span>
-            <span className="block h-2 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+            <span className={`block overflow-hidden rounded-full bg-[var(--surface-subtle)] ${expanded ? "h-4" : "h-2"}`}>
               <span className="block h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(2, (competitor.signalCount / max) * 100)}%`, background: CHART_COLORS[index % CHART_COLORS.length] }} />
             </span>
+            {expanded && <span className="mt-1 block text-[9px] text-[var(--text-muted)]">{displayedTotal ? Math.round((competitor.signalCount / displayedTotal) * 100) : 0}% of displayed top competitors' signal volume</span>}
           </button>
-        )) : <p className="py-8 text-center text-[10px] text-[var(--text-secondary)]">No tracked competitor activity in this view.</p>}
-      </div>
-    </section>
+        </div>
+      )) : <p className="py-8 text-center text-[10px] text-[var(--text-secondary)]">No tracked competitor activity in this view.</p>}
+    </div>
+  );
+
+  return (
+    <>
+      <section className="relative overflow-hidden rounded-[19px] border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-[var(--card-shadow)] sm:p-4">
+        <PanelHeader eyebrow="Competitive pulse" title="Competitor activity" detail="Tracked competitors ranked by matching signals." action={<button type="button" onClick={() => setExpanded(true)} className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-[8px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)]"><Maximize2 className="h-3 w-3" /> Expand</button>} />
+        <div className="mt-3 cursor-zoom-in" onClick={() => setExpanded(true)}>{bars}</div>
+        <p className="mt-2 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-[9px] leading-[1.65] text-[var(--text-secondary)]">{insight}</p>
+      </section>
+      <ChartModal open={expanded} onClose={() => setExpanded(false)} title="Competitor activity" subtitle="Ranked signal volume across tracked competitors in the current view" insight={insight}>
+        <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">{bars}</div>
+      </ChartModal>
+    </>
   );
 }
 
@@ -382,13 +504,13 @@ export default function CommandCentreVisuals(props: Props) {
   return (
     <div className="space-y-2.5">
       <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
-        <div className="min-w-0 lg:col-span-5">
+        <div className="min-w-0 lg:col-span-6">
           <SignalActivityChart intelligence={props.intelligence} chartIntelligence={props.chartIntelligence} dateBasis={props.dateBasis} onOpenExplorer={props.onOpenExplorer} />
         </div>
         <div className="min-w-0 lg:col-span-3">
           <SignalMixChart themeCounts={props.themeCounts} total={props.intelligence.length} onSelectSignal={props.onSelectSignal} />
         </div>
-        <div className="min-w-0 lg:col-span-4">
+        <div className="min-w-0 lg:col-span-3">
           <CompetitivePulse competitorRows={props.competitorRows} onSelectCompetitor={props.onSelectCompetitor} />
         </div>
       </div>
