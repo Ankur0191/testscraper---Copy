@@ -603,7 +603,7 @@ export default function CommandCentreDashboard({
           </p>
         </section>
 
-        <section className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_310px]">
+        <section className="space-y-3">
           <div className="min-w-0">
             <CommandCentreVisuals
               intelligence={intelligence}
@@ -621,15 +621,17 @@ export default function CommandCentreDashboard({
               onOpenExplorer={onOpenExplorer}
             />
           </div>
-          <ExecutiveCopilot
-            intelligence={intelligence}
-            recentSignals={recentSignals}
-            themeCounts={themeCounts}
-            competitorRows={competitorRows}
-            geographyCounts={geographyCounts}
-            onSelectCompetitor={(name) => onSelectCompetitor(name)}
-            onOpenExplorer={onOpenExplorer}
-          />
+          <div className="min-w-0">
+            <ExecutiveCopilot
+              intelligence={intelligence}
+              recentSignals={recentSignals}
+              themeCounts={themeCounts}
+              competitorRows={competitorRows}
+              geographyCounts={geographyCounts}
+              onSelectCompetitor={(name) => onSelectCompetitor(name)}
+              onOpenExplorer={onOpenExplorer}
+            />
+          </div>
         </section>
 
         <section className="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
