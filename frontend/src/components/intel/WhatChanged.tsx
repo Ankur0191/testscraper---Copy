@@ -21,7 +21,7 @@ const SIGNAL_PILLS = [
 ];
 
 const PILL_COLORS: Record<string, string> = {
-  "M&A": "bg-violet-500",
+  "M&A": "bg-blue-500",
   Financial: "bg-cyan-500",
   Pricing: "bg-rose-500",
   Leadership: "bg-teal-500",
