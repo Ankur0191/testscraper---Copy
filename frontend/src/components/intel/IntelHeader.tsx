@@ -169,7 +169,7 @@ export default function IntelHeader({
   };
 
   const heroMetrics = [
-    { value: activeSignals, label: "Active Signals", sublabel: loading ? "loading intelligence" : "matching items", color: "#8B5CF6", bg: "from-violet-50 to-white", border: "border-violet-100", icon: TrendingUp, action: "signals" as const },
+    { value: activeSignals, label: "Active Signals", sublabel: loading ? "loading intelligence" : "matching items", color: "#8B5CF6", bg: "from-blue-50 to-white", border: "border-blue-100", icon: TrendingUp, action: "signals" as const },
     { value: competitorsCt, label: "Competitors", sublabel: "actively tracked", color: "#0FAD91", bg: "from-emerald-50 to-white", border: "border-emerald-100", icon: Users, action: "competitors" as const },
     { value: keyThemes, label: "Signal Categories", sublabel: "distinct intelligence themes", color: "#22A9D3", bg: "from-sky-50 to-white", border: "border-sky-100", icon: Layers, action: "themes" as const },
     { value: geographyCount, label: "Geographies", sublabel: "markets represented", color: "#E59A2F", bg: "from-amber-50 to-white", border: "border-amber-100", icon: Globe2 },
@@ -180,13 +180,13 @@ export default function IntelHeader({
       {/* Executive title and at-a-glance metrics */}
       <section className="flex flex-col gap-5 border-b border-slate-100 bg-white px-5 py-5 sm:px-6 xl:flex-row xl:items-center xl:gap-7 xl:px-8">
         <div className="min-w-0 xl:w-[31%] xl:shrink-0">
-          <span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-violet-700">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-500" />
+          <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-blue-700">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-500" />
             Live intelligence
           </span>
           <h1 className="mt-2.5 font-display text-[27px] font-black leading-[1.04] tracking-[-0.055em] text-slate-950 sm:text-[32px]">
             {title === "Executive Intelligence" ? (
-              <>Executive <span className="bg-gradient-to-r from-violet-700 via-violet-600 to-indigo-500 bg-clip-text text-transparent">Intelligence.</span></>
+              <>Executive <span className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-500 bg-clip-text text-transparent">Intelligence.</span></>
             ) : title}
           </h1>
           <p className="mt-2 max-w-[430px] text-[11px] leading-relaxed text-slate-500 sm:text-[12px]">
@@ -200,7 +200,7 @@ export default function IntelHeader({
                 onClick={() => setSearchOpen((value) => !value)}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition",
-                  searchOpen ? "border-violet-300 bg-violet-50 text-violet-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                  searchOpen ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
                 )}
               >
                 <Search className="h-3 w-3" /> Search intelligence
@@ -233,7 +233,7 @@ export default function IntelHeader({
                           className="w-full px-3.5 py-2.5 text-left transition hover:bg-slate-50"
                         >
                           <div className="mb-0.5 flex items-center gap-2">
-                            <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[9px] font-black uppercase text-violet-700">{signal.type}</span>
+                            <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[9px] font-black uppercase text-blue-700">{signal.type}</span>
                             <span className="text-[10px] font-semibold text-slate-500">{signal.company.name}</span>
                           </div>
                           <p className="line-clamp-1 text-[11px] font-bold text-slate-800">{signal.title}</p>
@@ -272,7 +272,7 @@ export default function IntelHeader({
                 type="button"
                 onClick={loadSavedView}
                 title="Restore the saved dashboard view"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-[10px] font-bold text-violet-700"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[10px] font-bold text-blue-700"
               >
                 <ArrowUpRight className="h-3 w-3" /> Load view
               </button>
@@ -280,7 +280,7 @@ export default function IntelHeader({
             <button
               type="button"
               onClick={handleExport}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-2.5 py-1.5 text-[10px] font-extrabold text-white shadow-sm transition hover:bg-violet-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1.5 text-[10px] font-extrabold text-white shadow-sm transition hover:bg-blue-700"
             >
               <Download className="h-3 w-3" /> Export
             </button>
@@ -304,7 +304,7 @@ export default function IntelHeader({
             const className = cn(
               "flex min-h-[104px] flex-col items-start rounded-xl border bg-gradient-to-b p-3 text-left shadow-[0_1px_3px_rgba(15,23,42,0.035)] transition sm:min-h-[116px] sm:p-3.5",
               metric.bg, metric.border,
-              metric.action ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400" : ""
+              metric.action ? "cursor-pointer hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400" : ""
             );
             return metric.action ? (
               <button type="button" key={metric.label} onClick={() => onMetricClick?.(metric.action)} aria-label={"Open " + metric.label + " details"} className={className}>{content}</button>
@@ -335,7 +335,7 @@ export default function IntelHeader({
               onClick={() => setFilter(filter)}
               className={cn(
                 "whitespace-nowrap rounded-md px-3 py-1.5 text-[10px] font-extrabold transition sm:text-[11px]",
-                currentFilter === filter ? "bg-violet-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                currentFilter === filter ? "bg-blue-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
               )}
             >
               {filter}
@@ -356,11 +356,11 @@ export default function IntelHeader({
         <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 bg-white px-5 py-3 sm:px-6">
           <label className="flex flex-col gap-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-500">
             From
-            <input type="date" value={customStartDate} max={customEndDate || undefined} onChange={(event) => onCustomStartDateChange?.(event.target.value)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-violet-400" />
+            <input type="date" value={customStartDate} max={customEndDate || undefined} onChange={(event) => onCustomStartDateChange?.(event.target.value)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-blue-400" />
           </label>
           <label className="flex flex-col gap-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-500">
             To
-            <input type="date" value={customEndDate} min={customStartDate || undefined} max={new Date().toISOString().slice(0, 10)} onChange={(event) => onCustomEndDateChange?.(event.target.value)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-violet-400" />
+            <input type="date" value={customEndDate} min={customStartDate || undefined} max={new Date().toISOString().slice(0, 10)} onChange={(event) => onCustomEndDateChange?.(event.target.value)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-blue-400" />
           </label>
           <span className="pb-2 text-[10px] text-slate-400">Choose a custom intelligence window.</span>
         </div>
