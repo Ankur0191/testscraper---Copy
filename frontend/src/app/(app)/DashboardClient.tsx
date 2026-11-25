@@ -247,23 +247,23 @@ export default function IntelDashboardClient({
     expansion: true,
   });
 
-  const [trackedCompetitors, setTrackedCompetitors] = useState<DashboardCompetitor[]>(() => {
-    if (initialData.competitors.length > 0) {
-      return initialData.competitors.map((row) => ({
-        ...toDashboardCompetitor(row),
-        externalId: row.external_id ?? undefined,
-      }));
-    }
-    return demoMode ? FALLBACK_COMPETITORS : [];
-  });
-  const [allSignals, setAllSignals] = useState<IntelligenceSignal[]>(() => {
-    if (initialData.developments.length > 0) {
-      return initialData.developments.map((development) =>
-        signalFromDevelopment(development, trackedCompetitorSeed(initialData.competitors))
-      );
-    }
-    return demoMode ? MOCK_INTELLIGENCE : [];
-  });
+  const initialCompetitors = useMemo(
+    () => trackedCompetitorSeed(initialData.competitors),
+    [initialData.competitors],
+  );
+  const initialSignals = useMemo(
+    () => initialData.developments.map((development) =>
+      signalFromDevelopment(development, initialCompetitors)
+    ),
+    [initialData.developments, initialCompetitors],
+  );
+
+  const [trackedCompetitors, setTrackedCompetitors] = useState<DashboardCompetitor[]>(
+    () => initialCompetitors.length > 0 ? initialCompetitors : demoMode ? FALLBACK_COMPETITORS : [],
+  );
+  const [allSignals, setAllSignals] = useState<IntelligenceSignal[]>(
+    () => initialSignals.length > 0 ? initialSignals : demoMode ? MOCK_INTELLIGENCE : [],
+  );
   const [hasInitialData, setHasInitialData] = useState(!initialLoadError);
   const [loading, setLoading] = useState(Boolean(initialLoadError));
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(initialData.fetchedAt);
