@@ -36,6 +36,11 @@ const themeInitScript = `(() => {
 export const metadata: Metadata = {
   title: "RivalMap | Intel",
   description: "Executive competitive intelligence platform",
+  icons: {
+    icon: "https://rivalmap.ai/wp-content/uploads/2026/11/rivalmap-favicon-2026.png",
+    shortcut: "https://rivalmap.ai/wp-content/uploads/2026/11/rivalmap-favicon-2026.png",
+    apple: "https://rivalmap.ai/wp-content/uploads/2026/11/rivalmap-favicon-2026.png",
+  },
 };
 
 /**
