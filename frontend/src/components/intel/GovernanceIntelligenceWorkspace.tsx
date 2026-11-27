@@ -364,13 +364,19 @@ export default function GovernanceIntelligenceWorkspace({ initialData }: Props) 
     if (chartMode === "list" || searchedPeople) {
       const rows = searchedPeople || [...board, ...executives];
       return (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="space-y-3">
+          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <button type="button" onClick={() => setChartMode("hierarchy")} className="rounded-lg bg-slate-950 px-3 py-2 text-[9px] font-extrabold text-white shadow-sm">Hierarchy view</button>
+            <button type="button" onClick={() => setChartMode("list")} className="rounded-lg bg-white px-3 py-2 text-[9px] font-extrabold text-slate-700 shadow-sm">List view</button>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="grid grid-cols-[minmax(120px,1.2fr)_minmax(130px,1.5fr)_minmax(90px,.8fr)] gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 text-[8px] font-black uppercase tracking-wider text-slate-400"><span>Person</span><span>Designation</span><span>Classification</span></div>
           {rows.map((person) => <button type="button" key={person.id} onClick={() => setSelectedPerson(person)} className="grid w-full grid-cols-[minmax(120px,1.2fr)_minmax(130px,1.5fr)_minmax(90px,.8fr)] gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-0 hover:bg-blue-50/50">
             <span className="flex min-w-0 items-center gap-2"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[9px] font-black text-blue-800">{initials(person.name)}</span><span className="truncate text-[9px] font-extrabold text-slate-900">{person.name}</span></span>
             <span className="self-center text-[9px] leading-relaxed text-slate-600">{person.role}</span>
             <span className="self-center text-[8px] font-semibold text-slate-500">{person.isBoard && person.isExecutive ? "Board + Executive" : person.isBoard ? "Board / oversight" : "Executive"}</span>
           </button>)}
+          </div>
         </div>
       );
     }
@@ -379,8 +385,8 @@ export default function GovernanceIntelligenceWorkspace({ initialData }: Props) 
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
-            <button type="button" onClick={() => setChartMode("hierarchy")} className={"rounded-lg px-3 py-2 text-[9px] font-extrabold " + (chartMode === "hierarchy" ? "bg-slate-950 text-white shadow-sm" : "text-slate-500 hover:bg-white")}>Hierarchy view</button>
-            <button type="button" onClick={() => setChartMode("list")} className={"rounded-lg px-3 py-2 text-[9px] font-extrabold " + (chartMode === "list" ? "bg-slate-950 text-white shadow-sm" : "text-slate-500 hover:bg-white")}>List view</button>
+            <button type="button" onClick={() => setChartMode("hierarchy")} className="rounded-lg bg-slate-950 px-3 py-2 text-[9px] font-extrabold text-white shadow-sm">Hierarchy view</button>
+            <button type="button" onClick={() => setChartMode("list")} className="rounded-lg px-3 py-2 text-[9px] font-extrabold text-slate-500 hover:bg-white">List view</button>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setShowAllExecutives((value) => !value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[9px] font-extrabold text-slate-600 hover:border-blue-200 hover:text-blue-700">{showAllExecutives ? "Collapse" : "Expand all"}</button>
