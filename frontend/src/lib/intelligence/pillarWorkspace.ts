@@ -10,6 +10,13 @@ export type PillarCompetitor = {
   slug: string;
   name: string;
   domain: string | null;
+  website: string | null;
+  logoUrl: string | null;
+  description: string | null;
+  revenue: string | null;
+  employees: string | null;
+  coreBusiness: string[];
+  keyMarkets: string[];
   isPrimary: boolean;
   isTracked: boolean;
 };
@@ -31,6 +38,7 @@ export type PillarRecord = {
   sourceUrl: string | null;
   sourceTable: string;
   section: string;
+  attributes: Record<string, string | number | boolean | null>;
 };
 
 export type PillarWorkspaceData = {
@@ -91,8 +99,8 @@ function mapRow(
 ): PillarRecord {
   const company = resolveCompany(row, lookups);
   const title = text(
-    row.title || row.item_name || row.signal_title || row.metric_name || row.equipment_name ||
-    row.canonical_name || row.hostname || row.handle || row.author_username || row.name ||
+    row.title || row.item_name || row.signal_title || row.metric_name || row.segment_name || row.equipment_name ||
+    row.canonical_name || row.hostname || row.handle || row.author_username || row.tracked_handle || row.name ||
     row.subject_name || row.client_name || row.company || row.company_name || row.topic ||
     row.statement || row.guidance_text || row.post_text || row.source_title
   ) || "Intelligence record";
@@ -104,11 +112,11 @@ function mapRow(
   const summary = text(
     row.summary || row.description || row.signal_summary || row.statement || row.post_text ||
     row.guidance_text || row.evidence_excerpt || row.snippet || row.content || row.business_line ||
-    row.role || row.operational_role || row.assessment || financialValue ||
+    row.role || row.operational_role || row.assessment || row.why_it_matters || row.address || financialValue ||
     (row.metrics ? JSON.stringify(row.metrics) : "")
   );
-  const category = text(row.category || row.event_type || row.signal_type || row.source_type || row.platform || defaults.recordType) || "Intelligence";
-  const date = newestDate(row, ["published_at", "observed_at", "announced_at", "last_seen_at", "updated_at", "created_at", "first_seen_at", "posted_at"]);
+  const category = text(row.category || row.event_type || row.signal_type || row.source_type || row.platform || row.asset_type || row.facility_type || row.segment_type || defaults.recordType) || "Intelligence";
+  const date = newestDate(row, ["published_at", "document_date", "observed_at", "announced_at", "last_seen_at", "updated_at", "created_at", "first_seen_at", "posted_at"]);
   const detectedAt = newestDate(row, ["created_at", "first_seen_at", "observed_at", "last_seen_at"]);
   const sourceUrl = nullableText(row.source_url || row.article_source_url || row.url || row.article_url || row.post_url || row.profile_url || row.canonical_url || row.homepage_url || row.website);
   const sourceName = nullableText(row.source_title || row.article_source_name || row.source_name || row.publisher || row.platform || row.source_type || row.author_username);
@@ -138,6 +146,41 @@ function mapRow(
       sourceTable === "developments" ? getDevelopmentSection(row.category, row.event_type) :
       sourceTable === "news_events" ? "news" : "news"
     ),
+    attributes: {
+      value: numberOrNull(row.value ?? row.numeric_value ?? row.original_value ?? row.target_value ?? row.revenue),
+      unit: nullableText(row.unit || row.target_unit || row.revenue_currency || row.original_currency || row.normalized_currency),
+      metricName: nullableText(row.metric_name || row.signal_title || row.metric_code || row.topic),
+      metricCode: nullableText(row.metric_code),
+      fiscalYear: numberOrNull(row.fiscal_year),
+      fiscalPeriod: nullableText(row.fiscal_period || row.period_type || row.guidance_period),
+      segmentName: nullableText(row.segment_name || row.segment_type),
+      growth: numberOrNull(row.revenue_growth ?? row.organic_growth ?? row.growth),
+      margin: numberOrNull(row.operating_margin),
+      validationStatus: nullableText(row.validation_status || row.extraction_status),
+      platform: nullableText(row.platform),
+      handle: nullableText(row.handle || row.author_username || row.tracked_handle),
+      engagement: numberOrNull(row.applicant_count),
+      employmentType: nullableText(row.employment_type),
+      workArrangement: nullableText(row.work_arrangement),
+      location: nullableText(row.location || row.city || row.country || row.region),
+      manufacturer: nullableText(row.manufacturer),
+      model: nullableText(row.model),
+      assetType: nullableText(row.asset_type || row.category),
+      facilityType: nullableText(row.facility_type),
+      priority: nullableText(row.priority || row.severity),
+      score: numberOrNull(row.score || row.confidence),
+      recommendedAction: nullableText(row.recommended_action),
+      opportunityType: nullableText(row.opportunity_type),
+      targetCustomer: nullableText(row.target_customer_name || row.client_name),
+      target: nullableText(row.target),
+      sourceType: nullableText(row.source_type),
+      author: nullableText(row.author_username || row.tracked_handle),
+      isActive: typeof row.is_active === "boolean" ? row.is_active : null,
+      importance: numberOrNull(row.importance || row.signal_strength),
+      direction: nullableText(row.direction),
+      eventType: nullableText(row.event_type),
+      whyItMatters: nullableText(row.why_it_matters),
+    },
   };
 }
 
@@ -165,6 +208,13 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
     slug: text(row.slug),
     name: text(row.name),
     domain: nullableText(row.domain),
+    website: nullableText(row.website),
+    logoUrl: nullableText(row.logo_url),
+    description: nullableText(row.description),
+    revenue: nullableText(row.revenue),
+    employees: nullableText(row.employees),
+    coreBusiness: Array.isArray(row.core_business) ? row.core_business.map(text).filter(Boolean) : [],
+    keyMarkets: Array.isArray(row.key_markets) ? row.key_markets.map(text).filter(Boolean) : [],
     isPrimary: Boolean(row.is_primary),
     isTracked: Boolean(row.is_tracked),
   }));
@@ -267,15 +317,17 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
     add(events.filter((row) => /m&a|acquisition|divest|merger|buyout/i.test(text(row.category) + " " + text(row.event_type) + " " + text(row.title))), "news_events", "M&A news event", "ma");
     coverageNote = "M&A records are selected by transaction category and event language. Open the source record before treating a detected transaction as confirmed.";
   } else if (slug === "business-insights") {
-    const [developments, events, notifications] = await Promise.all([
+    const [developments, events, notifications, hiring] = await Promise.all([
       loadDevelopments(),
       loadNewsEvents(),
       queryOrg("intelligence_notifications", "created_at"),
+      queryOrg("hiring_jobs", "last_seen_at"),
     ]);
     add(developments, "developments", "Company development", "news");
     add(events, "news_events", "News event", "news");
     add(notifications, "intelligence_notifications", "Intelligence notification", "news");
-    coverageNote = "This feed combines company developments, news-event classifications and workspace notifications. A story may appear in more than one source system.";
+    add(hiring, "hiring_jobs", "Hiring signal", "hiring");
+    coverageNote = "This feed combines company developments, news-event classifications, workspace notifications and competitor hiring signals. A story may appear in more than one source system.";
   } else if (slug === "governance-intelligence") {
     await loadGovernance();
     coverageNote = "Board, executive and shareholder rows are shown separately so appointments, current roles and ownership disclosures are not conflated.";
@@ -343,8 +395,19 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
     coverageNote = "Market coverage combines tracked TIC competitor profiles and developments matched to this workspace's competitor identifiers.";
   }
 
+  const sortedRecords = sortNewest(records);
+  const recordCounts = new Map<string, number>();
+  sortedRecords.forEach((record) => {
+    if (record.companySlug) recordCounts.set(record.companySlug, (recordCounts.get(record.companySlug) || 0) + 1);
+  });
+  competitors.sort((a, b) =>
+    (recordCounts.get(b.slug) || 0) - (recordCounts.get(a.slug) || 0) ||
+    Number(b.isPrimary) - Number(a.isPrimary) ||
+    a.name.localeCompare(b.name)
+  );
+
   return {
-    records: sortNewest(records),
+    records: sortedRecords,
     competitors,
     generatedAt: new Date().toISOString(),
     coverageNote,
