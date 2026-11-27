@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getTenantContext } from "@/lib/tenant/getTenantContext";
 import { getPillarWorkspaceData } from "@/lib/intelligence/pillarWorkspace";
 import { getTicPillar } from "@/lib/intelligence/ticPillars";
-import PillarWorkspaceClient from "@/components/intel/PillarWorkspaceClient";
+import PillarCompanyWorkspace from "@/components/intel/PillarCompanyWorkspace";
 import GovernanceIntelligenceWorkspace from "@/components/intel/GovernanceIntelligenceWorkspace";
 import { getGovernanceDirectoryData } from "@/lib/intelligence/governanceDirectory";
 
@@ -29,5 +29,5 @@ export default async function PillarPage({ params }: { params: Promise<{ slug: s
   }
 
   const initialData = await getPillarWorkspaceData(tenant.id, slug);
-  return <PillarWorkspaceClient pillar={pillar} initialData={initialData} />;
+  return <PillarCompanyWorkspace pillar={pillar} initialData={initialData} />;
 }
