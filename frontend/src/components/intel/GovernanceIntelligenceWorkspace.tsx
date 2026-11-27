@@ -154,11 +154,11 @@ function Metric({ icon: Icon, value, label, tone = "blue" }: { icon: LucideIcon;
     green: "bg-emerald-50 text-emerald-700",
   };
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-3 shadow-[0_2px_12px_rgba(15,23,42,.035)]">
-      <span className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (tones[tone] || tones.blue)}><Icon className="h-4 w-4"/></span>
-      <div className="min-w-0">
-        <p className="text-[20px] font-black leading-none tracking-tight text-slate-950 tabular-nums">{value}</p>
-        <p className="mt-1 text-[12px] font-semibold leading-tight text-slate-500">{label}</p>
+    <div className="flex min-h-[82px] min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-[0_2px_12px_rgba(15,23,42,.035)]">
+      <span className={"flex h-10 w-10 shrink-0 items-center justify-center rounded-xl " + (tones[tone] || tones.blue)}><Icon className="h-[18px] w-[18px]"/></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[22px] font-black leading-none tracking-tight text-slate-950 tabular-nums">{value}</p>
+        <p className="mt-1.5 text-[12px] font-semibold leading-snug text-slate-600">{label}</p>
       </div>
     </div>
   );
@@ -452,20 +452,20 @@ export default function GovernanceIntelligenceWorkspace({ initialData }: Props) 
   return (
     <div className="min-h-full bg-[#f5f7fb] px-3 py-3 sm:px-4 sm:py-4 lg:px-6">
       <div className="mx-auto max-w-[1840px] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[12px] font-bold text-slate-400"><Link href="/" className="hover:text-blue-700">Command Center</Link><ChevronRight className="h-3 w-3"/><Link href="/" className="hover:text-blue-700">Intelligence Architecture</Link><ChevronRight className="h-3 w-3"/><span className="text-slate-700">Governance Intelligence</span></div>
             <div className="mt-3 flex items-center gap-3">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-cyan-50 text-blue-800"><Landmark className="h-6 w-6"/></span>
-              <div><h1 className="text-[22px] font-black tracking-tight text-slate-950 sm:text-[27px]">Governance Intelligence</h1><p className="mt-1 text-[14px] leading-relaxed text-slate-500 sm:text-[14px]">Company-wise leadership, board oversight, ownership and governance coverage across TIC competitors.</p></div>
+              <h1 className="text-[24px] font-black tracking-tight text-slate-950 sm:text-[29px]">Governance Intelligence</h1>
             </div>
           </div>
-          <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 xl:flex-1 xl:min-w-0 xl:grid-cols-5">
-            <Metric icon={Building2} value={initialData.companies.length} label="Tracked companies"/>
-            <Metric icon={Landmark} value={initialData.totalBoardMembers} label="Board / oversight profiles" tone="violet"/>
-            <Metric icon={Users} value={initialData.totalExecutives} label="Executive profiles" tone="teal"/>
-            <Metric icon={Layers3} value={initialData.totalShareholders} label="Shareholder records" tone="amber"/>
-            <Metric icon={ShieldCheck} value={initialData.governanceEvents.length} label="Verified governance events" tone="green"/>
+          <div className="grid w-full min-w-0 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <Metric icon={Building2} value={initialData.companies.length} label="Companies"/>
+            <Metric icon={Landmark} value={initialData.totalBoardMembers} label="Board / oversight" tone="violet"/>
+            <Metric icon={Users} value={initialData.totalExecutives} label="Executives" tone="teal"/>
+            <Metric icon={Layers3} value={initialData.totalShareholders} label="Shareholders" tone="amber"/>
+            <Metric icon={ShieldCheck} value={initialData.governanceEvents.length} label="Verified events" tone="green"/>
           </div>
         </div>
 
