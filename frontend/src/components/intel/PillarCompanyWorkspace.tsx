@@ -295,17 +295,87 @@ function TabRecords({ records, accent, emptyTitle = "No records in this view" }:
   return records.length ? <div className="grid gap-2 xl:grid-cols-2">{records.map((record)=><RecordRow key={record.sourceTable+record.id} record={record} accent={accent}/>)}</div> : <Empty title={emptyTitle} detail="No matching company-linked source records are currently available for this section."/>;
 }
 
-function PillarSpecificOverview({ pillar, company, records, competitors, accent }: { pillar: TicPillar; company?: PillarCompetitor; records: PillarRecord[]; competitors: PillarCompetitor[]; accent: string }) {
+function InsightsOverview({ pillar, records, accent }: { pillar: TicPillar; records: PillarRecord[]; accent: string }) {
+  const recent = records.slice(0, 8);
+  const hiring = records.filter((record) => record.sourceTable === "hiring_jobs");
+  const developments = records.filter((record) => record.sourceTable === "developments" || record.sourceTable === "news_events");
+  return <div className="space-y-3">
+    <div className="grid gap-2 sm:grid-cols-3">
+      <Metric icon={Activity} value={developments.length} label="Company developments"/>
+      <Metric icon={Users} value={hiring.length} label="Hiring signals" tone="violet"/>
+      <Metric icon={Database} value={records.length} label="Connected intelligence" tone="teal"/>
+    </div>
+    <div className="grid gap-3 xl:grid-cols-[.85fr_1.15fr]">
+      <Distribution records={records} keyName="category" accent={accent} title="Development themes"/>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="mb-3 flex items-center justify-between"><h3 className="text-[11px] font-extrabold text-slate-900">Recent company activity</h3><span className="text-[8px] text-slate-400">{recent.length} latest</span></div>
+        {recent.length ? <div className="space-y-2">{recent.map((record) => <RecordRow key={record.sourceTable+record.id} record={record} accent={accent}/>)}</div> : <Empty title="No recent activity linked" detail="No developments or hiring records are currently attached to this company."/>}
+      </section>
+    </div>
+  </div>;
+}
+
+function CommercialOverview({ records, accent, company, unassignedCount }: { records: PillarRecord[]; accent: string; company?: PillarCompetitor; unassignedCount: number }) {
+  const opportunities = records.filter((record) => record.sourceTable === "sales_opportunities");
+  const evidence = records.filter((record) => record.sourceTable === "opportunity_evidence");
+  const moves = records.filter((record) => record.sourceTable === "developments");
+  return <div className="space-y-3">
+    <div className="grid gap-2 sm:grid-cols-3"><Metric icon={BriefcaseBusiness} value={opportunities.length} label="Opportunity records"/><Metric icon={FileSearch} value={evidence.length} label="Evidence records" tone="violet"/><Metric icon={Handshake} value={moves.length} label="Commercial developments" tone="teal"/></div>
+    {opportunities.length || evidence.length ? <section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-[11px] font-extrabold text-slate-900">Commercial opportunity signals</h3><TabRecords records={[...opportunities,...evidence].slice(0,8)} accent={accent}/></section> : <Empty title="No company-linked commercial opportunities" detail={company ? "The current TIC opportunity records are not attributed to "+company.name+". They are kept in the workspace-wide pool until a source establishes a competitor relationship." : "No commercial opportunities are currently available in this workspace."}/>}
+    {company && unassignedCount>0 && <div className="rounded-xl border border-amber-100 bg-amber-50/70 p-3 text-[9px] leading-relaxed text-amber-900">{unassignedCount} records across this pillar's source set do not have a verified company match. Switch to All Companies to inspect workspace-wide records without assigning them to the wrong competitor.</div>}
+    <Distribution records={moves} keyName="category" accent={accent} title="Commercial movement categories"/>
+  </div>;
+}
+
+function ClientsOverview({ records, accent, company, isAll }: { records: PillarRecord[]; accent: string; company?: PillarCompetitor; isAll: boolean }) {
+  const leads = records.filter((record) => record.sourceTable === "sales_opportunities");
+  const evidence = records.filter((record) => record.sourceTable === "opportunity_evidence");
+  return <div className="space-y-3">
+    <div className="grid gap-2 sm:grid-cols-3"><Metric icon={Users} value={leads.length} label="Prospective buyer signals"/><Metric icon={FileSearch} value={evidence.length} label="Evidence items" tone="violet"/><Metric icon={Activity} value={leads.filter((record)=>Number(attr(record,"score"))>=70).length} label="Higher-scored leads" tone="teal"/></div>
+    {leads.length ? <section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-[11px] font-extrabold text-slate-900">Prospect and buyer signals</h3><TabRecords records={leads} accent={accent}/></section> : <Empty title={isAll ? "No prospective-buyer records available" : "No prospect records attributed to this company"} detail={company ? "Prospect records are not direct proof of an existing client relationship. The current source does not link this opportunity to "+company.name+"." : "No opportunity or buyer signals are connected to the workspace at present."}/>}
+    {evidence.length>0 && <section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-[11px] font-extrabold text-slate-900">Opportunity evidence</h3><TabRecords records={evidence} accent={accent}/></section>}
+  </div>;
+}
+
+function ThreatOverview({ records, accent }: { records: PillarRecord[]; accent: string }) {
+  const regulatory = records.filter((record)=>record.sourceTable==="developments" && /regulat|compliance|legal|sustainab|penalty/i.test(record.category+" "+record.title));
+  const operational = records.filter((record)=>record.sourceTable==="intelligence_notifications");
+  const urgent = records.filter((record)=>/critical|high|urgent/i.test(String(attr(record,"priority")||record.status||"")));
+  return <div className="space-y-3">
+    <div className="grid gap-2 sm:grid-cols-3"><Metric icon={ShieldAlert} value={records.length} label="Risk watchlist records" tone="rose"/><Metric icon={Landmark} value={regulatory.length} label="Regulatory candidates" tone="amber"/><Metric icon={Activity} value={operational.length} label="Operational alerts" tone="violet"/></div>
+    <div className="grid gap-3 xl:grid-cols-2"><Distribution records={records} keyName="category" accent={accent} title="Risk and regulatory themes"/><section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-2 text-[11px] font-extrabold text-slate-900">Priority / severity labels</h3>{urgent.length ? <TabRecords records={urgent.slice(0,5)} accent={accent}/> : <p className="rounded-xl bg-slate-50 p-3 text-[9px] leading-relaxed text-slate-500">No records currently carry an explicit high / critical priority label. No synthetic risk score is calculated.</p>}</section></div>
+    <section className="rounded-xl border border-amber-100 bg-amber-50/70 p-3 text-[9px] leading-relaxed text-amber-900">These are regulatory and operational-risk candidates derived from connected source records, not validated predictions or probability-of-risk scores.</section>
+  </div>;
+}
+
+function CorporateOverview({ records, company, accent }: { records: PillarRecord[]; company?: PillarCompetitor; accent: string }) {
+  const board = records.filter((record)=>record.sourceTable==="governance_board_members");
+  const executives = records.filter((record)=>record.sourceTable==="governance_executives");
+  const shareholders = records.filter((record)=>record.sourceTable==="governance_shareholders");
+  const changes = records.filter((record)=>record.sourceTable==="developments");
+  return <div className="space-y-3">
+    {company && <CompanyProfile company={company}/>}
+    <div className="grid gap-2 sm:grid-cols-4"><Metric icon={Landmark} value={board.length} label="Board records"/><Metric icon={Users} value={executives.length} label="Executive records" tone="violet"/><Metric icon={Layers3} value={shareholders.length} label="Shareholder records" tone="teal"/><Metric icon={Activity} value={changes.length} label="Corporate developments" tone="amber"/></div>
+    <Distribution records={records} keyName="recordType" accent={accent} title="Corporate information coverage"/>
+  </div>;
+}
+
+function PillarSpecificOverview({ pillar, company, records, competitors, accent, isAll, unassignedCount }: { pillar: TicPillar; company?: PillarCompetitor; records: PillarRecord[]; competitors: PillarCompetitor[]; accent: string; isAll: boolean; unassignedCount: number }) {
   if (pillar.slug === "business-description" && company) return <CompanyProfile company={company}/>;
   if (pillar.slug === "financial-intelligence") return <FinanceOverview records={records} accent={accent}/>;
   if (pillar.slug === "technology-intelligence") return <TechOverview records={records} accent={accent}/>;
   if (pillar.slug === "ma-intelligence") return <MnaOverview records={records} accent={accent}/>;
+  if (pillar.slug === "business-insights") return <InsightsOverview pillar={pillar} records={records} accent={accent}/>;
+  if (pillar.slug === "commercial-intelligence") return <CommercialOverview records={records} accent={accent} company={company} unassignedCount={unassignedCount}/>;
+  if (pillar.slug === "business-clients-intelligence") return <ClientsOverview records={records} accent={accent} company={company} isAll={isAll}/>;
+  if (pillar.slug === "threat-predictive-ai") return <ThreatOverview records={records} accent={accent}/>;
+  if (pillar.slug === "corporate-intelligence") return <CorporateOverview records={records} company={company} accent={accent}/>;
   if (pillar.slug === "governance-intelligence") return <GenericOverview pillar={pillar} records={records} accent={accent}/>;
   if (pillar.slug === "digital-social-intelligence") {
     const profiles=records.filter((r)=>r.sourceTable==="social_profiles");
     const posts=records.filter((r)=>r.sourceTable==="social_posts");
     const platforms=new Map<string,number>(); profiles.forEach((p)=>platforms.set(String(attr(p,"platform")||p.category),(platforms.get(String(attr(p,"platform")||p.category))||0)+1));
-    return <div className="space-y-3"><div className="grid gap-2 sm:grid-cols-3"><Metric icon={Users} value={profiles.length} label="Tracked social profiles"/><Metric icon={Activity} value={posts.length} label="Collected public posts" tone="teal"/><Metric icon={Network} value={platforms.size} label="Platforms represented" tone="violet"/></div><div className="grid gap-3 xl:grid-cols-2"><Distribution records={profiles} keyName="category" accent={accent} title="Profiles by platform"/><section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-[11px] font-extrabold text-slate-900">Tracked accounts</h3>{profiles.length?<div className="space-y-2">{profiles.map((p)=><div key={p.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"><div className="min-w-0"><p className="truncate text-[10px] font-extrabold text-slate-800">{String(attr(p,"handle")||p.title)}</p><p className="text-[8px] text-slate-500">{String(attr(p,"platform")||p.category)} · {p.status||"status unavailable"}</p></div>{safeUrl(p.sourceUrl)&&<a href={safeUrl(p.sourceUrl)!} target="_blank" rel="noopener noreferrer" className="text-[8px] font-bold text-blue-700">Open <ExternalLink className="inline h-3 w-3"/></a>}</div>)}</div>:<Empty title="No social profiles" detail="No public social profile is connected to this company."/>}</section></div><section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-[11px] font-extrabold text-slate-900">Latest public posts</h3><TabRecords records={posts.slice(0,6)} accent={accent}/></section></div>;
+    return <div className="space-y-3"><div className="grid gap-2 sm:grid-cols-3"><Metric icon={Users} value={profiles.length} label="Tracked social profiles"/><Metric icon={Activity} value={posts.length} label="Collected public posts" tone="teal"/><Metric icon={Network} value={platforms.size} label="Platforms represented" tone="violet"/></div><div className="grid gap-3 xl:grid-cols-2"><Distribution records={profiles} keyName="category" accent={accent} title="Profiles by platform"/><section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-[11px] font-extrabold text-slate-900">Tracked accounts</h3>{profiles.length?<div className="space-y-2">{profiles.map((p)=><div key={p.id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"><div className="min-w-0"><p className="truncate text-[10px] font-extrabold text-slate-800">{String(attr(p,"handle")||p.title)}</p><p className="text-[8px] text-slate-500">{String(attr(p,"platform")||p.category)} · {p.status||"status unavailable"}</p></div>{safeUrl(p.sourceUrl)&&<a href={safeUrl(p.sourceUrl)!} target="_blank" rel="noopener noreferrer" className="text-[8px] font-bold text-blue-700">Open <ExternalLink className="inline h-3 w-3"/></a>}</div>)}</div>:<Empty title="No social profiles" detail="No public social profile is connected to this company."/></>}</section></div><section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-[11px] font-extrabold text-slate-900">Latest public posts</h3><TabRecords records={posts.slice(0,6)} accent={accent}/></section></div>;
   }
   if (pillar.slug === "market-competitive") {
     const perCompany=competitors.map((item)=>({name:item.name,count:records.filter((r)=>r.companySlug===item.slug).length})).sort((a,b)=>b.count-a.count);
@@ -448,7 +518,7 @@ export default function PillarCompanyWorkspace({ pillar, initialData }: Props) {
             <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_2px_12px_rgba(15,23,42,.035)] sm:p-4">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[8px] font-black uppercase tracking-[.16em] text-blue-700">{company?company.name:"TIC company universe"}</p><h3 className="mt-1 text-[13px] font-extrabold text-slate-900">{activeTabLabel}</h3></div><div className="flex w-full flex-wrap items-center gap-2 sm:w-auto"><label className="relative min-w-[170px] flex-1 sm:w-[220px]"><Search className="absolute left-3 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400"/><input value={recordSearch} onChange={(e)=>setRecordSearch(e.target.value)} placeholder="Search this company's records…" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 text-[9px] outline-none focus:border-blue-300"/></label><label className="relative"><span className="sr-only">Filter by category</span><select value={category} onChange={(e)=>setCategory(e.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-[9px] font-semibold text-slate-600"><option value="all">All categories</option>{categories.map((item)=><option key={item} value={item}>{item}</option>)}</select></label><button type="button" onClick={()=>{setRecordSearch("");setCategory("all");setRange("all");}} className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[9px] font-bold text-slate-500 hover:text-slate-900"><Filter className="h-3 w-3"/> Reset</button></div></div>
 
-              {activeTab==="analysis"?<AnalysisView pillar={pillar} company={company} records={companyRecords} coverageNote={initialData.coverageNote}/>:activeTab==="profile"&&company?<CompanyProfile company={company}/>:overview?<PillarSpecificOverview pillar={pillar} company={company} records={companyRecords} competitors={initialData.competitors} accent={pillar.accent}/>:<div className="space-y-3"><div className="flex items-center justify-between"><div><h4 className="text-[11px] font-extrabold text-slate-900">{activeTabLabel}</h4><p className="mt-1 text-[8px] text-slate-400">{recordsForTab.length} matching records for this company</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[8px] font-bold text-slate-500">{recordsForTab.length} records</span></div>{TabRecords records={recordsForTab} accent={pillar.accent} emptyTitle={"No "+activeTabLabel.toLowerCase()+" records for this company"}/>}</div>}
+              {activeTab==="analysis"?<AnalysisView pillar={pillar} company={company} records={companyRecords} coverageNote={initialData.coverageNote}/>:activeTab==="profile"&&company?<CompanyProfile company={company}/>:overview?<PillarSpecificOverview pillar={pillar} company={company} records={companyRecords} competitors={initialData.competitors} accent={pillar.accent} isAll={isAll} unassignedCount={unassignedCount}/>:<div className="space-y-3"><div className="flex items-center justify-between"><div><h4 className="text-[11px] font-extrabold text-slate-900">{activeTabLabel}</h4><p className="mt-1 text-[8px] text-slate-400">{recordsForTab.length} matching records for this company</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[8px] font-bold text-slate-500">{recordsForTab.length} records</span></div><TabRecords records={recordsForTab} accent={pillar.accent} emptyTitle={"No "+activeTabLabel.toLowerCase()+" records for this company"}/></div>}
             </section>
 
             <aside className="space-y-3">
