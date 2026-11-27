@@ -3,6 +3,8 @@ import { getTenantContext } from "@/lib/tenant/getTenantContext";
 import { getPillarWorkspaceData } from "@/lib/intelligence/pillarWorkspace";
 import { getTicPillar } from "@/lib/intelligence/ticPillars";
 import PillarWorkspaceClient from "@/components/intel/PillarWorkspaceClient";
+import GovernanceIntelligenceWorkspace from "@/components/intel/GovernanceIntelligenceWorkspace";
+import { getGovernanceDirectoryData } from "@/lib/intelligence/governanceDirectory";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,11 @@ export default async function PillarPage({ params }: { params: Promise<{ slug: s
         <p className="mt-2 text-sm leading-relaxed text-slate-500">We could not verify your membership in this TIC workspace, so no pillar intelligence was loaded.</p>
       </div>
     );
+  }
+
+  if (slug === "governance-intelligence") {
+    const governanceData = await getGovernanceDirectoryData(tenant.id);
+    return <GovernanceIntelligenceWorkspace initialData={governanceData} />;
   }
 
   const initialData = await getPillarWorkspaceData(tenant.id, slug);
