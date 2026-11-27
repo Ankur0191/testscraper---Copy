@@ -227,7 +227,7 @@ function FinanceOverview({ records, accent }: { records: PillarRecord[]; accent:
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       <Metric icon={Database} value={sources.length} label="Financial sources"/>
       <Metric icon={BarChart3} value={facts.length} label="Extracted facts" tone="emerald"/>
-      <Metric icon={Layers3Icon} value={segments.length} label="Segments" tone="violet"/>
+      <Metric icon={Layers3} value={segments.length} label="Segments" tone="violet"/>
       <Metric icon={Activity} value={signals.length} label="Financial signals" tone="amber"/>
     </div>
     {numeric.length ? <section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-[11px] font-extrabold text-slate-900">Reported financial metrics</h3><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{numeric.slice(0, 9).map((record) => <div key={record.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3"><p className="text-[8px] font-bold uppercase tracking-wider text-slate-400">{String(attr(record,"metricName") || record.title)}</p><p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{numericAttr(record,"value")?.toLocaleString()} <span className="text-[9px] font-bold text-slate-500">{String(attr(record,"unit") || "")}</span></p><p className="mt-1 text-[8px] text-slate-500">{attr(record,"fiscalYear") ? "FY "+attr(record,"fiscalYear") : "Period not supplied"} · {record.status || "Validation not supplied"}</p></div>)}</div></section>
