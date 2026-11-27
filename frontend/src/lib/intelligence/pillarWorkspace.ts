@@ -216,7 +216,7 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
     if (!articleIds.length) return events;
     const { data: articles, error } = await supabase
       .from("news_articles")
-      .select("id, title, source_name, source_url, article_url, canonical_url")
+      .select("id, title, source_name, source_url, article_url")
       .in("id", articleIds);
     if (error) throw new Error("Could not load linked news articles: " + error.message);
     const byId = new Map<string, DbRow>((articles || []).map((article: DbRow) => [text(article.id), article]));
@@ -226,7 +226,7 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
         ...event,
         article_title: article?.title,
         article_source_name: article?.source_name,
-        article_source_url: article?.article_url || article?.canonical_url || article?.source_url,
+        article_source_url: article?.article_url || article?.source_url,
       };
     });
   };
