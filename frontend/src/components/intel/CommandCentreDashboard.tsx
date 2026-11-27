@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -18,6 +18,7 @@ import {
   Landmark,
   Lightbulb,
   Network,
+  Search,
   Layers3,
   ShieldAlert,
   Target,
@@ -364,6 +365,20 @@ export default function CommandCentreDashboard({
   onSelectCompetitor,
   onOpenExplorer,
 }: CommandCentreProps) {
+  const [pillarSearch, setPillarSearch] = useState("");
+  const [pillarCoverage, setPillarCoverage] = useState<"all" | "connected" | "empty">("all");
+
+  const visiblePillars = useMemo(() => {
+    const query = normalizeSearchText(pillarSearch);
+    return PILLARS.filter((pillar) => {
+      const matchesSearch = !query || normalizeSearchText([pillar.name, pillar.description].join(" ")).includes(query);
+      const count = pillarCounts[pillar.slug] ?? 0;
+      const matchesCoverage = pillarCoverage === "all" ||
+        (pillarCoverage === "connected" ? count > 0 : count === 0);
+      return matchesSearch && matchesCoverage;
+    });
+  }, [pillarSearch, pillarCoverage, pillarCounts]);
+
   const themeCounts = useMemo(() => {
     const counts = new Map<string, number>();
     intelligence.forEach((signal) => {
@@ -676,43 +691,92 @@ export default function CommandCentreDashboard({
           )}
         </section>
 
-        <section className="overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-            <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[var(--accent)]">Intelligence architecture</p>
-              <h2 className="mt-0.5 text-[16px] font-extrabold tracking-tight text-[var(--text-primary)]">12 RivalMap pillars</h2>
+        <section className="overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
+          <div className="border-b border-[var(--border)] px-5 py-5 sm:px-7 sm:py-6">
+            <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                  <span>Command Center</span>
+                  <span className="text-[var(--border-strong)]">/</span>
+                  <span className="text-[var(--accent-strong)]">Intelligence Architecture</span>
+                </div>
+                <h2 className="mt-3 text-[25px] font-black leading-tight tracking-[-0.04em] text-[var(--text-primary)] sm:text-[30px]">Explore intelligence pillars</h2>
+                <p className="mt-2 max-w-2xl text-[12px] leading-relaxed text-[var(--text-secondary)] sm:text-[13px]">A structured view of the intelligence shaping your competitive landscape.</p>
+              </div>
+
+              <div className="flex w-full flex-col gap-2 sm:flex-row xl:w-auto xl:min-w-[440px]">
+                <label className="relative block min-w-0 flex-1">
+                  <span className="sr-only">Search intelligence pillars</span>
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                  <input
+                    value={pillarSearch}
+                    onChange={(event) => setPillarSearch(event.target.value)}
+                    placeholder="Search pillars"
+                    className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-elevated,var(--surface))] pl-10 pr-3 text-[11px] font-semibold text-[var(--text-primary)] outline-none transition placeholder:font-medium placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+                  />
+                </label>
+                <label className="relative block sm:w-[170px]">
+                  <span className="sr-only">Filter pillar coverage</span>
+                  <select
+                    value={pillarCoverage}
+                    onChange={(event) => setPillarCoverage(event.target.value as "all" | "connected" | "empty")}
+                    className="h-11 w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-elevated,var(--surface))] px-3 pr-8 text-[11px] font-semibold text-[var(--text-primary)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]"
+                  >
+                    <option value="all">All pillars</option>
+                    <option value="connected">Connected data</option>
+                    <option value="empty">No records yet</option>
+                  </select>
+                  <span aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]">⌄</span>
+                </label>
+                <span className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] px-4 text-[10px] font-extrabold text-[var(--accent-strong)]">{visiblePillars.length} domains</span>
+              </div>
             </div>
-            <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[9px] font-extrabold text-[var(--accent-strong)]">12 domains</span>
           </div>
-          <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 xl:grid-cols-6 2xl:grid-cols-12">
-            {PILLARS.map((pillar, index) => {
+
+          <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-4 xl:gap-3.5 xl:p-7">
+            {visiblePillars.map((pillar) => {
+              const index = PILLARS.findIndex((item) => item.slug === pillar.slug);
               const Icon = pillar.icon;
               const color = chartColors[index % chartColors.length];
               const count = pillarCounts[pillar.slug] ?? 0;
-              const content = (
-                <>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl border" style={{ color, borderColor: `color-mix(in srgb, ${color} 25%, var(--border))`, background: `color-mix(in srgb, ${color} 11%, var(--surface))` }}>
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="text-[8px] font-black tracking-wide text-[var(--text-muted)]">{String(index + 1).padStart(2, "0")}</span>
-                  </div>
-                  <span className="mt-2 block min-h-[30px] text-[9px] font-extrabold leading-snug text-[var(--text-primary)]">{pillar.name}</span>
-                  <span className="mt-auto flex items-center justify-between gap-1 border-t border-[var(--border)] pt-2">
-                    <span className="text-[12px] font-black tabular-nums text-[var(--text-primary)]">{count.toLocaleString()}</span>
-                    <span className="flex items-center gap-1 text-[8px] font-semibold text-[var(--text-muted)]">
-                      <span>{count ? "records" : "no records yet"}</span>
-                    </span>
-                  </span>
-                </>
-              );
-              const tileClass = "group flex min-h-[112px] min-w-0 flex-col rounded-[15px] border border-[var(--border)] bg-[var(--surface)] p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
+              const tileClass = "group relative flex min-h-[186px] min-w-0 flex-col overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-4 text-left shadow-[0_2px_10px_rgba(15,23,42,0.025)] transition duration-200 hover:-translate-y-1 hover:border-[var(--accent)]/35 hover:shadow-[0_14px_30px_rgba(15,23,42,0.075)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 sm:min-h-[194px] sm:p-5";
               return (
-                <Link key={pillar.slug} href={pillar.href} className={tileClass}>{content}</Link>
+                <Link key={pillar.slug} href={pillar.href} className={tileClass}>
+                  <span aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full opacity-0 blur-2xl transition-opacity duration-200 group-hover:opacity-100" style={{ background: color }} />
+                  <div className="relative flex items-center gap-3">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] border" style={{ color, borderColor: `color-mix(in srgb, ${color} 23%, var(--border))`, background: `color-mix(in srgb, ${color} 12%, var(--surface))` }}>
+                      <Icon className="h-5 w-5" strokeWidth={1.8} />
+                    </span>
+                    <span className="text-[10px] font-extrabold tracking-[0.12em] text-[var(--text-muted)]">{String(index + 1).padStart(2, "0")}</span>
+                  </div>
+                  <h3 className="relative mt-3 text-[15px] font-extrabold leading-snug tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent-strong)] sm:text-[16px]">{pillar.name}</h3>
+                  <p className="relative mt-1.5 min-h-[36px] text-[11px] leading-[1.55] text-[var(--text-secondary)]">{pillar.description}</p>
+                  <div className="relative mt-auto flex items-end justify-between gap-2 border-t border-[var(--border)] pt-3">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[23px] font-black leading-none tracking-[-0.035em] tabular-nums text-[var(--accent-strong)]">{count.toLocaleString()}</span>
+                      <span className="text-[10px] font-medium text-[var(--text-secondary)]">{count === 1 ? "record" : "records"}</span>
+                    </div>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--accent-strong)] transition-all group-hover:translate-x-0.5 group-hover:bg-[var(--accent-soft)]">
+                      <ArrowUpRight className="h-4 w-4" />
+                    </span>
+                  </div>
+                </Link>
               );
             })}
           </div>
-          <p className="px-4 pb-3 text-[8px] leading-relaxed text-[var(--text-muted)]">Counts aggregate connected TIC source records. A record can appear in more than one pillar when it supports multiple intelligence views.</p>
+
+          {visiblePillars.length === 0 && (
+            <div className="px-5 pb-8 pt-3 text-center">
+              <p className="text-[12px] font-bold text-[var(--text-primary)]">No pillars match your search</p>
+              <p className="mt-1 text-[10px] text-[var(--text-secondary)]">Try a different term or switch the coverage filter.</p>
+              <button type="button" onClick={() => { setPillarSearch(""); setPillarCoverage("all"); }} className="mt-3 rounded-lg px-3 py-2 text-[10px] font-extrabold text-[var(--accent-strong)] hover:bg-[var(--accent-soft)]">Clear filters</button>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] px-5 py-4 sm:px-7">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+            <p className="text-[9px] leading-relaxed text-[var(--text-muted)]">Counts reflect connected TIC source records; a record may support more than one pillar.</p>
+          </div>
         </section>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2 text-[8px] text-[var(--text-muted)]">
