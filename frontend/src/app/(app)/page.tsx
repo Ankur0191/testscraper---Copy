@@ -5,6 +5,7 @@ import {
   type DashboardDataResult,
 } from "@/lib/intelligence/dashboardData";
 import { SUPABASE_CONFIGURED } from "@/lib/supabase/server";
+import { EMPTY_PILLAR_COUNTS } from "@/lib/intelligence/ticPillars";
 import { getTenantContext } from "@/lib/tenant/getTenantContext";
 
 function DashboardLoadingSkeleton() {
@@ -46,6 +47,7 @@ function WorkspaceAccessUnavailable() {
 const EMPTY_DASHBOARD_DATA: DashboardDataResult = {
   competitors: [],
   developments: [],
+  pillarCounts: EMPTY_PILLAR_COUNTS,
   fetchedAt: "",
   queryTimings: {
     clientInitMs: 0,

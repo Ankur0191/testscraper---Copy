@@ -31,7 +31,7 @@ function normalizeSourceType(value: unknown): IntelligenceSource["type"] {
   return allowed.has(sourceType) ? sourceType as IntelligenceSource["type"] : "company_website";
 }
 
-function mapSignal(row: DevelopmentRow): IntelligenceSignal {
+function mapSignal(row: DevelopmentRow, competitorSlug: string): IntelligenceSignal {
   const details = row.details && typeof row.details === "object" && !Array.isArray(row.details)
     ? row.details as Record<string, unknown>
     : {};
@@ -39,7 +39,7 @@ function mapSignal(row: DevelopmentRow): IntelligenceSignal {
 
   return {
     id: row.id,
-    company: { name: row.company_name, slug: row.company_id },
+    company: { name: row.company_name, slug: competitorSlug },
     pillar: row.category,
     type: row.event_type,
     category: row.category,
@@ -201,7 +201,7 @@ export async function getCompetitorIntelligence(competitorIdOrSlug: string): Pro
   const slug = competitor.slug;
   const organizationId = dbCompetitor?.organization_id;
   const liveCompetitorId = dbCompetitor?.id ?? (UUID_RE.test(competitor.id) ? competitor.id : null);
-  const companyKeys = [...new Set([slug, competitor.externalId].filter((value): value is string => !!value))];
+  const companyKeys = [...new Set([slug, competitor.externalId, dbCompetitor?.id, competitor.name].filter((value): value is string => !!value))];
 
   let signals = getMockSignalsForCompetitor(slug);
   let governance: GovernanceIntelligence | undefined =
@@ -277,7 +277,7 @@ export async function getCompetitorIntelligence(competitorIdOrSlug: string): Pro
     const databaseGovernance = mapDatabaseGovernance(competitor.name, boardRows, executiveRows, shareholderRows, sourceRows);
     if (databaseGovernance) governance = databaseGovernance;
 
-    if (developmentRows.length > 0) signals = developmentRows.map(mapSignal);
+    if (developmentRows.length > 0) signals = developmentRows.map((row) => mapSignal(row, slug));
 
     if (newsEvents.length > 0) {
       const articleIds = [...new Set(newsEvents.map(event => event.article_id).filter((value): value is string => typeof value === "string" && !!value))];

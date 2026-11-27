@@ -3,6 +3,8 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import type { CompetitorRow, DevelopmentRow } from "@/lib/supabase/types";
+import { getTicPillarCounts } from "@/lib/intelligence/pillarWorkspace";
+import type { PillarCountMap } from "@/lib/intelligence/ticPillars";
 
 const COMPETITOR_COLUMNS =
   "id, slug, name, domain, description, revenue, employees, growth, core_business, key_markets, is_primary, is_tracked, external_id";
@@ -39,6 +41,7 @@ export type DashboardQueryTimings = {
 export type DashboardDataResult = {
   competitors: DashboardCompetitorRow[];
   developments: DevelopmentRow[];
+  pillarCounts: PillarCountMap;
   fetchedAt: string;
   queryTimings: DashboardQueryTimings;
 };
@@ -152,12 +155,19 @@ export async function fetchDashboardDataForOrganization(
   const developmentsStartedAt = performance.now();
   const developments = await fetchAllDevelopments(supabase, companyIdentifiers);
   const developmentsQueryMs = performance.now() - developmentsStartedAt;
+  const pillarCounts = await getTicPillarCounts(
+    supabase,
+    organizationId,
+    competitors as unknown as Array<Record<string, any>>,
+    developments as unknown as Array<Record<string, any>>,
+  );
   const totalQueryMs = performance.now() - totalStartedAt;
   const fetchedAt = new Date().toISOString();
 
   const result: DashboardDataResult = {
     competitors,
     developments,
+    pillarCounts,
     fetchedAt,
     queryTimings: {
       clientInitMs: Math.round(clientInitMs * 100) / 100,
