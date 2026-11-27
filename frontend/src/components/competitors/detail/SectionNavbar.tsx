@@ -8,6 +8,7 @@ const SECTIONS = [
   { id: "news", label: "News" },
   { id: "ma", label: "M&A" },
   { id: "linkedin", label: "LinkedIn" },
+  { id: "social", label: "Social" },
   { id: "hiring", label: "Hiring" },
   { id: "expansion", label: "Expansion" },
   { id: "financials", label: "Financials" },

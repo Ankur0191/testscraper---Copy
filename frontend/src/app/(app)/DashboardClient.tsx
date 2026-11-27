@@ -15,6 +15,7 @@ import { FilterState, IntelligenceSignal } from "@/lib/types";
 import { MOCK_INTELLIGENCE } from "@/data/mockIntelligence";
 import { refreshDashboardData } from "./actions";
 import type { CompetitorRow, DevelopmentRow } from "@/lib/supabase/types";
+import type { PillarCountMap } from "@/lib/intelligence/ticPillars";
 import {
   inferSignalFunction,
   isWithinTimeFilter,
@@ -149,6 +150,7 @@ function signalFromDevelopment(
 type DashboardInitialData = {
   competitors: Array<Partial<CompetitorRow> & { id: string; slug: string; name: string }>;
   developments: DevelopmentRow[];
+  pillarCounts: PillarCountMap;
   fetchedAt: string | null;
   queryTimings: {
     clientInitMs: number;
@@ -267,6 +269,7 @@ export default function IntelDashboardClient({
   const [hasInitialData, setHasInitialData] = useState(!initialLoadError);
   const [loading, setLoading] = useState(Boolean(initialLoadError));
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(initialData.fetchedAt);
+  const [pillarCounts, setPillarCounts] = useState<PillarCountMap>(initialData.pillarCounts);
   const [refreshError, setRefreshError] = useState<string | null>(initialLoadError);
   const activeRef = useRef(false);
   const inFlightRef = useRef(false);
@@ -294,6 +297,7 @@ export default function IntelDashboardClient({
           dashboardCompetitors.length > 0 ? dashboardCompetitors : FALLBACK_COMPETITORS
         )
       ));
+      setPillarCounts(result.pillarCounts);
       setLastRefreshedAt(result.fetchedAt);
       setHasInitialData(true);
       setRefreshError(null);
@@ -606,6 +610,7 @@ export default function IntelDashboardClient({
         competitors={trackedCompetitors}
         trackedCompetitorCount={trackedCompetitorCount}
         totalSignalCount={allSignals.length}
+        pillarCounts={pillarCounts}
         filters={filters}
         onFiltersChange={setFilters}
         onTimeFilterChange={(time) => setFilters((previous) => ({ ...previous, time }))}

@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { FilterState, IntelligenceSignal } from "@/lib/types";
+import type { PillarCountMap } from "@/lib/intelligence/ticPillars";
 import { TIME_FILTERS } from "@/lib/constants";
 import { inferSignalFunction, matchesNormalizedOption, normalizeSearchText, normalizeSignalType, parseSignalDate } from "@/lib/intelligence/normalization";
 import IntelFilters from "@/components/intel/IntelFilters";
@@ -54,6 +55,7 @@ type CommandCentreProps = {
   competitors: DashboardCompetitor[];
   trackedCompetitorCount: number;
   totalSignalCount: number;
+  pillarCounts: PillarCountMap;
   filters: FilterState;
   onFiltersChange: (filters: FilterState) => void;
   onTimeFilterChange: (value: string) => void;
@@ -72,24 +74,24 @@ type CommandCentreProps = {
 };
 
 const PILLARS: Array<{
+  slug: keyof PillarCountMap;
   name: string;
   description: string;
   icon: LucideIcon;
-  href?: string;
-  explore?: boolean;
+  href: string;
 }> = [
-  { name: "Business Description", description: "Company profiles and business footprint", icon: Building2, href: "/competitors" },
-  { name: "Financial Intelligence", description: "Financial performance and disclosures", icon: CircleDollarSign, href: "/financials" },
-  { name: "M&A Intelligence", description: "Acquisitions, divestments and ownership", icon: Handshake, href: "/competitors" },
-  { name: "Business Insights", description: "Executive signals and synthesized context", icon: Lightbulb, explore: true },
-  { name: "Governance Intelligence", description: "Leadership, boards and governance", icon: Landmark, href: "/governance" },
-  { name: "Commercial Intelligence", description: "Services, contracts and market activity", icon: BriefcaseBusiness, href: "/competitors" },
-  { name: "Digital & Social Intelligence", description: "Digital presence and social activity", icon: Network, href: "/technology" },
-  { name: "Business & Clients Intelligence", description: "Customers, relationships and contracts", icon: Users, href: "/competitors" },
-  { name: "Threat & Predictive AI", description: "Emerging risks and forward-looking signals", icon: ShieldAlert, href: "/news" },
-  { name: "Corporate Intelligence", description: "Corporate structure and leadership context", icon: FileSearch, href: "/governance" },
-  { name: "Technology Intelligence", description: "Technology, products and innovation", icon: Cpu, href: "/technology" },
-  { name: "Market & Competitive", description: "Competitor landscape and market shifts", icon: BarChart3, href: "/competitors" },
+  { slug: "business-description", name: "Business Description", description: "Company profiles and business footprint", icon: Building2, href: "/pillars/business-description" },
+  { slug: "financial-intelligence", name: "Financial Intelligence", description: "Financial performance and disclosures", icon: CircleDollarSign, href: "/pillars/financial-intelligence" },
+  { slug: "ma-intelligence", name: "M&A Intelligence", description: "Acquisitions, divestments and ownership", icon: Handshake, href: "/pillars/ma-intelligence" },
+  { slug: "business-insights", name: "Business Insights", description: "Executive signals and synthesized context", icon: Lightbulb, href: "/pillars/business-insights" },
+  { slug: "governance-intelligence", name: "Governance Intelligence", description: "Leadership, boards and governance", icon: Landmark, href: "/pillars/governance-intelligence" },
+  { slug: "commercial-intelligence", name: "Commercial Intelligence", description: "Services, contracts and market activity", icon: BriefcaseBusiness, href: "/pillars/commercial-intelligence" },
+  { slug: "digital-social-intelligence", name: "Digital & Social Intelligence", description: "Digital presence and social activity", icon: Network, href: "/pillars/digital-social-intelligence" },
+  { slug: "business-clients-intelligence", name: "Business & Clients Intelligence", description: "Customers, relationships and contracts", icon: Users, href: "/pillars/business-clients-intelligence" },
+  { slug: "threat-predictive-ai", name: "Threat & Predictive AI", description: "Emerging risks and forward-looking signals", icon: ShieldAlert, href: "/pillars/threat-predictive-ai" },
+  { slug: "corporate-intelligence", name: "Corporate Intelligence", description: "Corporate structure and leadership context", icon: FileSearch, href: "/pillars/corporate-intelligence" },
+  { slug: "technology-intelligence", name: "Technology Intelligence", description: "Technology, products and innovation", icon: Cpu, href: "/pillars/technology-intelligence" },
+  { slug: "market-competitive", name: "Market & Competitive", description: "Competitor landscape and market shifts", icon: BarChart3, href: "/pillars/market-competitive" },
 ];
 
 function signalTimestamp(signal: IntelligenceSignal) {
@@ -345,6 +347,7 @@ export default function CommandCentreDashboard({
   competitors,
   trackedCompetitorCount,
   totalSignalCount,
+  pillarCounts,
   filters,
   onFiltersChange,
   onTimeFilterChange,
@@ -494,17 +497,6 @@ export default function CommandCentreDashboard({
       .sort((a, b) => b.signalCount - a.signalCount || a.name.localeCompare(b.name))
       .slice(0, 5);
   }, [competitors, intelligence, comparisonPrevious, hasGrowthBaseline]);
-
-  const pillarStats = useMemo(() => {
-    const stats = new Map<string, { current: number; previous: number; growth: Growth }>();
-    PILLARS.forEach((pillar) => {
-      const key = normalizeSearchText(pillar.name);
-      const current = comparisonCurrent.filter((signal) => normalizeSearchText(signal.pillar || "") === key).length;
-      const previous = comparisonPrevious.filter((signal) => normalizeSearchText(signal.pillar || "") === key).length;
-      stats.set(key, { current, previous, growth: growthFromCounts(current, previous, hasGrowthBaseline) });
-    });
-    return stats;
-  }, [comparisonCurrent, comparisonPrevious, hasGrowthBaseline]);
 
   const competitorMoveCount = intelligence.filter(isCompetitorMove).length;
   const previousCompetitorMoveCount = comparisonPrevious.filter(isCompetitorMove).length;
@@ -696,7 +688,7 @@ export default function CommandCentreDashboard({
             {PILLARS.map((pillar, index) => {
               const Icon = pillar.icon;
               const color = chartColors[index % chartColors.length];
-              const stats = pillarStats.get(normalizeSearchText(pillar.name));
+              const count = pillarCounts[pillar.slug] ?? 0;
               const content = (
                 <>
                   <div className="flex items-center justify-between gap-1">
@@ -707,23 +699,20 @@ export default function CommandCentreDashboard({
                   </div>
                   <span className="mt-2 block min-h-[30px] text-[9px] font-extrabold leading-snug text-[var(--text-primary)]">{pillar.name}</span>
                   <span className="mt-auto flex items-center justify-between gap-1 border-t border-[var(--border)] pt-2">
-                    <span className="text-[12px] font-black tabular-nums text-[var(--text-primary)]">{stats?.current ? stats.current.toLocaleString() : "—"}</span>
+                    <span className="text-[12px] font-black tabular-nums text-[var(--text-primary)]">{count.toLocaleString()}</span>
                     <span className="flex items-center gap-1 text-[8px] font-semibold text-[var(--text-muted)]">
-                      {stats?.growth.label && <span className={stats.growth.positive === false ? "text-[var(--negative)]" : "text-[var(--positive)]"}>{stats.growth.label}</span>}
-                      <span>{stats?.current ? "records" : "not mapped"}</span>
+                      <span>{count ? "records" : "no records yet"}</span>
                     </span>
                   </span>
                 </>
               );
               const tileClass = "group flex min-h-[112px] min-w-0 flex-col rounded-[15px] border border-[var(--border)] bg-[var(--surface)] p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)]/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]";
-              return pillar.explore ? (
-                <button key={pillar.name} type="button" onClick={onOpenExplorer} className={tileClass}>{content}</button>
-              ) : (
-                <Link key={pillar.name} href={pillar.href || "/"} className={tileClass}>{content}</Link>
+              return (
+                <Link key={pillar.slug} href={pillar.href} className={tileClass}>{content}</Link>
               );
             })}
           </div>
-          <p className="px-4 pb-3 text-[8px] leading-relaxed text-[var(--text-muted)]">Pillar figures count only records explicitly mapped to each pillar. Unmapped domains are left unscored rather than estimated.</p>
+          <p className="px-4 pb-3 text-[8px] leading-relaxed text-[var(--text-muted)]">Counts aggregate connected TIC source records. A record can appear in more than one pillar when it supports multiple intelligence views.</p>
         </section>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2 text-[8px] text-[var(--text-muted)]">

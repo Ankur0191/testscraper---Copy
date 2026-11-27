@@ -69,7 +69,7 @@ function usableExternalUrl(value?: string): string | undefined {
   }
 }
 
-export default function IntelligenceItem({ item }: { item: IntelligenceSignal }) {
+export default function IntelligenceItem({ item, isSelected = false }: { item: IntelligenceSignal; isSelected?: boolean }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDiscussionOpen, setIsDiscussionOpen] = useState(false);
   const [discussionNote, setDiscussionNote] = useState("");
@@ -134,12 +134,17 @@ export default function IntelligenceItem({ item }: { item: IntelligenceSignal })
   };
 
   return (
-    <article className={cn(
-      "group relative overflow-hidden rounded-xl border bg-white transition duration-200",
-      isExpanded
-        ? "border-slate-300 shadow-[0_8px_24px_rgba(15,23,42,0.07)]"
-        : "border-slate-200 hover:border-slate-300 hover:shadow-[0_4px_16px_rgba(15,23,42,0.06)]"
-    )}>
+    <article
+      data-intelligence-id={item.id}
+      className={cn(
+        "group relative overflow-hidden rounded-xl border bg-white transition duration-200",
+        isSelected
+          ? "border-blue-300 bg-blue-50/40 shadow-[0_0_0_3px_rgba(59,130,246,.12)]"
+          : isExpanded
+            ? "border-slate-300 shadow-[0_8px_24px_rgba(15,23,42,0.07)]"
+            : "border-slate-200 hover:border-slate-300 hover:shadow-[0_4px_16px_rgba(15,23,42,0.06)]"
+      )}
+    >
       <div className={cn("absolute inset-y-0 left-0 w-1", theme.accent)} />
 
       <div className="grid grid-cols-1 gap-3 py-4 pl-5 pr-4 sm:pl-6 sm:pr-5 md:grid-cols-[minmax(0,1fr)_144px] md:items-center md:gap-6">
