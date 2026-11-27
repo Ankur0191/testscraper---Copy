@@ -214,7 +214,11 @@ export async function getGovernanceDirectoryData(organizationId: string): Promis
   companyList.sort((a, b) => {
     const scoreA = a.boardMembers.length + a.executives.length + a.shareholders.length;
     const scoreB = b.boardMembers.length + b.executives.length + b.shareholders.length;
-    return scoreB - scoreA || Number(b.isPrimary) - Number(a.isPrimary) || a.name.localeCompare(b.name);
+    return scoreB - scoreA ||
+      b.shareholders.length - a.shareholders.length ||
+      b.boardMembers.length - a.boardMembers.length ||
+      Number(b.isPrimary) - Number(a.isPrimary) ||
+      a.name.localeCompare(b.name);
   });
 
   const totalBoardMembers = companyList.reduce((sum, company) => sum + company.boardMembers.length, 0);
