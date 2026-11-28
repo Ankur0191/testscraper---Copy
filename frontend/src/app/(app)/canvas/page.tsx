@@ -17,12 +17,14 @@ import type { LucideIcon } from "lucide-react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import LeapStrategyPanel from "@/components/canvas/LeapStrategyPanel";
+import CompanyLogo from "@/components/ui/CompanyLogo";
 
 type Company = {
   id: string;
   name: string;
   slug: string;
   domain: string | null;
+  logo_url: string | null;
   description: string | null;
   website: string | null;
   is_primary: boolean;
@@ -96,7 +98,7 @@ export default function LeapStrategyPage() {
         const db = createClient() as any;
         const companyResult = await db
           .from("competitors")
-          .select("id,name,slug,domain,description,website,is_primary,external_id")
+          .select("id,name,slug,domain,logo_url,description,website,is_primary,external_id")
           .eq("organization_id", organizationId)
           .order("is_primary", { ascending: false })
           .order("name", { ascending: true });
@@ -228,9 +230,13 @@ export default function LeapStrategyPage() {
         <section className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#0F1D32] shadow-sm">
-                <img src="/brands/bureau-veritas-logo.svg" alt="Bureau Veritas" className="h-full w-full object-contain" />
-              </div>
+              <CompanyLogo
+                name={primaryCompany.name}
+                domain={primaryCompany.domain}
+                logoUrl={primaryCompany.logo_url}
+                size={48}
+                className="rounded-xl border border-slate-200"
+              />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-[19px] font-black tracking-tight text-slate-950 sm:text-[21px]">

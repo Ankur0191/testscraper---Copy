@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HelpCircle, Menu, Building2, LogOut, ArrowUpRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ServerUser } from "@/lib/auth/types";
 import { getInitials } from "@/lib/auth/types";
 import { NotificationBell } from "@/components/notifications/NotificationCenter";
 import WorkspaceThemeSwitcher from "./WorkspaceThemeSwitcher";
+import CompanyLogo from "@/components/ui/CompanyLogo";
+import { useOrgContext } from "@/lib/context/OrgContext";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 
 const QUICK_LINKS = [
@@ -29,6 +31,12 @@ interface TopbarProps {
 
 export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
   const router = useRouter();
+  const { organizationId } = useOrgContext();
+  const [primaryCompany, setPrimaryCompany] = useState<{
+    name: string;
+    domain: string | null;
+    logo_url: string | null;
+  } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -37,6 +45,40 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
     serverUser?.member?.profile.fullName ?? null,
     serverUser?.email
   );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadPrimaryCompany() {
+      if (!organizationId || !SUPABASE_CONFIGURED) {
+        setPrimaryCompany(null);
+        return;
+      }
+
+      try {
+        const supabase = createClient() as any;
+        const { data, error } = await supabase
+          .from("competitors")
+          .select("name,domain,logo_url")
+          .eq("organization_id", organizationId)
+          .eq("is_primary", true)
+          .maybeSingle();
+
+        if (!cancelled && !error && data?.name) {
+          setPrimaryCompany({
+            name: data.name,
+            domain: data.domain ?? null,
+            logo_url: data.logo_url ?? null,
+          });
+        }
+      } catch {
+        // Keep the product wordmark available if workspace context cannot load.
+      }
+    }
+
+    void loadPrimaryCompany();
+    return () => { cancelled = true; };
+  }, [organizationId]);
 
   async function handleSignOut() {
     if (!SUPABASE_CONFIGURED) return;
@@ -47,7 +89,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
   }
 
   return (
-    <header className="relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#263B54] bg-[#0F1D32] px-4 text-slate-100 shadow-sm lg:px-7">
+    <header className="rivalmap-chrome relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#263B54] bg-[#0F1D32] px-4 text-slate-100 shadow-sm lg:px-7">
       <div className="flex min-w-0 items-center gap-4">
         <button
           onClick={toggleSidebar}
@@ -56,9 +98,23 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="hidden min-w-0 sm:block">
-          <div className="text-[12px] font-black tracking-[0.19em] text-white">RIVALMAP</div>
-          <div className="mt-0.5 text-[9px] font-semibold tracking-[0.16em] text-slate-400">INTELLIGENCE PLATFORM</div>
+        <div className="rivalmap-chrome flex min-w-0 items-center gap-2 sm:gap-2.5">
+          <span className="whitespace-nowrap text-[16px] font-extrabold tracking-[-0.025em] text-white sm:text-[17px]">RivalMap</span>
+          {primaryCompany && (
+            <>
+              <span className="text-[13px] font-semibold text-slate-300 sm:text-[14px]">of</span>
+              <span className="max-w-[min(34vw,260px)] truncate whitespace-nowrap text-[15px] font-bold tracking-[-0.015em] text-white sm:text-[16px]">
+                {primaryCompany.name}
+              </span>
+              <CompanyLogo
+                name={primaryCompany.name}
+                domain={primaryCompany.domain}
+                logoUrl={primaryCompany.logo_url}
+                size={36}
+                className="ml-0.5 border border-white/20"
+              />
+            </>
+          )}
         </div>
       </div>
 
@@ -73,10 +129,10 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
             <Building2 className="h-4 w-4" />
           </span>
           <span className="flex flex-col pr-1">
-            <span className="mb-1 text-[12px] font-extrabold leading-none text-white">
+            <span className="mb-1 text-[13px] font-extrabold leading-none text-white">
               {serverUser?.member?.organizationId ? "My Organization" : "RivalMap"}
             </span>
-            <span className="text-[9px] font-bold uppercase leading-none tracking-wide text-slate-400">
+            <span className="text-[10px] font-bold uppercase leading-none tracking-wide text-slate-300">
               Workspace · Manage team
             </span>
           </span>
@@ -108,7 +164,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
                   key={item.href}
                   type="button"
                   onClick={() => { setHelpOpen(false); router.push(item.href); }}
-                  className="flex w-full items-center justify-between px-4 py-2 text-left text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  className="flex w-full items-center justify-between px-4 py-2.5 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   {item.label}<ArrowUpRight className="h-3 w-3 text-slate-400" />
                 </button>

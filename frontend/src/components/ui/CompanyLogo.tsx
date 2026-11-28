@@ -3,11 +3,11 @@
  *
  * Renders a company logo using the following fallback sequence:
  *   1. logo_url (custom override stored in Supabase competitors.logo_url)
- *   2. Logo.dev CDN image derived from competitor.domain
+ *   2. Logo.dev image derived from competitor.domain and served through the
+ *      shared same-origin cache route (30-day server and browser cache)
  *   3. Generated initials (never a broken-image icon)
  *
- * The NEXT_PUBLIC_LOGO_DEV_TOKEN is the publishable key — safe for client use.
- * LOGO_DEV_SECRET_KEY is NEVER referenced here or in any client component.
+ * Logo.dev credentials are used only by the server-side image route.
  */
 
 "use client";
@@ -49,13 +49,25 @@ function getColorForName(name: string) {
 }
 
 // ── Logo.dev URL builder ──────────────────────────────────────────────────────
-function buildLogoDevUrl(domain: string, size: number): string {
-  const token = process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN;
-  if (!token || !domain) return "";
-  // Use power-of-2 sizes that Logo.dev CDN caches efficiently
-  const cdnSize = size <= 32 ? 64 : size <= 64 ? 128 : 256;
-  return `https://img.logo.dev/${domain}?token=${token}&size=${cdnSize}&format=png&fallback=monogram`;
+function buildLogoDevUrl(domain: string): string {
+  if (!domain) return "";
+  // One canonical asset URL per company across the entire product.
+  const normalizedDomain = domain.trim().toLowerCase();
+  return `/api/company-logo?domain=${encodeURIComponent(normalizedDomain)}`;
 }
+
+function logoDevDomainFromUrl(value?: string | null): string | null {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.hostname.toLowerCase() !== "img.logo.dev") return null;
+    const domain = parsed.pathname.split("/").filter(Boolean)[0];
+    return domain && /^[a-z0-9.-]+$/i.test(domain) ? domain.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 export type CompanyLogoProps = {
@@ -82,8 +94,12 @@ function CompanyLogo({
   className,
   compact = false,
 }: CompanyLogoProps) {
-  // Resolve the image source with fallback chain
-  const resolvedSrc = logoUrl || (domain ? buildLogoDevUrl(domain, size) : "");
+  // Legacy rows may already contain a full Logo.dev URL. Normalize those
+  // URLs through the shared cache route too; custom uploaded logos remain intact.
+  const storedLogoDevDomain = logoDevDomainFromUrl(logoUrl);
+  const resolvedSrc = storedLogoDevDomain
+    ? buildLogoDevUrl(storedLogoDevDomain)
+    : logoUrl || (domain ? buildLogoDevUrl(domain) : "");
 
   const [imgError, setImgError] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
