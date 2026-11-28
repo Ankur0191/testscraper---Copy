@@ -293,7 +293,14 @@ export default function LeapStrategyPage() {
         <LeapStrategyPanel
           organizationId={organizationId}
           primaryCompany={primaryCompany}
-          companies={companies.map((company) => ({ id: company.id, name: company.name, slug: company.slug, is_primary: company.is_primary }))}
+          companies={companies.map((company) => ({
+            id: company.id,
+            name: company.name,
+            slug: company.slug,
+            domain: company.domain,
+            logo_url: company.logo_url,
+            is_primary: company.is_primary,
+          }))}
           coverage={coverage}
         />
       </div>
