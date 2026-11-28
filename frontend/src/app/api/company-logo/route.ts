@@ -13,7 +13,6 @@ function isValidDomain(domain: string): boolean {
 const LOGO_IMAGE_SIZE = 128;
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 /**
  * Same-origin Logo.dev image proxy.
