@@ -58,6 +58,19 @@ function buildLogoDevUrl(domain: string, size: number): string {
   return `/api/company-logo?domain=${encodeURIComponent(normalizedDomain)}&size=${cdnSize}`;
 }
 
+function logoDevDomainFromUrl(value?: string | null): string | null {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.hostname.toLowerCase() !== "img.logo.dev") return null;
+    const domain = parsed.pathname.split("/").filter(Boolean)[0];
+    return domain && /^[a-z0-9.-]+$/i.test(domain) ? domain.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+
 // ── Props ─────────────────────────────────────────────────────────────────────
 export type CompanyLogoProps = {
   /** Company display name (used for initials fallback + alt text) */
@@ -83,8 +96,12 @@ function CompanyLogo({
   className,
   compact = false,
 }: CompanyLogoProps) {
-  // Resolve the image source with fallback chain
-  const resolvedSrc = logoUrl || (domain ? buildLogoDevUrl(domain, size) : "");
+  // Legacy rows may already contain a full Logo.dev URL. Normalize those
+  // URLs through the shared cache route too; custom uploaded logos remain intact.
+  const storedLogoDevDomain = logoDevDomainFromUrl(logoUrl);
+  const resolvedSrc = storedLogoDevDomain
+    ? buildLogoDevUrl(storedLogoDevDomain, size)
+    : logoUrl || (domain ? buildLogoDevUrl(domain, size) : "");
 
   const [imgError, setImgError] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
