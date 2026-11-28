@@ -38,6 +38,8 @@ type ResearchRow = {
 };
 
 type DevelopmentRow = {
+  id: string;
+  company_id: string | null;
   company_name: string | null;
   published_at: string | null;
   event_type: string | null;
