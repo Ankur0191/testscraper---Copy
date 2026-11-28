@@ -49,13 +49,11 @@ function getColorForName(name: string) {
 }
 
 // ── Logo.dev URL builder ──────────────────────────────────────────────────────
-function buildLogoDevUrl(domain: string, size: number): string {
+function buildLogoDevUrl(domain: string): string {
   if (!domain) return "";
-  // Reuse only three image sizes across the product so identical company logos
-  // share one browser-cache entry.
-  const cdnSize = size <= 32 ? 64 : size <= 64 ? 128 : 256;
+  // One canonical asset URL per company across the entire product.
   const normalizedDomain = domain.trim().toLowerCase();
-  return `/api/company-logo?domain=${encodeURIComponent(normalizedDomain)}&size=${cdnSize}`;
+  return `/api/company-logo?domain=${encodeURIComponent(normalizedDomain)}`;
 }
 
 function logoDevDomainFromUrl(value?: string | null): string | null {
@@ -100,8 +98,8 @@ function CompanyLogo({
   // URLs through the shared cache route too; custom uploaded logos remain intact.
   const storedLogoDevDomain = logoDevDomainFromUrl(logoUrl);
   const resolvedSrc = storedLogoDevDomain
-    ? buildLogoDevUrl(storedLogoDevDomain, size)
-    : logoUrl || (domain ? buildLogoDevUrl(domain, size) : "");
+    ? buildLogoDevUrl(storedLogoDevDomain)
+    : logoUrl || (domain ? buildLogoDevUrl(domain) : "");
 
   const [imgError, setImgError] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
