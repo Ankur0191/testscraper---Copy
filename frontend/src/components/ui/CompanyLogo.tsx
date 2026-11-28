@@ -3,11 +3,11 @@
  *
  * Renders a company logo using the following fallback sequence:
  *   1. logo_url (custom override stored in Supabase competitors.logo_url)
- *   2. Logo.dev CDN image derived from competitor.domain
+ *   2. Logo.dev image derived from competitor.domain and served through the
+ *      shared same-origin cache route (30-day server and browser cache)
  *   3. Generated initials (never a broken-image icon)
  *
- * The NEXT_PUBLIC_LOGO_DEV_TOKEN is the publishable key — safe for client use.
- * LOGO_DEV_SECRET_KEY is NEVER referenced here or in any client component.
+ * Logo.dev credentials are used only by the server-side image route.
  */
 
 "use client";
