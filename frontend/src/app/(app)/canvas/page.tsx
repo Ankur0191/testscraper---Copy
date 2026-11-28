@@ -228,8 +228,8 @@ export default function LeapStrategyPage() {
         <section className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F1D32] text-white shadow-sm">
-                <Building2 size={21} />
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#0F1D32] shadow-sm">
+                <img src="/brands/bureau-veritas-logo.svg" alt="Bureau Veritas" className="h-full w-full object-contain" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
