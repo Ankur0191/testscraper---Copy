@@ -38,6 +38,7 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import { useOrgContext } from "@/lib/context/OrgContext";
+import LeapStrategyPanel from "@/components/canvas/LeapStrategyPanel";
 
 // -----------------------------------------------------------------------------
 // A real Business Model Canvas: live company evidence + workspace-owned edits.
@@ -1243,6 +1244,14 @@ export default function CanvasPage() {
 
       <section className="min-h-0 flex-1 overflow-auto p-3 sm:p-4 lg:p-5">
         <div className="mx-auto max-w-[1800px]">
+          {activeCompany?.is_primary && organizationId && (
+            <LeapStrategyPanel
+              organizationId={organizationId}
+              primaryCompany={activeCompany}
+              companies={companies}
+              coverage={coverage}
+            />
+          )}
           {loadingEvidence && (
             <div className="mb-3 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-800"><Loader2 size={14} className="animate-spin" /> Rebuilding the canvas from current competitor, financial, hiring, technology, industrial and news records…</div>
           )}
