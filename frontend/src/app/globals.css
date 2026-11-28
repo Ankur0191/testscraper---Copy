@@ -1130,3 +1130,17 @@ body {
     transform: none;
   }
 }
+
+
+/* Persistent RivalMap navigation chrome: deep navy across every workspace theme. */
+:root[data-theme] {
+  --sidebar: #0F1D32;
+  --sidebar-fg: #F4F7FB;
+  --sidebar-muted: #C0CAD6;
+  --sidebar-subtle: #8798AC;
+  --sidebar-border: #263B54;
+  --sidebar-hover-bg: #1A2E48;
+  --sidebar-active-bg: #243B58;
+  --sidebar-active-fg: #FFFFFF;
+  --sidebar-footer-bg: #14263D;
+}
