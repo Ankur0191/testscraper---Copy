@@ -215,7 +215,7 @@ function NavItem({
       />
 
       {!isCollapsed && (
-        <span className="truncate text-[13px] font-semibold leading-none">{item.name}</span>
+        <span className="truncate text-[14px] font-semibold leading-none">{item.name}</span>
       )}
     </a>
   );
@@ -349,7 +349,7 @@ export default function Sidebar({
           ease: "easeOut",
         }}
         className={cn(
-          "h-screen bg-[var(--sidebar)] text-[var(--sidebar-fg)] flex flex-col shrink-0 z-50 relative",
+          "rivalmap-chrome h-screen bg-[var(--sidebar)] text-[var(--sidebar-fg)] flex flex-col shrink-0 z-50 relative",
           "fixed md:relative top-0 left-0",
           "border-r border-[var(--sidebar-border)] shadow-sm md:shadow-none",
           "max-md:!w-[220px]",
@@ -374,7 +374,7 @@ export default function Sidebar({
         {!isCollapsed && (
           <>
             <span
-              className="text-[17px] font-black text-[var(--sidebar-fg)] tracking-tight flex-1"
+              className="text-[18px] font-extrabold text-white tracking-[-0.02em] flex-1"
               style={{ fontFamily: "var(--font-display, sans-serif)" }}
             >
               RivalMap
@@ -397,7 +397,7 @@ export default function Sidebar({
         {/* Workspace */}
         <section className="mb-8">
           {!isCollapsed ? (
-            <div className="px-3 mb-3 text-[10px] font-bold tracking-[0.2em] text-[var(--sidebar-subtle)] uppercase">
+            <div className="px-3 mb-3 text-[11px] font-bold tracking-[0.13em] text-[var(--sidebar-subtle)] uppercase">
               Main
             </div>
           ) : (
@@ -415,7 +415,7 @@ export default function Sidebar({
         <section>
           <div className="flex items-center justify-between px-3 mb-3">
             {!isCollapsed ? (
-              <span className="text-[10px] font-bold tracking-[0.2em] text-[var(--sidebar-subtle)] uppercase">
+              <span className="text-[11px] font-bold tracking-[0.13em] text-[var(--sidebar-subtle)] uppercase">
                 Intelligence
               </span>
             ) : (
@@ -503,10 +503,10 @@ export default function Sidebar({
           </div>
           {!isCollapsed && (
             <div className="min-w-0 text-left flex-1">
-              <div className="text-[13px] font-semibold text-[var(--sidebar-fg)] truncate leading-tight">
+              <div className="text-[14px] font-semibold text-white truncate leading-tight">
                 {displayName}
               </div>
-              <div className="text-[11px] font-extrabold tracking-wide text-[var(--sidebar-muted)] truncate mt-0.5">
+              <div className="text-[11px] font-bold tracking-wide text-[var(--sidebar-muted)] truncate mt-1">
                 {displayRoleLabel}
               </div>
             </div>
