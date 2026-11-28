@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Activity,
@@ -35,6 +36,7 @@ import IntelFilters from "@/components/intel/IntelFilters";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import CommandCentreVisuals from "@/components/intel/CommandCentreVisuals";
 import ExecutiveCopilot from "@/components/intel/ExecutiveCopilot";
+import SnapshotDetailWorkspace, { type SnapshotView } from "@/components/intel/SnapshotDetailWorkspace";
 
 type DashboardCompetitor = {
   id: string;
@@ -365,6 +367,36 @@ export default function CommandCentreDashboard({
   onSelectCompetitor,
   onOpenExplorer,
 }: CommandCentreProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const requestedSnapshot = searchParams.get("snapshot");
+  const snapshotView: SnapshotView | null =
+    requestedSnapshot === "moves" || requestedSnapshot === "opportunities" || requestedSnapshot === "risks"
+      ? requestedSnapshot
+      : null;
+
+  const openSnapshot = (view: SnapshotView) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("snapshot", view);
+    router.push(pathname + "?" + params.toString(), { scroll: false });
+  };
+
+  const closeSnapshot = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("snapshot");
+    const query = params.toString();
+    router.push(pathname + (query ? "?" + query : ""), { scroll: false });
+  };
+
+  const openExplorerFromSnapshot = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("snapshot");
+    const query = params.toString();
+    router.replace(pathname + (query ? "?" + query : ""), { scroll: false });
+    onOpenExplorer();
+  };
+
   const [pillarSearch, setPillarSearch] = useState("");
   const [pillarCoverage, setPillarCoverage] = useState<"all" | "connected" | "empty">("all");
 
@@ -525,9 +557,9 @@ export default function CommandCentreDashboard({
 
   const metricCards = [
     { label: "Total signals", value: intelligence.length.toLocaleString(), detail: loading ? "Refreshing live intelligence" : `Compared with ${periodLabel}`, icon: Activity, onClick: onOpenExplorer, accent: "var(--chart-1)", trendLabel: signalGrowth.label, trendPositive: signalGrowth.positive, trendNeutral: true, sparklineValues: totalTrend },
-    { label: "Competitor moves", value: competitorMoveCount.toLocaleString(), detail: "M&A, expansion, launches and partnerships", icon: Building2, accent: "var(--status-info)", trendLabel: competitorMoveGrowth.label, trendPositive: competitorMoveGrowth.positive, trendNeutral: true, meaning: "Records matched by movement tags and wording; compared with the previous period.", sparklineValues: competitorMoveTrend },
-    { label: "Opportunity signals", value: opportunityCount.toLocaleString(), detail: "Growth, demand, partnerships and wins", icon: Target, accent: "var(--opportunity)", trendLabel: opportunityGrowth.label, trendPositive: opportunityGrowth.positive, meaning: "Records matched by opportunity-related tags and wording; not an AI opportunity score.", sparklineValues: opportunityTrend },
-    { label: "Strategic risks", value: strategicRiskCount.toLocaleString(), detail: "Regulatory, compliance and risk-related records", icon: ShieldAlert, accent: "var(--status-high)", trendLabel: strategicRiskGrowth.label, trendPositive: strategicRiskGrowth.label ? !strategicRiskGrowth.positive : null, meaning: "Records matched by risk-related tags and wording; not an AI risk score.", sparklineValues: riskTrend },
+    { label: "Competitor moves", value: competitorMoveCount.toLocaleString(), detail: "M&A, expansion, launches and partnerships", icon: Building2, onClick: () => openSnapshot("moves"), accent: "var(--status-info)", trendLabel: competitorMoveGrowth.label, trendPositive: competitorMoveGrowth.positive, trendNeutral: true, meaning: "Records matched by movement tags and wording; compared with the previous period.", sparklineValues: competitorMoveTrend },
+    { label: "Opportunity signals", value: opportunityCount.toLocaleString(), detail: "Growth, demand, partnerships and wins", icon: Target, onClick: () => openSnapshot("opportunities"), accent: "var(--opportunity)", trendLabel: opportunityGrowth.label, trendPositive: opportunityGrowth.positive, meaning: "Records matched by opportunity-related tags and wording; not an AI opportunity score.", sparklineValues: opportunityTrend },
+    { label: "Strategic risks", value: strategicRiskCount.toLocaleString(), detail: "Regulatory, compliance and risk-related records", icon: ShieldAlert, onClick: () => openSnapshot("risks"), accent: "var(--status-high)", trendLabel: strategicRiskGrowth.label, trendPositive: strategicRiskGrowth.label ? !strategicRiskGrowth.positive : null, meaning: "Records matched by risk-related tags and wording; not an AI risk score.", sparklineValues: riskTrend },
   ];
 
   const chartColors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]; // Categorical hues; do not read these as status or severity.
@@ -535,6 +567,23 @@ export default function CommandCentreDashboard({
 
   const periodLabelShort = (filters.time || "Last 7 Days").replace("Last ", "");
   const topRecentSignals = recentSignals.slice(0, 4);
+
+  if (snapshotView) {
+    return (
+      <SnapshotDetailWorkspace
+        view={snapshotView}
+        intelligence={intelligence}
+        competitors={competitors}
+        dateBasis={dateBasis}
+        filters={filters}
+        trackedCompetitorCount={trackedCompetitorCount}
+        onBack={closeSnapshot}
+        onOpenExplorer={openExplorerFromSnapshot}
+        onSelectCompetitor={onSelectCompetitor}
+        onSelectSignal={onSelectSignal}
+      />
+    );
+  }
 
   return (
     <div className="min-h-full bg-[var(--background)] px-3 py-3 sm:px-4 lg:px-5">
