@@ -2,21 +2,14 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  Activity,
   AlertCircle,
   ArrowUpRight,
   BrainCircuit,
   Building2,
-  Clock3,
   ExternalLink,
-  FileText,
   Globe2,
-  Layers3,
-  Radar,
   ShieldCheck,
   Sparkles,
-  Target,
-  TrendingUp,
 } from "lucide-react";
 import {
   Bar,
@@ -258,6 +251,7 @@ export default function LeapStrategyPanel({
 
   const totalSignals = developments.length;
   const totalResearch = research.length;
+  const companySourceTotal = coverage.reduce((sum, item) => sum + item.value, 0);
 
   function submitQuestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -297,6 +291,14 @@ export default function LeapStrategyPanel({
           </div>
           <h2 className="text-[21px] font-black tracking-[-0.035em] text-[#142238] sm:text-[24px]">Strategic Intelligence Canvas</h2>
           <p className="mt-1 text-[10px] leading-4 text-slate-600 sm:text-[11px]">A company-wise view of competitive movement, opportunity signals and LEAP priorities.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[8px] font-semibold text-slate-500">
+            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-1 text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> Supabase connected</span>
+            <span>{totalSignals.toLocaleString()} developments</span>
+            <span className="text-slate-300">·</span>
+            <span>{totalResearch.toLocaleString()} LEAP research records</span>
+            <span className="text-slate-300">·</span>
+            <span>{companySourceTotal.toLocaleString()} company source records</span>
+          </div>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-[94px]">
