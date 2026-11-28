@@ -2,7 +2,14 @@ import { NextRequest } from "next/server";
 
 const LOGO_CACHE_SECONDS = 60 * 60 * 24 * 30;
 const CACHE_CONTROL = `public, max-age=${LOGO_CACHE_SECONDS}, s-maxage=${LOGO_CACHE_SECONDS}, stale-while-revalidate=604800`;
-const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/i;
+function isValidDomain(domain: string): boolean {
+  const labels = domain.split(".");
+  if (domain.length > 253 || labels.length < 2) return false;
+  if (!/^[a-z]{2,63}$/.test(labels[labels.length - 1] ?? "")) return false;
+  return labels.every((label) =>
+    label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
+  );
+}
 const ALLOWED_SIZES = new Set([64, 128, 256]);
 
 export const runtime = "nodejs";
@@ -20,7 +27,7 @@ export async function GET(request: NextRequest) {
   const requestedSize = Number(request.nextUrl.searchParams.get("size") ?? 128);
   const size = ALLOWED_SIZES.has(requestedSize) ? requestedSize : 128;
 
-  if (!DOMAIN_PATTERN.test(domain)) {
+  if (!isValidDomain(domain)) {
     return Response.json({ error: "A valid company domain is required." }, { status: 400 });
   }
 
