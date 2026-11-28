@@ -1144,3 +1144,17 @@ body {
   --sidebar-active-fg: #FFFFFF;
   --sidebar-footer-bg: #14263D;
 }
+
+
+/* Clear, higher-contrast typography for shared navigation chrome. */
+.rivalmap-chrome {
+  font-family: "Segoe UI", Inter, Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+:root[data-theme] {
+  --sidebar-fg: #F7FAFD;
+  --sidebar-muted: #D5DEE9;
+  --sidebar-subtle: #AEBFD2;
+}
