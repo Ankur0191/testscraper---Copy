@@ -16,7 +16,7 @@ import {
   ChevronRight,
   ChevronDown,
   GripVertical,
-  LayoutTemplate,
+  TrendingUp,
   Newspaper,
   Plus,
   RotateCcw,
@@ -62,7 +62,7 @@ const INTELLIGENCE_ITEMS: Record<NavId, NavItem> = {
   hiring: { id: "hiring", name: "Talent & Workforce", icon: UserPlus, href: "/hiring" },
   technology: { id: "technology", name: "Digital & Technology", icon: Cpu, href: "/technology" },
   news: { id: "news", name: "Market Developments", icon: Newspaper, href: "/news" },
-  canvas: { id: "canvas", name: "Opportunity Canvas", icon: LayoutTemplate, href: "/canvas" },
+  canvas: { id: "canvas", name: "LEAP Strategy", icon: TrendingUp, href: "/canvas" },
 };
 
 const DEFAULT_ORDER: NavId[] = [
