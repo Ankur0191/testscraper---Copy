@@ -62,11 +62,11 @@ export async function addCompetitorToSupabase(input: Partial<CompetitorRow>) {
     }
   }
 
-  // Fallback to logo_dev URL if domain is present and token exists
-  let logoUrl = (input as any).logo_url;
-  if (!logoUrl && input.domain && process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN) {
-    logoUrl = `https://img.logo.dev/${input.domain}?token=${process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN}&size=128&format=png&fallback=monogram`;
-  }
+  // Keep only user-supplied logo overrides in the database. The shared
+  // CompanyLogo component resolves company domains through /api/company-logo,
+  // so every page reuses the same cached Logo.dev image instead of saving
+  // token-bearing CDN URLs or requesting logos directly from each component.
+  const logoUrl = (input as any).logo_url ?? null;
 
   const payload = {
     ...input,
