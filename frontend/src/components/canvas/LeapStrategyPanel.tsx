@@ -1,14 +1,35 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BrainCircuit, Building2, CheckCircle2,
-  CircleAlert, Clock3, Compass, ExternalLink, FileText, Layers3, Radar,
-  ShieldCheck, Sparkles, Target, TrendingUp, Zap,
+  Activity,
+  AlertCircle,
+  ArrowUpRight,
+  BrainCircuit,
+  Building2,
+  Clock3,
+  ExternalLink,
+  FileText,
+  Globe2,
+  Layers3,
+  Radar,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  TrendingUp,
 } from "lucide-react";
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie,
-  PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+  ZAxis,
 } from "recharts";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 
@@ -36,7 +57,6 @@ type ResearchRow = {
   priority: string;
   metrics: Record<string, any>;
 };
-
 type DevelopmentRow = {
   id: string;
   company_id: string | null;
@@ -46,7 +66,8 @@ type DevelopmentRow = {
   importance: number | null;
 };
 
-const CHART_COLORS = ["#e11d48", "#7c3aed", "#0284c7", "#0f9d82", "#d97706", "#64748b"];
+const NAVY = "#0F1D32";
+const RED = "#C8102E";
 const PRIORITY_SCORE: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
 
 function niceDate(value?: string | null) {
@@ -61,10 +82,6 @@ function normalize(value?: string | null) {
   return (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-function shortMonth(value: Date) {
-  return value.toLocaleDateString("en", { month: "short" });
-}
-
 function priorityClass(priority: string) {
   if (priority === "critical") return "border-rose-200 bg-rose-50 text-rose-700";
   if (priority === "high") return "border-orange-200 bg-orange-50 text-orange-700";
@@ -76,6 +93,18 @@ function classificationLabel(value: string) {
   if (value === "verified_fact") return "Verified source fact";
   if (value === "internal_signal") return "RivalMap source signal";
   return "Analyst synthesis";
+}
+
+function PanelHeading({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) {
+  return (
+    <div className="mb-3 flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+      <div className="min-w-0">
+        <h3 className="text-[12px] font-extrabold tracking-[-0.01em] text-[#142238]">{title}</h3>
+        <p className="mt-0.5 text-[9px] leading-4 text-slate-500">{subtitle}</p>
+      </div>
+      {action}
+    </div>
+  );
 }
 
 export default function LeapStrategyPanel({
@@ -94,6 +123,9 @@ export default function LeapStrategyPanel({
   const [range, setRange] = useState("90");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [question, setQuestion] = useState("");
+  const [assistantReply, setAssistantReply] = useState<string | null>(null);
+  const [assistantEvidence, setAssistantEvidence] = useState<ResearchRow[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,6 +144,7 @@ export default function LeapStrategyPanel({
           db.from("leap_strategy_research")
             .select("id,competitor_id,company_slug,company_name,leap_theme,signal_type,classification,title,evidence,strategic_implication,recommended_action,geography,service_line,source_name,source_url,source_published_at,evidence_quality,confidence,priority,metrics")
             .eq("organization_id", organizationId)
+            .gte("source_published_at", since)
             .order("source_published_at", { ascending: false })
             .limit(100),
           Promise.all([
@@ -134,7 +167,7 @@ export default function LeapStrategyPanel({
         setResearch((researchResult.data ?? []) as ResearchRow[]);
         const [byCompanyId, byCompanyName] = developmentResult;
         if (byCompanyId.error && byCompanyName.error) {
-          setError("Curated research loaded; live development chart unavailable: " + byCompanyId.error.message);
+          setError("Curated research loaded; live development coverage is unavailable: " + byCompanyId.error.message);
           setDevelopments([]);
         } else {
           const merged = new Map<string, DevelopmentRow>();
@@ -143,7 +176,7 @@ export default function LeapStrategyPanel({
           }
           setDevelopments([...merged.values()]);
           if (byCompanyId.error || byCompanyName.error) {
-            setError("Some legacy development rows could not be queried; displaying available records only.");
+            setError("Some legacy development rows could not be queried; available records are shown.");
           }
         }
       } catch (e) {
@@ -157,281 +190,404 @@ export default function LeapStrategyPanel({
   }, [organizationId, range, companies]);
 
   const bvResearch = useMemo(
-    () => research.filter((row) => row.company_slug === primaryCompany.slug),
+    () => research.filter((row) => normalize(row.company_slug) === normalize(primaryCompany.slug)),
     [research, primaryCompany.slug]
   );
   const leapStrategy = bvResearch.find((row) => row.metrics?.portfolio_rotation_pct !== undefined);
   const q3Results = bvResearch.find((row) => row.metrics?.organic_growth_pct !== undefined);
-  const peerActivity = useMemo(() => {
-    const counts = new Map<string, number>();
-    developments.forEach((row) => {
-      const key = normalize(row.company_name);
-      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-    });
-    return companies
-      .map((company) => ({ company: company.name, moves: counts.get(normalize(company.name)) ?? 0, primary: company.is_primary }))
-      .filter((row) => row.moves > 0)
-      .sort((a, b) => b.moves - a.moves)
-      .slice(0, 8);
-  }, [companies, developments]);
-
-  const themeData = useMemo(() => {
-    const counts = new Map<string, number>();
-    research.forEach((row) => counts.set(row.leap_theme, (counts.get(row.leap_theme) ?? 0) + 1));
-    return [...counts.entries()].map(([theme, value]) => ({ theme, value })).sort((a, b) => b.value - a.value);
-  }, [research]);
-
-  const trendData = useMemo(() => {
-    const today = new Date();
-    const monthCount = Math.max(1, Math.min(12, Math.ceil(Number(range) / 30)));
-    const months = Array.from({ length: monthCount }, (_, index) => {
-      const date = new Date(today.getFullYear(), today.getMonth() - (monthCount - 1 - index), 1);
-      return { key: date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0"), month: shortMonth(date), bv: 0, peers: 0 };
-    });
-    const monthMap = new Map(months.map((month) => [month.key, month]));
-    developments.forEach((row) => {
-      if (!row.published_at) return;
-      const date = new Date(row.published_at);
-      if (Number.isNaN(date.getTime())) return;
-      const key = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
-      const point = monthMap.get(key);
-      if (!point) return;
-      if (normalize(row.company_name) === normalize(primaryCompany.name)) point.bv += 1;
-      else point.peers += 1;
-    });
-    return months;
-  }, [developments, primaryCompany.name, range]);
-
-  const insights = useMemo(() => [...research]
-    .sort((a, b) => (PRIORITY_SCORE[b.priority] ?? 0) - (PRIORITY_SCORE[a.priority] ?? 0)
-      || new Date(b.source_published_at ?? 0).getTime() - new Date(a.source_published_at ?? 0).getTime())
-    .slice(0, 4), [research]);
-
-  const q3Divisions = useMemo(() => {
-    const values = q3Results?.metrics?.division_growth_pct ?? {};
-    return Object.entries(values).map(([division, value]) => ({ division, growth: Number(value) }));
-  }, [q3Results]);
-
-  const financialCoverage = coverage.find((entry) => /financial/i.test(entry.label))?.value ?? 0;
-  const researchCoverage = coverage.filter((entry) => !/financial/i.test(entry.label));
   const portfolioRotation = Number(leapStrategy?.metrics?.portfolio_rotation_pct ?? 0);
   const aiAmbition = Number(leapStrategy?.metrics?.ai_revenue_ambition_eur_bn ?? 0);
   const organicGrowth = Number(q3Results?.metrics?.organic_growth_pct ?? 0);
+
+  const companyRows = useMemo(() => {
+    return companies.map((company) => {
+      const key = normalize(company.slug);
+      const companyResearch = research.filter((row) => normalize(row.company_slug) === key);
+      const companyMoves = developments.filter((row) =>
+        normalize(row.company_name) === normalize(company.name) || normalize(row.company_id) === key
+      );
+      const confidenceValues = companyResearch
+        .map((row) => Number(row.confidence))
+        .filter((value) => Number.isFinite(value) && value > 0);
+      const confidence = confidenceValues.length
+        ? Math.round(confidenceValues.reduce((sum, value) => sum + value, 0) / confidenceValues.length * 100)
+        : null;
+      const latestDate = companyResearch
+        .map((row) => row.source_published_at)
+        .filter(Boolean)
+        .sort((a, b) => new Date(b as string).getTime() - new Date(a as string).getTime())[0] ?? null;
+      return {
+        id: company.id,
+        name: company.name,
+        primary: company.is_primary || key === normalize(primaryCompany.slug),
+        moves: companyMoves.length,
+        researchCount: companyResearch.length,
+        confidence,
+        latestDate,
+      };
+    }).sort((a, b) => b.moves - a.moves || b.researchCount - a.researchCount);
+  }, [companies, developments, research, primaryCompany.slug]);
+
+  const opportunityData = useMemo(() => companyRows
+    .filter((row) => row.researchCount > 0)
+    .map((row) => ({
+      company: row.name,
+      moves: row.moves,
+      confidence: row.confidence ?? 0,
+      coverage: row.researchCount,
+    })), [companyRows]);
+
+  const themeData = useMemo(() => {
+    const counts = new Map<string, number>();
+    research.forEach((row) => counts.set(row.leap_theme || "Unclassified", (counts.get(row.leap_theme || "Unclassified") ?? 0) + 1));
+    return [...counts.entries()]
+      .map(([theme, count]) => ({ theme, count, share: research.length ? Math.round(count / research.length * 100) : 0 }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+  }, [research]);
+
+  const recentActivity = useMemo(() => [...research]
+    .sort((a, b) => new Date(b.source_published_at ?? 0).getTime() - new Date(a.source_published_at ?? 0).getTime())
+    .slice(0, 5), [research]);
+
+  const primaryRecommendation = useMemo(() => [...bvResearch]
+    .sort((a, b) => (PRIORITY_SCORE[b.priority] ?? 0) - (PRIORITY_SCORE[a.priority] ?? 0)
+      || new Date(b.source_published_at ?? 0).getTime() - new Date(a.source_published_at ?? 0).getTime())[0] ?? null,
+    [bvResearch]
+  );
+
   const totalSignals = developments.length;
+  const totalResearch = research.length;
+
+  function submitQuestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = normalize(question.trim());
+    if (!query) return;
+    const tokens = question.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2);
+    const matched = research
+      .map((row) => {
+        const haystack = normalize([
+          row.company_name, row.leap_theme, row.signal_type, row.title,
+          row.evidence, row.strategic_implication, row.recommended_action ?? "",
+        ].join(" "));
+        const score = tokens.reduce((sum, token) => sum + (haystack.includes(normalize(token)) ? 1 : 0), 0);
+        return { row, score };
+      })
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || (PRIORITY_SCORE[b.row.priority] ?? 0) - (PRIORITY_SCORE[a.row.priority] ?? 0))
+      .slice(0, 3)
+      .map((entry) => entry.row);
+    setAssistantEvidence(matched);
+    setAssistantReply(matched.length
+      ? "I found " + matched.length + " relevant evidence record" + (matched.length === 1 ? "" : "s") + " in the current LEAP research set. The strongest match is: " + matched[0].strategic_implication
+      : "I couldn't find a matching record in the current LEAP research set. Try a company name, a LEAP theme, or a phrase from a known development. This is an evidence lookup, not a conclusion that the topic has no market activity.");
+  }
+
+  const darkCard = "min-w-0 rounded-lg border border-slate-200 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,29,50,0.05)]";
+  const neutralTag = "inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[8px] font-bold text-slate-600";
 
   return (
-    <section className="mb-5 space-y-4">
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#172554] via-[#263c82] to-[#5b21b6] p-5 text-white shadow-[0_12px_35px_rgba(30,41,99,0.16)] lg:p-6">
-        <div className="pointer-events-none absolute -right-10 -top-16 h-64 w-64 rounded-full border-[32px] border-white/5" />
-        <div className="pointer-events-none absolute right-44 top-10 h-36 w-36 rounded-full border border-cyan-200/20" />
-        <div className="relative flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-          <div className="max-w-3xl">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-cyan-100">RivalMap · Executive Intelligence</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[9px] font-bold text-emerald-100"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Supabase connected</span>
-            </div>
-            <h2 className="text-2xl font-black tracking-tight sm:text-3xl">LEAP Strategy Intelligence</h2>
-            <p className="mt-1.5 max-w-2xl text-xs leading-5 text-indigo-100 sm:text-sm">What is changing across the TIC market, where Bureau Veritas is exposed, and which moves deserve executive attention.</p>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-indigo-100">
-              <span className="inline-flex items-center gap-1"><ShieldCheck size={12} /> Evidence-linked research</span>
-              <span className="text-white/35">/</span>
-              <span className="inline-flex items-center gap-1"><Radar size={12} /> Competitor signals</span>
-              <span className="text-white/35">/</span>
-              <span className="inline-flex items-center gap-1"><BrainCircuit size={12} /> Analyst interpretation separated</span>
+    <section className="space-y-3.5 pb-5">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 bg-transparent pb-3">
+        <div className="min-w-0">
+          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[9px] font-semibold text-slate-500">
+            <span>RivalMap</span><span className="text-slate-300">/</span>
+            <span>{primaryCompany.name}</span><span className="text-slate-300">/</span>
+            <span className="text-[#C8102E]">LEAP Strategy</span>
+          </div>
+          <h2 className="text-[21px] font-black tracking-[-0.035em] text-[#142238] sm:text-[24px]">Strategic Intelligence Canvas</h2>
+          <p className="mt-1 text-[10px] leading-4 text-slate-600 sm:text-[11px]">A company-wise view of competitive movement, opportunity signals and LEAP priorities.</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-[94px]">
+            <div className="mb-1 text-[8px] font-bold text-slate-600">Industry</div>
+            <div className="flex h-8 items-center justify-between rounded-md border border-slate-300 bg-white px-2.5 text-[10px] font-semibold text-[#142238] shadow-sm">
+              <span className="inline-flex items-center gap-1.5"><Building2 size={12} className="text-slate-500"/> TIC</span>
+              <span className="text-slate-400">⌄</span>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-[10px] font-bold text-indigo-100" htmlFor="leap-range">Signal window</label>
-            <select id="leap-range" value={range} onChange={(event) => setRange(event.target.value)} className="rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-bold text-white outline-none [&>option]:text-slate-900">
+          <div className="min-w-[96px]">
+            <div className="mb-1 text-[8px] font-bold text-slate-600">Region</div>
+            <div className="flex h-8 items-center justify-between rounded-md border border-slate-300 bg-white px-2.5 text-[10px] font-semibold text-[#142238] shadow-sm">
+              <span className="inline-flex items-center gap-1.5"><Globe2 size={12} className="text-slate-500"/> Global</span>
+              <span className="text-slate-400">⌄</span>
+            </div>
+          </div>
+          <label className="min-w-[122px]">
+            <span className="mb-1 block text-[8px] font-bold text-slate-600">Timeframe</span>
+            <select
+              value={range}
+              onChange={(event) => setRange(event.target.value)}
+              className="h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[10px] font-semibold text-[#142238] shadow-sm outline-none focus:border-[#C8102E] focus:ring-2 focus:ring-rose-100"
+            >
               <option value="30">Last 30 days</option>
               <option value="90">Last 90 days</option>
               <option value="180">Last 180 days</option>
               <option value="365">Last 12 months</option>
             </select>
+          </label>
+        </div>
+      </header>
+
+      {error && (
+        <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[9px] font-semibold leading-4 text-amber-800">
+          <AlertCircle size={13} className="mt-0.5 shrink-0"/>{error}
+        </div>
+      )}
+
+      <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-3">
+        <article className={darkCard}>
+          <PanelHeading
+            title="Competitor Performance & Coverage"
+            subtitle="Observed activity and evidence available in the selected window"
+            action={<span className={neutralTag}>Live database</span>}
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[330px] table-fixed border-collapse text-left">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-[8px] font-extrabold text-slate-600">
+                  <th className="w-[42%] px-2 py-2">Company</th>
+                  <th className="w-[18%] px-1.5 py-2 text-right">Moves</th>
+                  <th className="w-[18%] px-1.5 py-2 text-right">Research</th>
+                  <th className="w-[22%] px-1.5 py-2 text-right">Confidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                {companyRows.slice(0, 6).map((row) => (
+                  <tr key={row.id} className="border-b border-slate-100 last:border-0">
+                    <td className="truncate px-2 py-2 text-[9px] font-bold text-[#142238]">
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        {row.primary && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#C8102E]"/>}
+                        <span className="truncate">{row.name}</span>
+                      </span>
+                    </td>
+                    <td className="px-1.5 py-2 text-right text-[10px] font-bold tabular-nums text-slate-700">{row.moves}</td>
+                    <td className="px-1.5 py-2 text-right text-[10px] font-bold tabular-nums text-slate-700">{row.researchCount}</td>
+                    <td className="px-1.5 py-2 text-right text-[10px] font-bold tabular-nums text-slate-700">{row.confidence === null ? "—" : row.confidence + "%"}</td>
+                  </tr>
+                ))}
+                {!companyRows.length && (
+                  <tr><td colSpan={4} className="px-2 py-8 text-center text-[10px] text-slate-400">{loading ? "Loading competitor coverage…" : "No competitor coverage in this timeframe."}</td></tr>
+                )}
+              </tbody>
+            </table>
           </div>
-        </div>
-      </div>
+          <p className="mt-2 text-[8px] leading-4 text-slate-400">Move counts describe ingested developments, not market share or company performance. Confidence is the mean of available research confidence values.</p>
+        </article>
 
-      {error && <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-semibold text-amber-800"><CircleAlert size={13} className="mr-1 inline" />{error}</div>}
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <div className="relative overflow-hidden rounded-xl border border-rose-100 bg-gradient-to-br from-white to-rose-50 p-4 shadow-sm">
-          <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-rose-700">Portfolio rotated</span><Layers3 size={17} className="text-rose-500" /></div>
-          <div className="mt-2 text-2xl font-black tracking-tight text-slate-950">{leapStrategy ? portfolioRotation.toFixed(0) + "%" : "—"}</div>
-          <div className="mt-1 text-[10px] leading-4 text-slate-500">Since LEAP | 28 launch · reported by BV</div>
-        </div>
-        <div className="relative overflow-hidden rounded-xl border border-cyan-100 bg-gradient-to-br from-white to-cyan-50 p-4 shadow-sm">
-          <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-cyan-800">Q3 organic growth</span><TrendingUp size={17} className="text-cyan-600" /></div>
-          <div className="mt-2 text-2xl font-black tracking-tight text-slate-950">{q3Results ? organicGrowth.toFixed(1) + "%" : "—"}</div>
-          <div className="mt-1 text-[10px] leading-4 text-slate-500">BV Q3 2026 · organically</div>
-        </div>
-        <div className="relative overflow-hidden rounded-xl border border-violet-100 bg-gradient-to-br from-white to-violet-50 p-4 shadow-sm">
-          <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-violet-800">AI revenue ambition</span><BrainCircuit size={17} className="text-violet-600" /></div>
-          <div className="mt-2 text-2xl font-black tracking-tight text-slate-950">{leapStrategy ? "€" + aiAmbition.toFixed(1) + "bn" : "—"}</div>
-          <div className="mt-1 text-[10px] leading-4 text-slate-500">Target by {leapStrategy?.metrics?.ai_revenue_target_year ?? "—"} · not achieved revenue</div>
-        </div>
-        <div className="relative overflow-hidden rounded-xl border border-amber-100 bg-gradient-to-br from-white to-amber-50 p-4 shadow-sm">
-          <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-amber-800">Market developments</span><Activity size={17} className="text-amber-600" /></div>
-          <div className="mt-2 text-2xl font-black tracking-tight text-slate-950">{loading ? "…" : totalSignals.toLocaleString()}</div>
-          <div className="mt-1 text-[10px] leading-4 text-slate-500">RivalMap records · selected time window</div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[1.1fr_0.9fr]">
-        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="flex items-start justify-between gap-2">
-              <div><h3 className="text-[12px] font-extrabold text-slate-900">Competitor move volume</h3><p className="mt-0.5 text-[10px] text-slate-500">Developments captured in the selected window</p></div>
-              <span className="rounded-md bg-blue-50 px-2 py-1 text-[9px] font-bold text-blue-700">Live database</span>
-            </div>
-            <div className="mt-3 h-[230px] w-full">
-              {loading ? <div className="flex h-full items-center justify-center text-xs text-slate-400">Loading competitor activity…</div> : peerActivity.length ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={peerActivity} layout="vertical" margin={{ top: 4, right: 14, left: 8, bottom: 2 }}>
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                    <XAxis type="number" tick={{ fontSize: 9, fill: "#64748b" }} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <YAxis type="category" dataKey="company" width={88} tick={{ fontSize: 9, fill: "#475569" }} axisLine={false} tickLine={false} />
-                    <Tooltip cursor={{ fill: "#f8fafc" }} contentStyle={{ borderRadius: 10, borderColor: "#e2e8f0", fontSize: 11 }} />
-                    <Bar dataKey="moves" name="Developments" radius={[0, 5, 5, 0]} barSize={16}>
-                      {peerActivity.map((entry, index) => <Cell key={entry.company} fill={entry.primary ? "#e11d48" : CHART_COLORS[(index + 1) % CHART_COLORS.length]} />)}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : <div className="flex h-full items-center justify-center text-xs text-slate-400">No peer development rows were returned for this window.</div>}
-            </div>
-            <p className="mt-2 text-[9px] leading-4 text-slate-400">Volume indicates monitoring coverage, not company performance or market share.</p>
+        <article className={darkCard}>
+          <PanelHeading
+            title="Opportunity Matrix"
+            subtitle="Evidence confidence versus observed development volume"
+            action={<span className={neutralTag}>Evidence map</span>}
+          />
+          <div className="h-[218px] w-full">
+            {opportunityData.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <ScatterChart margin={{ top: 16, right: 16, bottom: 8, left: -12 }}>
+                  <CartesianGrid stroke="#e8edf3" strokeDasharray="3 3"/>
+                  <XAxis
+                    type="number"
+                    dataKey="moves"
+                    name="Observed developments"
+                    domain={[0, "dataMax + 2"]}
+                    tick={{ fontSize: 8, fill: "#64748b" }}
+                    axisLine={{ stroke: "#94a3b8" }}
+                    tickLine={false}
+                    allowDecimals={false}
+                    label={{ value: "Observed development volume", position: "insideBottom", offset: -3, fontSize: 8, fill: "#64748b" }}
+                  />
+                  <YAxis
+                    type="number"
+                    dataKey="confidence"
+                    name="Evidence confidence"
+                    domain={[0, 100]}
+                    tick={{ fontSize: 8, fill: "#64748b" }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(value) => value + "%"}
+                    width={34}
+                  />
+                  <ZAxis type="number" dataKey="coverage" range={[90, 260]} name="Research records"/>
+                  <Tooltip
+                    cursor={{ strokeDasharray: "3 3", stroke: "#94a3b8" }}
+                    contentStyle={{ borderRadius: 6, borderColor: "#dbe2ea", fontSize: 9, boxShadow: "0 4px 14px rgba(15,29,50,.08)" }}
+                    formatter={(value, name) => [name === "Evidence confidence" ? String(value) + "%" : value, name]}
+                    labelFormatter={(_, payload) => payload?.[0]?.payload?.company ?? ""}
+                  />
+                  <Scatter name="TIC competitors" data={opportunityData} fill={RED}>
+                    <LabelList dataKey="company" position="top" style={{ fontSize: 8, fontWeight: 700, fill: "#34445b" }}/>
+                  </Scatter>
+                </ScatterChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-center text-[10px] text-slate-400">{loading ? "Building evidence matrix…" : "No research-confidence pairs available."}</div>
+            )}
           </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div><h3 className="text-[12px] font-extrabold text-slate-900">LEAP theme coverage</h3><p className="mt-0.5 text-[10px] text-slate-500">Distribution of researched strategic signals</p></div>
-            <div className="mt-2 h-[230px] w-full">
-              {research.length ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={themeData} dataKey="value" nameKey="theme" cx="50%" cy="48%" innerRadius={54} outerRadius={88} paddingAngle={3}>
-                      {themeData.map((entry, index) => <Cell key={entry.theme} fill={CHART_COLORS[index % CHART_COLORS.length]} stroke="#fff" strokeWidth={2} />)}
-                    </Pie>
-                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: "#e2e8f0", fontSize: 11 }} />
-                    <Legend verticalAlign="bottom" height={34} iconType="circle" wrapperStyle={{ fontSize: 9 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : <div className="flex h-full items-center justify-center text-xs text-slate-400">{loading ? "Loading research themes…" : "No curated research records yet."}</div>}
-            </div>
-            <p className="mt-2 text-[9px] leading-4 text-slate-400">Counts represent seeded research notes, not total market activity.</p>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[8px] text-slate-500">
+            <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#C8102E]"/>Each marker represents a tracked company</span>
+            <span>Bubble size = research records</span>
           </div>
+        </article>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
-            <div className="flex items-start justify-between gap-2">
-              <div><h3 className="text-[12px] font-extrabold text-slate-900">Competitive signal velocity</h3><p className="mt-0.5 text-[10px] text-slate-500">Monthly development feed volume · BV vs all tracked peers</p></div>
-              <span className="rounded-md bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700">Observed activity</span>
-            </div>
-            <div className="mt-3 h-[190px] w-full">
-              {trendData.some((row) => row.bv + row.peers > 0) ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={trendData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="bvArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#e11d48" stopOpacity={0.25}/><stop offset="100%" stopColor="#e11d48" stopOpacity={0.02}/></linearGradient>
-                      <linearGradient id="peerArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6366f1" stopOpacity={0.20}/><stop offset="100%" stopColor="#6366f1" stopOpacity={0.02}/></linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="month" tick={{ fontSize: 9, fill: "#64748b" }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 9, fill: "#64748b" }} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <Tooltip contentStyle={{ borderRadius: 10, borderColor: "#e2e8f0", fontSize: 11 }} />
-                    <Legend wrapperStyle={{ fontSize: 10 }} />
-                    <Area type="monotone" dataKey="bv" name="Bureau Veritas" stroke="#e11d48" fill="url(#bvArea)" strokeWidth={2.5} />
-                    <Area type="monotone" dataKey="peers" name="Tracked peers" stroke="#6366f1" fill="url(#peerArea)" strokeWidth={2} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : <div className="flex h-full items-center justify-center text-xs text-slate-400">No dated developments returned in this window.</div>}
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <div className="rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-rose-50 p-4 shadow-sm">
-            <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white"><Sparkles size={16}/></span><div><h3 className="text-[12px] font-extrabold text-slate-900">What matters for Bureau Veritas</h3><p className="text-[9px] text-slate-500">RivalMap analyst interpretation of sourced signals</p></div></div>
-            <div className="mt-3 space-y-3">
-              {insights.slice(0, 3).map((row, index) => (
-                <div key={row.id} className="rounded-lg border border-white bg-white/90 p-3 shadow-sm">
-                  <div className="mb-1.5 flex items-center justify-between gap-2"><span className="text-[9px] font-extrabold uppercase tracking-wide text-indigo-700">Read-through {index + 1}</span><span className={"rounded-full border px-2 py-0.5 text-[8px] font-bold " + priorityClass(row.priority)}>{row.priority}</span></div>
-                  <p className="text-[11px] font-extrabold leading-4 text-slate-900">{row.title}</p>
-                  <p className="mt-1.5 text-[10px] leading-4 text-slate-600">{row.strategic_implication}</p>
-                  {row.recommended_action && <p className="mt-2 border-l-2 border-indigo-300 pl-2 text-[10px] font-semibold leading-4 text-indigo-900">Investigate: {row.recommended_action}</p>}
-                  <a href={row.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[9px] font-bold text-blue-700 hover:text-blue-900">{row.source_name} · {niceDate(row.source_published_at)} <ExternalLink size={10}/></a>
+        <article className={darkCard}>
+          <PanelHeading
+            title="LEAP Priorities – Research Coverage"
+            subtitle="Share of curated research by strategic theme"
+            action={<span className={neutralTag}>{totalResearch} records</span>}
+          />
+          <div className="space-y-4 pt-1">
+            {themeData.map((item, index) => (
+              <div key={item.theme}>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-[9px] font-bold text-[#18263b]">{item.theme}</span>
+                  <span className="shrink-0 text-[9px] font-extrabold tabular-nums text-slate-700">{item.share}%</span>
                 </div>
-              ))}
-              {!loading && !insights.length && <p className="text-xs text-slate-500">No curated strategic research is available for this workspace yet.</p>}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between gap-2"><div><h3 className="text-[12px] font-extrabold text-slate-900">BV division growth</h3><p className="mt-0.5 text-[10px] text-slate-500">Q3 2026 organic growth, company reported</p></div><span className="rounded-md bg-cyan-50 px-2 py-1 text-[9px] font-bold text-cyan-700">Source fact</span></div>
-            <div className="mt-3 h-[180px] w-full">
-              {q3Divisions.length ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={q3Divisions} layout="vertical" margin={{ top: 2, right: 16, left: 4, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0"/>
-                    <XAxis type="number" domain={[0, "dataMax + 2"]} tick={{ fontSize: 9, fill: "#64748b" }} axisLine={false} tickLine={false} tickFormatter={(value) => value + "%"}/>
-                    <YAxis type="category" dataKey="division" width={142} tick={{ fontSize: 8, fill: "#475569" }} axisLine={false} tickLine={false}/>
-                    <Tooltip formatter={(value) => [String(value) + "%", "Organic growth"]} contentStyle={{ borderRadius: 10, borderColor: "#e2e8f0", fontSize: 10 }}/>
-                    <Bar dataKey="growth" name="Organic growth" radius={[0, 5, 5, 0]} barSize={15}>
-                      {q3Divisions.map((entry, index) => <Cell key={entry.division} fill={index === 0 ? "#e11d48" : CHART_COLORS[(index + 1) % CHART_COLORS.length]}/>)}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : <div className="flex h-full items-center justify-center text-xs text-slate-400">No BV division growth data recorded.</div>}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between"><h3 className="text-[12px] font-extrabold text-slate-900">Evidence coverage</h3><span className="text-[9px] font-bold text-slate-400">Primary company</span></div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {researchCoverage.map((entry) => (
-                <div key={entry.label} className="rounded-lg bg-slate-50 px-3 py-2">
-                  <div className="text-lg font-black tabular-nums text-slate-900">{entry.value.toLocaleString()}</div>
-                  <div className="text-[9px] font-semibold text-slate-500">{entry.label}</div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div className="h-full rounded-full bg-[#C8102E]" style={{ width: item.share + "%" }}/>
                 </div>
-              ))}
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-                <div className="text-lg font-black tabular-nums text-amber-800">{financialCoverage.toLocaleString()}</div>
-                <div className="text-[9px] font-semibold text-amber-800">Financial records</div>
+                <div className="mt-1 text-[8px] text-slate-400">{item.count} evidence {item.count === 1 ? "record" : "records"}</div>
+              </div>
+            ))}
+            {!themeData.length && (
+              <div className="flex h-[170px] items-center justify-center text-center text-[10px] text-slate-400">{loading ? "Loading LEAP research…" : "No LEAP themes have been researched for this timeframe."}</div>
+            )}
+          </div>
+          <div className="mt-3 rounded-md border border-amber-100 bg-amber-50 px-2.5 py-2 text-[8px] leading-4 text-amber-800">
+            Research coverage is not execution progress. No delivery percentages are stored in the current source register.
+          </div>
+        </article>
+      </div>
+
+      <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-3">
+        <article className={darkCard}>
+          <PanelHeading
+            title="Strategic Recommendation"
+            subtitle="Primary-company read-through from the strongest available evidence"
+            action={<span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-1 text-[8px] font-extrabold text-[#B50E2B]"><Sparkles size={10}/> Analyst synthesis</span>}
+          />
+          {primaryRecommendation ? (
+            <>
+              <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                <span className={"rounded-full border px-2 py-0.5 text-[8px] font-bold " + priorityClass(primaryRecommendation.priority)}>{primaryRecommendation.priority} priority</span>
+                <span className="text-[8px] font-semibold text-slate-500">{primaryRecommendation.leap_theme}</span>
+              </div>
+              <h4 className="text-[12px] font-extrabold leading-[1.4] text-[#142238]">{primaryRecommendation.title}</h4>
+              <p className="mt-2 text-[9px] leading-[1.65] text-slate-600">{primaryRecommendation.strategic_implication}</p>
+              {primaryRecommendation.recommended_action && (
+                <div className="mt-2.5 border-l-[3px] border-[#C8102E] bg-rose-50/70 px-2.5 py-2 text-[9px] leading-[1.55] text-slate-700">
+                  <span className="font-extrabold text-[#B40F2B]">Recommended follow-up: </span>{primaryRecommendation.recommended_action}
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                <span className="text-[8px] font-semibold text-slate-400">{classificationLabel(primaryRecommendation.classification)} · {Math.round(Number(primaryRecommendation.confidence || 0) * 100)}% confidence</span>
+                <a href={primaryRecommendation.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md bg-[#C8102E] px-2.5 py-1.5 text-[8px] font-extrabold text-white transition hover:bg-[#A90D27]">View evidence <ArrowUpRight size={10}/></a>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-md border border-slate-200 bg-slate-50 p-2">
+                  <div className="text-[8px] font-bold uppercase tracking-wide text-slate-500">Portfolio rotated</div>
+                  <div className="mt-1 text-[17px] font-black text-[#142238]">{leapStrategy ? portfolioRotation.toFixed(0) + "%" : "—"}</div>
+                  <div className="text-[7px] text-slate-400">LEAP | 28 reported by BV</div>
+                </div>
+                <div className="rounded-md border border-slate-200 bg-slate-50 p-2">
+                  <div className="text-[8px] font-bold uppercase tracking-wide text-slate-500">Q3 organic growth</div>
+                  <div className="mt-1 text-[17px] font-black text-[#142238]">{q3Results ? organicGrowth.toFixed(1) + "%" : "—"}</div>
+                  <div className="text-[7px] text-slate-400">Company-reported result</div>
+                </div>
+              </div>
+              {leapStrategy && (
+                <p className="mt-2 text-[8px] leading-4 text-slate-400">AI revenue ambition: €{aiAmbition.toFixed(1)}bn by {leapStrategy.metrics?.ai_revenue_target_year ?? "—"} — target, not achieved revenue.</p>
+              )}
+            </>
+          ) : (
+            <div className="flex min-h-[180px] items-center justify-center text-center text-[10px] text-slate-400">{loading ? "Preparing the primary-company read-through…" : "No primary-company research record is available in this time window."}</div>
+          )}
+        </article>
+
+        <article className={darkCard}>
+          <PanelHeading
+            title="Recent Strategic Activity"
+            subtitle="Latest evidence-linked competitor and market developments"
+            action={<span className={neutralTag}>{recentActivity.length} shown</span>}
+          />
+          <div className="relative space-y-0.5">
+            {recentActivity.map((row, index) => (
+              <div key={row.id} className="relative grid grid-cols-[13px_minmax(0,1fr)] gap-2.5 pb-3 last:pb-0">
+                <div className="relative flex justify-center">
+                  {index !== recentActivity.length - 1 && <span className="absolute top-2.5 h-full w-px bg-slate-200"/>}
+                  <span className="relative mt-1 h-2 w-2 rounded-full border-2 border-white bg-[#C8102E] shadow-[0_0_0_1px_#C8102E]"/>
+                </div>
+                <div className="min-w-0">
+                  <div className="mb-0.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[8px] font-semibold text-slate-500">{niceDate(row.source_published_at)}</span>
+                    <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[7px] font-extrabold text-[#B50E2B]">{row.company_name}</span>
+                  </div>
+                  <a href={row.source_url} target="_blank" rel="noreferrer" className="block text-[9px] font-extrabold leading-[1.45] text-[#142238] hover:text-[#C8102E]">{row.title}</a>
+                  <p className="mt-0.5 line-clamp-2 text-[8px] leading-[1.5] text-slate-500">{row.evidence}</p>
+                </div>
+              </div>
+            ))}
+            {!recentActivity.length && (
+              <div className="flex min-h-[180px] items-center justify-center text-center text-[10px] text-slate-400">{loading ? "Loading recent developments…" : "No research activity recorded in this timeframe."}</div>
+            )}
+          </div>
+          <div className="mt-3 border-t border-slate-100 pt-2 text-[8px] text-slate-400">Official sources and RivalMap signals retain their evidence labels and source links.</div>
+        </article>
+
+        <article className="flex min-h-[330px] min-w-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,29,50,0.05)]">
+          <div className="flex items-center justify-between gap-2 bg-[#0F1D32] px-3.5 py-3 text-white">
+            <div className="flex min-w-0 items-center gap-2">
+              <Sparkles size={15} className="shrink-0 text-rose-300"/>
+              <div className="min-w-0">
+                <h3 className="text-[11px] font-extrabold">Ask RivalMap AI</h3>
+                <p className="text-[8px] text-slate-300">Evidence-linked intelligence lookup</p>
               </div>
             </div>
-            <p className="mt-2 text-[9px] leading-4 text-slate-500">A zero means no record is currently loaded in the financial registers; it is not a statement that the company has no financial activity.</p>
+            <span className="rounded border border-white/15 bg-white/10 px-1.5 py-1 text-[7px] font-bold text-slate-200">Research mode</span>
           </div>
-        </div>
+          <div className="flex-1 space-y-2.5 bg-[#F8FAFC] p-3">
+            <div className="ml-auto max-w-[92%] rounded-lg border border-slate-200 bg-white px-3 py-2 text-[9px] leading-[1.5] text-slate-700 shadow-sm">
+              What should {primaryCompany.name} prioritise under the LEAP strategy?
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#C8102E] text-white"><BrainCircuit size={12}/></span>
+              <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[9px] leading-[1.55] text-slate-700 shadow-sm">
+                {assistantReply ?? (primaryRecommendation
+                  ? "The current evidence set highlights " + primaryRecommendation.leap_theme + ". " + primaryRecommendation.strategic_implication
+                  : "Ask about a competitor, LEAP theme or evidence record to find relevant intelligence in this workspace.")}
+                {!assistantReply && <p className="mt-1 text-[8px] text-slate-400">This preview retrieves and summarises matching research records; generated model responses are not connected here yet.</p>}
+              </div>
+            </div>
+            {assistantEvidence.length > 0 && (
+              <div className="ml-8 space-y-1.5">
+                {assistantEvidence.map((row) => (
+                  <a key={row.id} href={row.source_url} target="_blank" rel="noreferrer" className="flex items-start justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-[8px] font-semibold text-[#142238] hover:border-[#C8102E]">
+                    <span className="min-w-0"><span className="block truncate text-[7px] font-bold text-[#C8102E]">{row.company_name} · {row.leap_theme}</span>{row.title}</span>
+                    <ExternalLink size={10} className="mt-0.5 shrink-0 text-slate-400"/>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+          <form onSubmit={submitQuestion} className="flex items-center gap-2 border-t border-slate-200 bg-white p-2.5">
+            <input
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder="Ask about a company, theme or development…"
+              aria-label="Ask RivalMap about a company, theme or development"
+              className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 text-[9px] text-slate-800 outline-none placeholder:text-slate-400 focus:border-[#C8102E] focus:ring-2 focus:ring-rose-100"
+            />
+            <button type="submit" disabled={!question.trim()} aria-label="Search evidence" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#C8102E] text-white transition hover:bg-[#A90D27] disabled:cursor-not-allowed disabled:opacity-40">
+              <ArrowUpRight size={15}/>
+            </button>
+          </form>
+        </article>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div><h3 className="text-[13px] font-extrabold text-slate-900">Research desk · evidence-linked moves</h3><p className="mt-0.5 text-[10px] text-slate-500">Official sources and RivalMap signals, with interpretation shown separately</p></div>
-          <span className="text-[9px] font-bold text-slate-400">{research.length} curated records · refreshed {niceDate(new Date().toISOString())}</span>
-        </div>
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {research.slice(0, 6).map((row) => (
-            <article key={row.id} className="rounded-lg border border-slate-200 p-3 transition hover:border-indigo-200 hover:shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2"><span className="rounded-md bg-slate-900 px-2 py-1 text-[9px] font-extrabold text-white">{row.company_name}</span><span className="text-[9px] font-bold text-slate-500">{row.leap_theme}</span></div>
-                <span className={"rounded-full border px-2 py-0.5 text-[8px] font-bold " + priorityClass(row.priority)}>{row.priority} priority</span>
-              </div>
-              <h4 className="mt-2 text-[11px] font-extrabold leading-4 text-slate-900">{row.title}</h4>
-              <p className="mt-1.5 text-[10px] leading-4 text-slate-600">{row.evidence}</p>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                <span className="text-[8px] font-bold text-emerald-700">{classificationLabel(row.classification)} · {Math.round(Number(row.confidence || 0) * 100)}% confidence</span>
-                <a href={row.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[9px] font-bold text-blue-700 hover:underline">Open source <ExternalLink size={10}/></a>
-              </div>
-            </article>
-          ))}
-          {!loading && !research.length && <p className="text-xs text-slate-500">No research rows are available.</p>}
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-[9px] leading-4 text-slate-500">
-          <span className="inline-flex items-center gap-1 font-extrabold text-slate-700"><ShieldCheck size={12}/> Evidence integrity</span>
-          <span>Peer-move counts reflect RivalMap development records. LEAP objectives and company announcements are cited to official sources. Strategic implications and actions are analyst synthesis, not company guidance.</span>
-        </div>
-      </div>
+      <footer className="flex flex-wrap items-start gap-2 rounded-md border border-slate-200 bg-white px-3 py-2.5 text-[8px] leading-4 text-slate-500">
+        <ShieldCheck size={12} className="mt-0.5 shrink-0 text-[#C8102E]"/>
+        <span><strong className="text-slate-700">Evidence integrity:</strong> Activity and research counts reflect the currently ingested Supabase records. Confidence is displayed only where supplied. Research coverage is not execution progress, and strategic implications are analyst synthesis rather than company guidance.</span>
+      </footer>
     </section>
   );
 }
