@@ -50,11 +50,12 @@ function getColorForName(name: string) {
 
 // ── Logo.dev URL builder ──────────────────────────────────────────────────────
 function buildLogoDevUrl(domain: string, size: number): string {
-  const token = process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN;
-  if (!token || !domain) return "";
-  // Use power-of-2 sizes that Logo.dev CDN caches efficiently
+  if (!domain) return "";
+  // Reuse only three image sizes across the product so identical company logos
+  // share one browser-cache entry.
   const cdnSize = size <= 32 ? 64 : size <= 64 ? 128 : 256;
-  return `https://img.logo.dev/${domain}?token=${token}&size=${cdnSize}&format=png&fallback=monogram`;
+  const normalizedDomain = domain.trim().toLowerCase();
+  return `/api/company-logo?domain=${encodeURIComponent(normalizedDomain)}&size=${cdnSize}`;
 }
 
 // ── Props ─────────────────────────────────────────────────────────────────────
