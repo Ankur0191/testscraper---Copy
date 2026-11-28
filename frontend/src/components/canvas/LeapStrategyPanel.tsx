@@ -154,7 +154,7 @@ export default function LeapStrategyPanel({
     }
     void load();
     return () => { cancelled = true; };
-  }, [organizationId, range]);
+  }, [organizationId, range, companies]);
 
   const bvResearch = useMemo(
     () => research.filter((row) => row.company_slug === primaryCompany.slug),
@@ -183,8 +183,9 @@ export default function LeapStrategyPanel({
 
   const trendData = useMemo(() => {
     const today = new Date();
-    const months = Array.from({ length: 6 }, (_, index) => {
-      const date = new Date(today.getFullYear(), today.getMonth() - (5 - index), 1);
+    const monthCount = Math.max(1, Math.min(12, Math.ceil(Number(range) / 30)));
+    const months = Array.from({ length: monthCount }, (_, index) => {
+      const date = new Date(today.getFullYear(), today.getMonth() - (monthCount - 1 - index), 1);
       return { key: date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0"), month: shortMonth(date), bv: 0, peers: 0 };
     });
     const monthMap = new Map(months.map((month) => [month.key, month]));
@@ -199,7 +200,7 @@ export default function LeapStrategyPanel({
       else point.peers += 1;
     });
     return months;
-  }, [developments, primaryCompany.name]);
+  }, [developments, primaryCompany.name, range]);
 
   const insights = useMemo(() => [...research]
     .sort((a, b) => (PRIORITY_SCORE[b.priority] ?? 0) - (PRIORITY_SCORE[a.priority] ?? 0)
@@ -403,7 +404,7 @@ export default function LeapStrategyPanel({
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div><h3 className="text-[13px] font-extrabold text-slate-900">Research desk · verified competitor moves</h3><p className="mt-0.5 text-[10px] text-slate-500">Primary-source references with the analytical implication shown separately</p></div>
+          <div><h3 className="text-[13px] font-extrabold text-slate-900">Research desk · evidence-linked moves</h3><p className="mt-0.5 text-[10px] text-slate-500">Official sources and RivalMap signals, with interpretation shown separately</p></div>
           <span className="text-[9px] font-bold text-slate-400">{research.length} curated records · refreshed {niceDate(new Date().toISOString())}</span>
         </div>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
