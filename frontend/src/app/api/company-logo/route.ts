@@ -83,7 +83,7 @@ async function getLogoImage(url: URL) {
       // A missing domain is a lookup miss, not a transient transport failure.
       if (response.status === 404) break;
       // Briefly retry rate limits and upstream errors once.
-      if (![408, 425, 429, 500, 502, 503, 504].includes(response.status)) break;
+      if (![401, 403, 408, 425, 429, 500, 502, 503, 504].includes(response.status)) break;
       if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 180));
     } catch {
       lastStatus = 0;
@@ -128,7 +128,7 @@ export async function GET(request: NextRequest) {
       if (result.etag) headers.set("ETag", result.etag);
       return new Response(result.image, { status: 200, headers });
     }
-    if (!result.status || [408, 425, 429, 500, 502, 503, 504].includes(result.status) || result.status === 402) {
+    if (!result.status || [401, 402, 403, 408, 425, 429, 500, 502, 503, 504].includes(result.status)) {
       sawTransientFailure = true;
     }
   }
