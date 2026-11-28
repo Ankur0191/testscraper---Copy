@@ -1,34 +1,28 @@
 /**
- * CompanyLogo — RivalMap design primitive
+ * CompanyLogo — shared RivalMap logo primitive.
  *
- * Renders a company logo using the following fallback sequence:
- *   1. logo_url (custom override stored in Supabase competitors.logo_url)
- *   2. Logo.dev image derived from competitor.domain and served through the
- *      shared same-origin cache route (30-day server and browser cache)
- *   3. Generated initials (never a broken-image icon)
+ * Source order:
+ * 1. A user-supplied logo override (when it is not a Logo.dev URL).
+ * 2. Logo.dev domain lookup through the shared same-origin, month-cached route.
+ * 3. Logo.dev company-name lookup through the same route.
+ * 4. Deterministic initials fallback.
  *
- * Logo.dev credentials are used only by the server-side image route.
+ * Failed sources are skipped independently; one stale logo_url cannot suppress
+ * a working domain or name lookup.
  */
-
 "use client";
 
-import { memo, useEffect, useState, useCallback } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 
-// ── Initials generator ────────────────────────────────────────────────────────
 function getInitials(name: string): string {
-  // Strip special chars like +, ®, ™, punctuation
   const clean = name.replace(/[+®™]/g, "").trim();
   const words = clean.split(/\s+/).filter(Boolean);
   if (words.length === 0) return "?";
   if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
-  // For 2 words: first letter of each
-  if (words.length === 2) return (words[0][0] + words[1][0]).toUpperCase();
-  // For 3+ words: first letter of first two meaningful words
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-// Deterministic background color from company name (no randomness = no hydration mismatch)
 const INITIALS_COLORS = [
   { bg: "#A05AFF", text: "#fff" },
   { bg: "#1BCFB4", text: "#fff" },
@@ -42,18 +36,8 @@ const INITIALS_COLORS = [
 
 function getColorForName(name: string) {
   let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) | 0;
-  }
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
   return INITIALS_COLORS[Math.abs(hash) % INITIALS_COLORS.length];
-}
-
-// ── Logo.dev URL builder ──────────────────────────────────────────────────────
-function buildLogoDevUrl(domain: string): string {
-  if (!domain) return "";
-  // One canonical asset URL per company across the entire product.
-  const normalizedDomain = domain.trim().toLowerCase();
-  return `/api/company-logo?domain=${encodeURIComponent(normalizedDomain)}`;
 }
 
 function logoDevDomainFromUrl(value?: string | null): string | null {
@@ -68,24 +52,25 @@ function logoDevDomainFromUrl(value?: string | null): string | null {
   }
 }
 
+function buildCachedLogoUrl(domain: string, name: string): string {
+  const params = new URLSearchParams({ domain: domain.trim().toLowerCase(), name: name.trim() });
+  return `/api/company-logo?${params.toString()}`;
+}
 
-// ── Props ─────────────────────────────────────────────────────────────────────
+function buildCachedNameUrl(name: string): string {
+  const params = new URLSearchParams({ name: name.trim() });
+  return `/api/company-logo?${params.toString()}`;
+}
+
 export type CompanyLogoProps = {
-  /** Company display name (used for initials fallback + alt text) */
   name: string;
-  /** Primary domain — drives the Logo.dev CDN lookup */
   domain?: string | null;
-  /** Optional Supabase logo_url override — takes priority over domain */
   logoUrl?: string | null;
-  /** Container size in pixels (default: 40) */
   size?: number;
-  /** Extra className on the outer container */
   className?: string;
-  /** For use in dense tables — reduces internal padding */
   compact?: boolean;
 };
 
-// ── Component ─────────────────────────────────────────────────────────────────
 function CompanyLogo({
   name,
   domain,
@@ -94,87 +79,90 @@ function CompanyLogo({
   className,
   compact = false,
 }: CompanyLogoProps) {
-  // Legacy rows may already contain a full Logo.dev URL. Normalize those
-  // URLs through the shared cache route too; custom uploaded logos remain intact.
-  const storedLogoDevDomain = logoDevDomainFromUrl(logoUrl);
-  const resolvedSrc = storedLogoDevDomain
-    ? buildLogoDevUrl(storedLogoDevDomain)
-    : logoUrl || (domain ? buildLogoDevUrl(domain) : "");
+  const sources = useMemo(() => {
+    const result: string[] = [];
+    const storedLogoDevDomain = logoDevDomainFromUrl(logoUrl);
 
-  const [imgError, setImgError] = useState(false);
+    // Preserve an uploaded/custom image, but never let a broken override block
+    // Logo.dev domain and name fallbacks.
+    if (logoUrl && !storedLogoDevDomain) {
+      const isHttp = /^https?:\/\//i.test(logoUrl);
+      const isSameOriginAsset = logoUrl.startsWith("/");
+      if (isHttp || isSameOriginAsset) result.push(logoUrl);
+    }
+
+    const domains = [storedLogoDevDomain, domain?.trim().toLowerCase()]
+      .filter((value): value is string => !!value);
+    for (const candidate of domains) result.push(buildCachedLogoUrl(candidate, name));
+
+    if (name.trim()) result.push(buildCachedNameUrl(name));
+    return [...new Set(result)];
+  }, [domain, logoUrl, name]);
+
+  const sourceKey = sources.join("|");
+  const [sourceIndex, setSourceIndex] = useState(0);
   const [imgLoaded, setImgLoaded] = useState(false);
 
   useEffect(() => {
-    setImgError(false);
+    setSourceIndex(0);
     setImgLoaded(false);
-  }, [resolvedSrc]);
+  }, [sourceKey]);
 
+  const activeSrc = sources[sourceIndex] ?? "";
   const handleError = useCallback(() => {
-    setImgError(true);
-  }, []);
-
-  const handleLoad = useCallback(() => {
-    setImgLoaded(true);
-  }, []);
+    setImgLoaded(false);
+    setSourceIndex((current) => Math.min(current + 1, sources.length));
+  }, [sources.length]);
+  const handleLoad = useCallback(() => setImgLoaded(true), []);
 
   const initials = getInitials(name);
   const color = getColorForName(name);
-  const showImage = !imgError && !!resolvedSrc;
-
-  // Internal image padding — slightly tighter for compact/table use
   const innerPadding = compact ? 2 : Math.max(4, Math.round(size * 0.1));
   const borderRadius = compact ? 6 : Math.max(8, Math.round(size * 0.22));
-  const fontSize = compact
-    ? Math.max(8, Math.round(size * 0.38))
-    : Math.max(10, Math.round(size * 0.38));
+  const fontSize = compact ? Math.max(8, Math.round(size * 0.38)) : Math.max(10, Math.round(size * 0.38));
 
   return (
     <div
       className={cn(
-        "relative shrink-0 flex items-center justify-center overflow-hidden border",
-        "bg-white border-gray-200/80",
+        "relative flex shrink-0 items-center justify-center overflow-hidden border",
+        "border-gray-200/80 bg-white",
         className
       )}
       style={{
         width: size,
         height: size,
         borderRadius,
-        boxShadow: compact
-          ? "none"
-          : "0 1px 4px rgba(0,0,0,0.06), inset 0 0 0 1px rgba(0,0,0,0.04)",
+        boxShadow: compact ? "none" : "0 1px 4px rgba(0,0,0,0.06), inset 0 0 0 1px rgba(0,0,0,0.04)",
       }}
       title={name}
       aria-label={`${name} logo`}
     >
-      {/* Initials layer — always rendered as base, hidden by loaded image */}
       <div
-        className="absolute inset-0 flex items-center justify-center font-black select-none"
+        className="absolute inset-0 flex select-none items-center justify-center font-black"
         style={{
           background: color.bg,
           color: color.text,
           fontSize,
           letterSpacing: "0.02em",
-          opacity: showImage && imgLoaded ? 0 : 1,
-          transition: "opacity 0.2s ease",
+          opacity: activeSrc && imgLoaded ? 0 : 1,
         }}
       >
         {initials}
       </div>
-
-      {/* Logo image — fades in over initials once loaded */}
-      {showImage && (
+      {activeSrc && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={resolvedSrc}
+          key={activeSrc}
+          src={activeSrc}
           alt={`${name} logo`}
           onError={handleError}
           onLoad={handleLoad}
           draggable={false}
-          className="absolute inset-0 w-full h-full object-contain"
+          className="absolute inset-0 h-full w-full object-contain"
           style={{
             padding: innerPadding,
             opacity: imgLoaded ? 1 : 0,
-            transition: "opacity 0.2s ease",
+            transition: "opacity 0.15s ease",
           }}
         />
       )}
