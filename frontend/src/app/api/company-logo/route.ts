@@ -10,7 +10,7 @@ function isValidDomain(domain: string): boolean {
     label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
   );
 }
-const ALLOWED_SIZES = new Set([64, 128, 256]);
+const LOGO_IMAGE_SIZE = 128;
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,9 +24,6 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: NextRequest) {
   const domain = (request.nextUrl.searchParams.get("domain") ?? "").trim().toLowerCase();
-  const requestedSize = Number(request.nextUrl.searchParams.get("size") ?? 128);
-  const size = ALLOWED_SIZES.has(requestedSize) ? requestedSize : 128;
-
   if (!isValidDomain(domain)) {
     return Response.json({ error: "A valid company domain is required." }, { status: 400 });
   }
@@ -38,7 +35,7 @@ export async function GET(request: NextRequest) {
 
   const logoUrl = new URL(`https://img.logo.dev/${domain}`);
   logoUrl.searchParams.set("token", token);
-  logoUrl.searchParams.set("size", String(size));
+  logoUrl.searchParams.set("size", String(LOGO_IMAGE_SIZE));
   logoUrl.searchParams.set("format", "png");
   logoUrl.searchParams.set("fallback", "monogram");
 
