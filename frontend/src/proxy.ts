@@ -34,8 +34,18 @@ function isPublicPath(pathname: string): boolean {
 }
 
 export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
   if (!SUPABASE_CONFIGURED) {
     // Local dev without Supabase — passthrough (mock data mode)
+    return NextResponse.next();
+  }
+
+  // Public, non-user-specific brand assets. The route only proxies validated
+  // company domains/names to Logo.dev and contains no workspace data, so it
+  // must be reachable by unauthenticated pages as well as signed-in users.
+  // Keep this exception exact: every other API route remains protected.
+  if (pathname === "/api/company-logo") {
     return NextResponse.next();
   }
 
@@ -73,8 +83,6 @@ export async function proxy(request: NextRequest) {
   // ── 2. Forward hostname for server-side tenant resolution ─────────────────
   // Server Components read this via headers() to call resolveTenant().
   // ── 3. Auth enforcement ────────────────────────────────────────────────────
-  const pathname = request.nextUrl.pathname;
-
   if (!user && !isPublicPath(pathname)) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
