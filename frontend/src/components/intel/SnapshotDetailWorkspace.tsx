@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -107,7 +107,7 @@ const PAGE_CONFIG = {
   subtitle: string;
   accent: string;
   soft: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string }>;
   primaryLabel: string;
   emptyTitle: string;
   emptyBody: string;
