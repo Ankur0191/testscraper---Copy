@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -74,6 +74,17 @@ export default function LeapStrategyPage() {
   const [sourceWarnings, setSourceWarnings] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const strategyCompanies = useMemo(
+    () => companies.map((company) => ({
+      id: company.id,
+      name: company.name,
+      slug: company.slug,
+      domain: company.domain,
+      logo_url: company.logo_url,
+      is_primary: company.is_primary,
+    })),
+    [companies]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -293,7 +304,7 @@ export default function LeapStrategyPage() {
         <LeapStrategyPanel
           organizationId={organizationId}
           primaryCompany={primaryCompany}
-          companies={companies.map((company) => ({ id: company.id, name: company.name, slug: company.slug, is_primary: company.is_primary }))}
+          companies={strategyCompanies}
           coverage={coverage}
         />
       </div>

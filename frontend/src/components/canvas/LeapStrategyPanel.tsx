@@ -15,18 +15,24 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  LabelList,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
-  ZAxis,
 } from "recharts";
+import CompanyLogo from "@/components/ui/CompanyLogo";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 
-type CompanyLite = { id: string; name: string; slug: string; is_primary: boolean };
+type CompanyLite = {
+  id: string;
+  name: string;
+  slug: string;
+  domain?: string | null;
+  logo_url?: string | null;
+  is_primary: boolean;
+};
 type CoverageMetric = { label: string; value: number };
 type ResearchRow = {
   id: string;
@@ -49,6 +55,22 @@ type ResearchRow = {
   confidence: number;
   priority: string;
   metrics: Record<string, any>;
+};
+type OpportunityAssessment = {
+  id: string;
+  opportunity_key: string;
+  opportunity_name: string;
+  market_attractiveness: number;
+  bv_competitive_advantage: number;
+  market_evidence: string;
+  bv_evidence: string;
+  assessment_rationale: string;
+  recommended_action: string | null;
+  confidence: number;
+  assessment_basis: string;
+  review_status: string;
+  source_research_ids: string[];
+  source_urls: Array<{ company: string; url: string }>;
 };
 type DevelopmentRow = {
   id: string;
@@ -100,6 +122,36 @@ function PanelHeading({ title, subtitle, action }: { title: string; subtitle: st
   );
 }
 
+function OpportunityPoint(props: any) {
+  const { cx, cy, payload } = props;
+  if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r={10} fill="#C8102E" stroke="#FFFFFF" strokeWidth={2.5}/>
+      <text x={cx} y={cy + 3.2} textAnchor="middle" fontSize={8} fontWeight={800} fill="#FFFFFF">
+        {payload?.rank ?? ""}
+      </text>
+    </g>
+  );
+}
+
+function OpportunityTooltip({ active, payload }: any) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload as OpportunityAssessment & { plotMarket: number; plotAdvantage: number; rank: number };
+  if (!row) return null;
+  return (
+    <div className="max-w-[260px] rounded-lg border border-slate-200 bg-white p-3 shadow-xl">
+      <div className="text-[10px] font-extrabold text-[#142238]">{row.opportunity_name}</div>
+      <div className="mt-1 grid grid-cols-2 gap-2 text-[9px]">
+        <div><span className="block text-slate-400">Market attractiveness</span><strong className="text-slate-800">{row.market_attractiveness}/5</strong></div>
+        <div><span className="block text-slate-400">BV advantage</span><strong className="text-slate-800">{row.bv_competitive_advantage}/5</strong></div>
+      </div>
+      <p className="mt-2 text-[9px] leading-4 text-slate-600">{row.assessment_rationale}</p>
+      <p className="mt-2 text-[8px] font-semibold text-amber-700">Provisional analyst assessment · {Math.round(Number(row.confidence) * 100)}% evidence confidence</p>
+    </div>
+  );
+}
+
 export default function LeapStrategyPanel({
   organizationId,
   primaryCompany,
@@ -112,6 +164,7 @@ export default function LeapStrategyPanel({
   coverage: CoverageMetric[];
 }) {
   const [research, setResearch] = useState<ResearchRow[]>([]);
+  const [opportunities, setOpportunities] = useState<OpportunityAssessment[]>([]);
   const [developments, setDevelopments] = useState<DevelopmentRow[]>([]);
   const [range, setRange] = useState("90");
   const [loading, setLoading] = useState(true);
@@ -133,13 +186,18 @@ export default function LeapStrategyPanel({
       try {
         const db = createClient() as any;
         const since = new Date(Date.now() - Number(range) * 24 * 60 * 60 * 1000).toISOString();
-        const [researchResult, developmentResult] = await Promise.all([
+        const [researchResult, opportunityResult, developmentResult] = await Promise.all([
           db.from("leap_strategy_research")
             .select("id,competitor_id,company_slug,company_name,leap_theme,signal_type,classification,title,evidence,strategic_implication,recommended_action,geography,service_line,source_name,source_url,source_published_at,evidence_quality,confidence,priority,metrics")
             .eq("organization_id", organizationId)
             .gte("source_published_at", since)
             .order("source_published_at", { ascending: false })
             .limit(100),
+          db.from("leap_opportunity_assessments")
+            .select("id,opportunity_key,opportunity_name,market_attractiveness,bv_competitive_advantage,market_evidence,bv_evidence,assessment_rationale,recommended_action,confidence,assessment_basis,review_status,source_research_ids,source_urls")
+            .eq("organization_id", organizationId)
+            .order("market_attractiveness", { ascending: false })
+            .order("bv_competitive_advantage", { ascending: false }),
           Promise.all([
             db.from("developments")
               .select("id,company_id,company_name,published_at,event_type,importance")
@@ -158,6 +216,12 @@ export default function LeapStrategyPanel({
         if (cancelled) return;
         if (researchResult.error) throw new Error(researchResult.error.message);
         setResearch((researchResult.data ?? []) as ResearchRow[]);
+        if (opportunityResult.error) {
+          setError("Opportunity assessments could not be loaded: " + opportunityResult.error.message);
+          setOpportunities([]);
+        } else {
+          setOpportunities((opportunityResult.data ?? []) as OpportunityAssessment[]);
+        }
         const [byCompanyId, byCompanyName] = developmentResult;
         if (byCompanyId.error && byCompanyName.error) {
           setError("Curated research loaded; live development coverage is unavailable: " + byCompanyId.error.message);
@@ -212,23 +276,39 @@ export default function LeapStrategyPanel({
       return {
         id: company.id,
         name: company.name,
+        domain: company.domain ?? null,
+        logo_url: company.logo_url ?? null,
         primary: company.is_primary || key === normalize(primaryCompany.slug),
         moves: companyMoves.length,
         researchCount: companyResearch.length,
         confidence,
         latestDate,
       };
-    }).sort((a, b) => b.moves - a.moves || b.researchCount - a.researchCount);
+    }).sort((a, b) =>
+      Number(b.primary) - Number(a.primary) ||
+      b.moves - a.moves ||
+      b.researchCount - a.researchCount
+    );
   }, [companies, developments, research, primaryCompany.slug]);
 
-  const opportunityData = useMemo(() => companyRows
-    .filter((row) => row.researchCount > 0)
-    .map((row) => ({
-      company: row.name,
-      moves: row.moves,
-      confidence: row.confidence ?? 0,
-      coverage: row.researchCount,
-    })), [companyRows]);
+  const opportunityData = useMemo(() => {
+    const positions = new Map<string, number>();
+    const offsets = [
+      [0, 0], [-0.16, 0.14], [0.16, -0.14], [0.16, 0.14], [-0.16, -0.14], [0, 0.20],
+    ];
+    return opportunities.map((row, index) => {
+      const key = `${row.market_attractiveness}:${row.bv_competitive_advantage}`;
+      const duplicateIndex = positions.get(key) ?? 0;
+      positions.set(key, duplicateIndex + 1);
+      const [dx, dy] = offsets[duplicateIndex % offsets.length];
+      return {
+        ...row,
+        rank: index + 1,
+        plotMarket: Math.max(1.04, Math.min(4.96, row.market_attractiveness + dx)),
+        plotAdvantage: Math.max(1.04, Math.min(4.96, row.bv_competitive_advantage + dy)),
+      };
+    });
+  }, [opportunities]);
 
   const themeData = useMemo(() => {
     const counts = new Map<string, number>();
@@ -277,7 +357,7 @@ export default function LeapStrategyPanel({
       : "I couldn't find a matching record in the current LEAP research set. Try a company name, a LEAP theme, or a phrase from a known development. This is an evidence lookup, not a conclusion that the topic has no market activity.");
   }
 
-  const darkCard = "min-w-0 rounded-lg border border-slate-200 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,29,50,0.05)]";
+  const darkCard = "min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,29,50,0.05)]";
   const neutralTag = "inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[8px] font-bold text-slate-600";
 
   return (
@@ -348,19 +428,26 @@ export default function LeapStrategyPanel({
             <table className="w-full min-w-[330px] table-fixed border-collapse text-left">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[8px] font-extrabold text-slate-600">
-                  <th className="w-[42%] px-2 py-2">Company</th>
-                  <th className="w-[18%] px-1.5 py-2 text-right">Moves</th>
-                  <th className="w-[18%] px-1.5 py-2 text-right">Research</th>
-                  <th className="w-[22%] px-1.5 py-2 text-right">Confidence</th>
+                  <th className="w-[22%] px-2 py-2">Logo</th>
+                  <th className="w-[26%] px-1.5 py-2 text-right">Moves</th>
+                  <th className="w-[26%] px-1.5 py-2 text-right">Research</th>
+                  <th className="w-[26%] px-1.5 py-2 text-right">Confidence</th>
                 </tr>
               </thead>
               <tbody>
                 {companyRows.slice(0, 6).map((row) => (
-                  <tr key={row.id} className="border-b border-slate-100 last:border-0">
-                    <td className="truncate px-2 py-2 text-[9px] font-bold text-[#142238]">
-                      <span className="inline-flex min-w-0 items-center gap-1.5">
-                        {row.primary && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#C8102E]"/>}
-                        <span className="truncate">{row.name}</span>
+                  <tr key={row.id} className={"border-b border-slate-100 last:border-0 " + (row.primary ? "bg-rose-50/60" : "")}>
+                    <td className="px-2 py-1.5">
+                      <span className="inline-flex items-center gap-1.5" title={row.primary ? `${row.name} · Primary company` : row.name}>
+                        <CompanyLogo
+                          name={row.name}
+                          domain={row.domain}
+                          logoUrl={row.logo_url}
+                          size={28}
+                          compact
+                          className={row.primary ? "border-[#C8102E] ring-1 ring-rose-200" : ""}
+                        />
+                        {row.primary && <span className="sr-only">{row.name}, primary company</span>}
                       </span>
                     </td>
                     <td className="px-1.5 py-2 text-right text-[10px] font-bold tabular-nums text-slate-700">{row.moves}</td>
@@ -380,56 +467,73 @@ export default function LeapStrategyPanel({
         <article className={darkCard}>
           <PanelHeading
             title="Opportunity Matrix"
-            subtitle="Evidence confidence versus observed development volume"
-            action={<span className={neutralTag}>Evidence map</span>}
+            subtitle="Market attractiveness vs Bureau Veritas' competitive advantage"
+            action={<span className={neutralTag}>Analyst view · provisional</span>}
           />
-          <div className="h-[218px] w-full">
+          <div className="mb-1 flex items-center justify-between text-[8px] text-slate-500">
+            <span>↑ BV competitive advantage</span>
+            <span>Scale: 1–5</span>
+          </div>
+          <div className="h-[220px] min-w-0 w-full overflow-hidden">
             {opportunityData.length ? (
               <ResponsiveContainer width="100%" height="100%">
-                <ScatterChart margin={{ top: 16, right: 16, bottom: 8, left: -12 }}>
-                  <CartesianGrid stroke="#e8edf3" strokeDasharray="3 3"/>
+                <ScatterChart margin={{ top: 10, right: 14, bottom: 26, left: 4 }}>
+                  <CartesianGrid stroke="#E5EAF0" strokeDasharray="3 3"/>
                   <XAxis
                     type="number"
-                    dataKey="moves"
-                    name="Observed developments"
-                    domain={[0, "dataMax + 2"]}
+                    dataKey="plotMarket"
+                    name="Market attractiveness"
+                    domain={[1, 5]}
+                    ticks={[1, 2, 3, 4, 5]}
                     tick={{ fontSize: 8, fill: "#64748b" }}
                     axisLine={{ stroke: "#94a3b8" }}
                     tickLine={false}
+                    tickMargin={7}
                     allowDecimals={false}
-                    label={{ value: "Observed development volume", position: "insideBottom", offset: -3, fontSize: 8, fill: "#64748b" }}
+                    label={{ value: "Market attractiveness", position: "insideBottom", offset: -16, fontSize: 8, fill: "#64748b" }}
                   />
                   <YAxis
                     type="number"
-                    dataKey="confidence"
-                    name="Evidence confidence"
-                    domain={[0, 100]}
+                    dataKey="plotAdvantage"
+                    name="BV competitive advantage"
+                    domain={[1, 5]}
+                    ticks={[1, 2, 3, 4, 5]}
                     tick={{ fontSize: 8, fill: "#64748b" }}
                     axisLine={false}
                     tickLine={false}
-                    tickFormatter={(value) => value + "%"}
-                    width={34}
+                    tickMargin={7}
+                    width={26}
+                    allowDecimals={false}
                   />
-                  <ZAxis type="number" dataKey="coverage" range={[90, 260]} name="Research records"/>
                   <Tooltip
                     cursor={{ strokeDasharray: "3 3", stroke: "#94a3b8" }}
-                    contentStyle={{ borderRadius: 6, borderColor: "#dbe2ea", fontSize: 9, boxShadow: "0 4px 14px rgba(15,29,50,.08)" }}
-                    formatter={(value, name) => [name === "Evidence confidence" ? String(value) + "%" : value, name]}
-                    labelFormatter={(_, payload) => payload?.[0]?.payload?.company ?? ""}
+                    content={<OpportunityTooltip/>}
                   />
-                  <Scatter name="TIC competitors" data={opportunityData} fill={RED}>
-                    <LabelList dataKey="company" position="top" style={{ fontSize: 8, fontWeight: 700, fill: "#34445b" }}/>
-                  </Scatter>
+                  <Scatter
+                    name="Strategic opportunities"
+                    data={opportunityData}
+                    shape={<OpportunityPoint/>}
+                    isAnimationActive={false}
+                  />
                 </ScatterChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center text-center text-[10px] text-slate-400">{loading ? "Building evidence matrix…" : "No research-confidence pairs available."}</div>
+              <div className="flex h-full items-center justify-center text-center text-[10px] text-slate-400">
+                {loading ? "Building opportunity matrix…" : "No evidence-linked opportunity assessments are available."}
+              </div>
             )}
           </div>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[8px] text-slate-500">
-            <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#C8102E]"/>Each marker represents a tracked company</span>
-            <span>Bubble size = research records</span>
+          <div className="mt-1 grid grid-cols-1 gap-x-3 gap-y-1.5 border-t border-slate-100 pt-2 sm:grid-cols-2">
+            {opportunityData.map((row) => (
+              <div key={row.id} className="flex min-w-0 items-start gap-2" title={row.opportunity_name}>
+                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#C8102E] text-[8px] font-extrabold text-white">{row.rank}</span>
+                <span className="min-w-0 truncate text-[8px] font-semibold text-slate-600">{row.opportunity_name}</span>
+              </div>
+            ))}
           </div>
+          <p className="mt-2 text-[8px] leading-4 text-slate-400">
+            Scores are provisional analyst assessments based on linked company evidence, not independently measured market-size data or BV management targets. Points at identical scores are slightly offset for readability; tooltips show the underlying 1–5 scores.
+          </p>
         </article>
 
         <article className={darkCard}>
@@ -522,7 +626,22 @@ export default function LeapStrategyPanel({
                 <div className="min-w-0">
                   <div className="mb-0.5 flex flex-wrap items-center gap-1.5">
                     <span className="text-[8px] font-semibold text-slate-500">{niceDate(row.source_published_at)}</span>
-                    <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[7px] font-extrabold text-[#B50E2B]">{row.company_name}</span>
+                    {(() => {
+                      const company = companies.find((item) =>
+                        normalize(item.slug) === normalize(row.company_slug) ||
+                        normalize(item.name) === normalize(row.company_name)
+                      );
+                      return (
+                        <CompanyLogo
+                          name={row.company_name}
+                          domain={company?.domain}
+                          logoUrl={company?.logo_url}
+                          size={23}
+                          compact
+                          className="border-slate-200"
+                        />
+                      );
+                    })()}
                   </div>
                   <a href={row.source_url} target="_blank" rel="noreferrer" className="block text-[9px] font-extrabold leading-[1.45] text-[#142238] hover:text-[#C8102E]">{row.title}</a>
                   <p className="mt-0.5 line-clamp-2 text-[8px] leading-[1.5] text-slate-500">{row.evidence}</p>
