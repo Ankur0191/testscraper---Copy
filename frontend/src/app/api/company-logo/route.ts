@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 
 const LOGO_CACHE_SECONDS = 60 * 60 * 24 * 30;
-const CACHE_CONTROL = `public, max-age=${LOGO_CACHE_SECONDS}, s-maxage=${LOGO_CACHE_SECONDS}, stale-while-revalidate=604800`;
+const MISSING_CACHE_SECONDS = 60 * 60 * 24 * 7;
+const TEMPORARY_CACHE_SECONDS = 60 * 60;
+const LOGO_IMAGE_SIZE = 128;
+
 function isValidDomain(domain: string): boolean {
   const labels = domain.split(".");
   if (domain.length > 253 || labels.length < 2) return false;
@@ -10,60 +13,129 @@ function isValidDomain(domain: string): boolean {
     label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
   );
 }
-const LOGO_IMAGE_SIZE = 128;
 
-export const runtime = "nodejs";
+function normalizeCompanyName(value: string): string {
+  return value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120);
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
+    };
+    return entities[character] ?? character;
+  });
+}
+
+function makeInitials(name: string): string {
+  const words = name.replace(/[+®™]/g, "").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "?";
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+function initialsSvg(name: string): string {
+  const initials = escapeXml(makeInitials(name));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="20" fill="#EEF2F7"/><text x="64" y="72" text-anchor="middle" dominant-baseline="middle" fill="#334155" font-family="Arial,sans-serif" font-size="42" font-weight="700">${initials}</text></svg>`;
+}
+
+function svgFallback(name: string, maxAge: number, reason: string) {
+  return new Response(initialsSvg(name), {
+    status: 200,
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-while-revalidate=3600`,
+      "X-Logo-Source": "rivalmap-initials-fallback",
+      "X-Logo-Fallback-Reason": reason,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+function createLogoUrl(path: string, token: string): URL {
+  const url = new URL(`https://img.logo.dev/${path}`);
+  url.searchParams.set("token", token);
+  url.searchParams.set("size", String(LOGO_IMAGE_SIZE));
+  url.searchParams.set("format", "png");
+  url.searchParams.set("theme", "light");
+  // A 404 lets the route try the alternate company-name lookup instead of
+  // receiving a Logo.dev monogram with a successful 200 response.
+  url.searchParams.set("fallback", "404");
+  return url;
+}
+
+async function getLogoImage(url: URL) {
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(url.toString(), {
+        cache: "force-cache",
+        next: { revalidate: LOGO_CACHE_SECONDS },
+        headers: { Accept: "image/png,image/*;q=0.9,*/*;q=0.5" },
+        signal: AbortSignal.timeout(9000),
+      });
+      lastStatus = response.status;
+      const contentType = response.headers.get("content-type") ?? "";
+      if (response.ok && contentType.toLowerCase().startsWith("image/")) {
+        const image = await response.arrayBuffer();
+        if (image.byteLength > 0) return { image, contentType, etag: response.headers.get("etag") };
+      }
+      // A missing domain is a lookup miss, not a transient transport failure.
+      if (response.status === 404) break;
+      // Briefly retry rate limits and upstream errors once.
+      if (![408, 425, 429, 500, 502, 503, 504].includes(response.status)) break;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 180));
+    } catch {
+      lastStatus = 0;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 180));
+    }
+  }
+  return { image: null, contentType: "", etag: null, status: lastStatus };
+}
 
 /**
- * Same-origin Logo.dev image proxy.
- *
- * Next's Data Cache stores each (domain, size) response for 30 days, while
- * browser/CDN Cache-Control makes all CompanyLogo instances reuse that image
- * across routes and visits. Only validated domains can be requested.
+ * Shared logo proxy:
+ * - Tries the canonical company domain first.
+ * - Retries via Logo.dev's company-name lookup if the domain has no logo.
+ * - Caches successful brand assets for 30 days.
+ * - Negative-caches missing logos for 7 days and temporary service failures for 1 hour.
  */
 export async function GET(request: NextRequest) {
   const domain = (request.nextUrl.searchParams.get("domain") ?? "").trim().toLowerCase();
-  if (!isValidDomain(domain)) {
-    return Response.json({ error: "A valid company domain is required." }, { status: 400 });
+  const name = normalizeCompanyName(request.nextUrl.searchParams.get("name") ?? "");
+
+  if ((!domain || !isValidDomain(domain)) && !name) {
+    return Response.json({ error: "A valid company domain or company name is required." }, { status: 400 });
   }
 
   const token = process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN;
-  if (!token) {
-    return Response.json({ error: "Logo service is not configured." }, { status: 503 });
-  }
+  if (!token) return svgFallback(name || domain, TEMPORARY_CACHE_SECONDS, "logo-service-not-configured");
 
-  const logoUrl = new URL(`https://img.logo.dev/${domain}`);
-  logoUrl.searchParams.set("token", token);
-  logoUrl.searchParams.set("size", String(LOGO_IMAGE_SIZE));
-  logoUrl.searchParams.set("format", "png");
-  logoUrl.searchParams.set("fallback", "monogram");
+  const lookups: Array<{ path: string; source: string }> = [];
+  if (domain && isValidDomain(domain)) lookups.push({ path: domain, source: "domain" });
+  if (name) lookups.push({ path: `name/${encodeURIComponent(name)}`, source: "company-name" });
 
-  try {
-    const upstream = await fetch(logoUrl.toString(), {
-      cache: "force-cache",
-      next: { revalidate: LOGO_CACHE_SECONDS },
-      headers: { Accept: "image/png,image/*;q=0.9,*/*;q=0.5" },
-    });
-
-    if (!upstream.ok || !upstream.body) {
-      return new Response(null, {
-        status: upstream.status || 502,
-        headers: { "Cache-Control": "no-store" },
+  let sawTransientFailure = false;
+  for (const lookup of lookups) {
+    const result = await getLogoImage(createLogoUrl(lookup.path, token));
+    if (result.image) {
+      const headers = new Headers({
+        "Content-Type": result.contentType || "image/png",
+        "Cache-Control": `public, max-age=${LOGO_CACHE_SECONDS}, s-maxage=${LOGO_CACHE_SECONDS}, stale-while-revalidate=604800`,
+        "X-Logo-Source": `logo-dev-${lookup.source}`,
+        "X-Content-Type-Options": "nosniff",
       });
+      if (result.etag) headers.set("ETag", result.etag);
+      return new Response(result.image, { status: 200, headers });
     }
-
-    const headers = new Headers();
-    headers.set("Content-Type", upstream.headers.get("content-type") || "image/png");
-    headers.set("Cache-Control", CACHE_CONTROL);
-    headers.set("X-Content-Type-Options", "nosniff");
-    const etag = upstream.headers.get("etag");
-    if (etag) headers.set("ETag", etag);
-
-    return new Response(upstream.body, { status: 200, headers });
-  } catch {
-    return new Response(null, {
-      status: 502,
-      headers: { "Cache-Control": "no-store" },
-    });
+    if (!result.status || [408, 425, 429, 500, 502, 503, 504].includes(result.status) || result.status === 402) {
+      sawTransientFailure = true;
+    }
   }
+
+  return svgFallback(
+    name || domain,
+    sawTransientFailure ? TEMPORARY_CACHE_SECONDS : MISSING_CACHE_SECONDS,
+    sawTransientFailure ? "logo-service-temporary-failure" : "logo-not-found"
+  );
 }
