@@ -112,20 +112,37 @@ export default function LeapStrategyPanel({
             .eq("organization_id", organizationId)
             .order("source_published_at", { ascending: false })
             .limit(100),
-          db.from("developments")
-            .select("company_name,published_at,event_type,importance")
-            .gte("published_at", since)
-            .order("published_at", { ascending: false })
-            .limit(2000),
+          Promise.all([
+            db.from("developments")
+              .select("id,company_id,company_name,published_at,event_type,importance")
+              .in("company_id", companies.map((company) => company.slug).filter(Boolean))
+              .gte("published_at", since)
+              .order("published_at", { ascending: false })
+              .limit(2000),
+            db.from("developments")
+              .select("id,company_id,company_name,published_at,event_type,importance")
+              .in("company_name", companies.map((company) => company.name).filter(Boolean))
+              .gte("published_at", since)
+              .order("published_at", { ascending: false })
+              .limit(2000),
+          ]),
         ]);
         if (cancelled) return;
         if (researchResult.error) throw new Error(researchResult.error.message);
         setResearch((researchResult.data ?? []) as ResearchRow[]);
-        if (developmentResult.error) {
-          setError("Curated research loaded; live development chart unavailable: " + developmentResult.error.message);
+        const [byCompanyId, byCompanyName] = developmentResult;
+        if (byCompanyId.error && byCompanyName.error) {
+          setError("Curated research loaded; live development chart unavailable: " + byCompanyId.error.message);
           setDevelopments([]);
         } else {
-          setDevelopments((developmentResult.data ?? []) as DevelopmentRow[]);
+          const merged = new Map<string, DevelopmentRow>();
+          for (const row of [...(byCompanyId.data ?? []), ...(byCompanyName.data ?? [])] as DevelopmentRow[]) {
+            merged.set(row.id, row);
+          }
+          setDevelopments([...merged.values()]);
+          if (byCompanyId.error || byCompanyName.error) {
+            setError("Some legacy development rows could not be queried; displaying available records only.");
+          }
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Could not load LEAP research.");
@@ -143,8 +160,6 @@ export default function LeapStrategyPanel({
   );
   const leapStrategy = bvResearch.find((row) => row.metrics?.portfolio_rotation_pct !== undefined);
   const q3Results = bvResearch.find((row) => row.metrics?.organic_growth_pct !== undefined);
-  const bvDevelopments = developments.filter((row) => normalize(row.company_name) === normalize(primaryCompany.name));
-
   const peerActivity = useMemo(() => {
     const counts = new Map<string, number>();
     developments.forEach((row) => {
@@ -183,14 +198,6 @@ export default function LeapStrategyPanel({
     });
     return months;
   }, [developments, primaryCompany.name]);
-
-  const priorityData = useMemo(() => research.map((row) => ({
-    title: row.title,
-    confidence: Math.round(Number(row.confidence || 0) * 100),
-    priorityScore: PRIORITY_SCORE[row.priority] ?? 1,
-    priority: row.priority,
-    company: row.company_name,
-  })), [research]);
 
   const insights = useMemo(() => [...research]
     .sort((a, b) => (PRIORITY_SCORE[b.priority] ?? 0) - (PRIORITY_SCORE[a.priority] ?? 0)
