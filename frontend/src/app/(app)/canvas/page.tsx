@@ -166,18 +166,17 @@ export default function LeapStrategyPage() {
           { label: "Financial records", value: financial, icon: CircleDollarSign },
         ]);
 
-        const issues = [
-          ["developments", developmentsById.error || developmentsByName.error],
-          ["news events", newsEvents.error],
-          ["hiring", hiring.error],
-          ["technology assets", technologyAssets.error],
-          ["facilities", facilities.error],
-          ["equipment", equipment.error],
-          ["financial facts", financialFacts.error],
-          ["financial segments", financialSegments.error],
-          ["financial guidance", financialGuidance.error],
-          ["financial commentary", financialCommentary.error],
-        ].filter((entry) => entry[1]).map((entry) => entry[0]);
+        const issues: string[] = [];
+        if (developmentsById.error || developmentsByName.error) issues.push("developments");
+        if (newsEvents.error) issues.push("news events");
+        if (hiring.error) issues.push("hiring");
+        if (technologyAssets.error) issues.push("technology assets");
+        if (facilities.error) issues.push("facilities");
+        if (equipment.error) issues.push("equipment");
+        if (financialFacts.error) issues.push("financial facts");
+        if (financialSegments.error) issues.push("financial segments");
+        if (financialGuidance.error) issues.push("financial guidance");
+        if (financialCommentary.error) issues.push("financial commentary");
         setSourceWarnings(issues);
       } catch (loadError) {
         if (!cancelled) {
