@@ -929,20 +929,8 @@ export default function CanvasPage() {
       setSourceWarnings(failed);
       setLoadingEvidence(false);
 
-      const saved = await runQuery(
-        db.from("business_model_canvases")
-          .select("content, updated_at")
-          .eq("organization_id", organizationId)
-          .eq("competitor_id", activeCompany.id)
-          .maybeSingle()
-      );
-      if (cancelled) return;
-      if (saved.error && !/0 rows|multiple rows/i.test(saved.error)) {
-        setSourceWarnings((previous) => [...previous, "saved canvas"]);
-      }
-      const normalized = parseCustomizations(saved.rows[0]?.content);
-      setCustomizations(normalized);
-      setSavedSnapshot(JSON.stringify(normalized));
+      // LEAP Strategy Intelligence is read directly from source and research registers.
+
     }
     void loadEvidence();
     return () => { cancelled = true; };
@@ -1159,218 +1147,112 @@ export default function CanvasPage() {
     return (
       <main className="flex h-full min-h-[420px] items-center justify-center bg-[#F6F7F9] p-6">
         <div className="max-w-xl rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2 text-amber-700"><AlertCircle size={18} /><h1 className="font-bold">Canvas data unavailable</h1></div>
+          <div className="flex items-center gap-2 text-amber-700"><AlertCircle size={18} /><h1 className="font-bold">Company intelligence unavailable</h1></div>
           <p className="mt-2 text-sm leading-6 text-slate-600">{error}</p>
-          <p className="mt-3 text-xs leading-5 text-slate-400">This page no longer falls back to hard-coded demo figures. Check the active workspace and Supabase connection, then reload.</p>
+          <p className="mt-3 text-xs leading-5 text-slate-400">Check the active workspace and Supabase connection, then reload. No demonstration figures are substituted for missing company evidence.</p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="flex h-full min-h-0 flex-col overflow-hidden bg-[#F6F7F9] text-slate-900">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-white"><Layers size={18} /></div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[15px] font-extrabold tracking-tight text-slate-950">Business Model Canvas</h1>
-              <span className="rounded-full border border-blue-100 bg-blue-50 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-blue-700">9-block model</span>
-            </div>
-            <p className="mt-0.5 text-[10px] text-slate-400">Source-linked intelligence · editable workspace model</p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="relative flex min-w-[185px] items-center">
-            <span className="sr-only">Select competitor</span>
-            <select
-              value={activeCompanyId}
-              onChange={(event) => setActiveCompanyId(event.target.value)}
-              className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-8 text-[11px] font-bold text-slate-700 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10"
-            >
-              {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
-            </select>
-            <ChevronDown size={13} className="pointer-events-none absolute right-3 text-slate-400" />
-          </label>
-          <span className={cn("inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[10px] font-bold", dirty ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-100 bg-emerald-50 text-emerald-700")}>
-            {dirty ? <Clock3 size={12} /> : <CheckCircle2 size={12} />}
-            {dirty ? "Unsaved edits" : "Saved"}
-          </span>
-          <button type="button" onClick={() => openTask()} disabled={!activeCompany} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ClipboardList size={13} /> Create action</button>
-          <button type="button" onClick={() => void shareCanvas()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50"><Share2 size={13} /> Copy link</button>
-          <button type="button" onClick={exportCanvas} disabled={!blockItems} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><Download size={13} /> Export</button>
-          <button type="button" onClick={() => void saveCanvas()} disabled={!dirty || saving || loadingEvidence || !blockItems} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950 px-3.5 py-2 text-[10px] font-extrabold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40">
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-            {saving ? "Saving…" : "Save canvas"}
-          </button>
-        </div>
-      </header>
-
-      <div className="flex shrink-0 flex-col gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:px-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[18px] font-extrabold tracking-tight text-slate-950">{activeCompany?.name ?? "Select a competitor"}</h2>
-              {activeCompany?.is_primary && <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.12em] text-white">Primary competitor</span>}
-              {activeCompany?.domain && <a href={profileUrl(activeCompany) ?? undefined} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 hover:text-blue-800">{activeCompany.domain} <ArrowUpRight size={11} /></a>}
-            </div>
-            <p className="mt-1 max-w-3xl text-[11px] leading-5 text-slate-500">{activeCompany?.description || "No company description is recorded in the competitor profile."}</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 text-[10px] font-semibold text-slate-400">
-            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Supabase-backed</span>
-            <span className="hidden h-4 w-px bg-slate-200 sm:block" />
-            <span className="hidden sm:inline">{bundle ? Object.values(bundle).reduce((sum, result) => sum + result.count, 0).toLocaleString() + " source records checked" : "Loading source records…"}</span>
-          </div>
-        </div>
-
-        {coverage.length > 0 && (
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-            {coverage.map((entry) => {
-              const Icon = entry.icon;
-              return (
-                <div key={entry.label} className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white text-slate-500 shadow-sm"><Icon size={14} /></span>
-                  <div className="min-w-0">
-                    <div className="text-[14px] font-extrabold tabular-nums text-slate-900">{entry.value.toLocaleString()}</div>
-                    <div className="truncate text-[9px] font-semibold text-slate-400">{entry.label}</div>
-                  </div>
+    <div className="min-h-full bg-[#F5F7F9] px-3 py-4 text-slate-900 sm:px-4 lg:px-6">
+      <div className="mx-auto max-w-[1800px]">
+        <section className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0F1D32] text-white shadow-sm">
+                <Building2 size={21} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-[19px] font-black tracking-tight text-slate-950 sm:text-[21px]">
+                    {activeCompany?.name ?? "Bureau Veritas"}
+                  </h1>
+                  <span className="rounded-full border border-[#D8E2EE] bg-[#EEF3F8] px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#0F1D32]">
+                    Primary Company
+                  </span>
+                  {activeCompany?.domain && (
+                    <a
+                      href={profileUrl(activeCompany) ?? undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 hover:text-blue-900"
+                    >
+                      {activeCompany.domain}<ArrowUpRight size={11} />
+                    </a>
+                  )}
                 </div>
-              );
-            })}
+                <p className="mt-1 max-w-3xl text-[11px] leading-5 text-slate-500">
+                  {activeCompany?.description || "Primary company workspace · Testing, Inspection and Certification intelligence"}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 text-[10px] font-semibold text-slate-500">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1.5 text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Supabase-backed
+              </span>
+              <span className="hidden sm:inline">
+                {bundle
+                  ? Object.values(bundle).reduce((sum, result) => sum + result.count, 0).toLocaleString() + " source records checked"
+                  : "Checking company sources…"}
+              </span>
+            </div>
+          </div>
+
+          {coverage.length > 0 && (
+            <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
+              {coverage.map((entry) => {
+                const Icon = entry.icon;
+                return (
+                  <div key={entry.label} className="flex min-w-0 items-center gap-2.5 rounded-lg border border-slate-200 bg-[#F7F9FB] px-3 py-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-100 bg-white text-slate-600">
+                      <Icon size={15} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-black tabular-nums text-slate-950">{entry.value.toLocaleString()}</div>
+                      <div className="truncate text-[9px] font-semibold text-slate-500">{entry.label}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {loadingEvidence && (
+          <div className="mb-3 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-800">
+            <Loader2 size={14} className="animate-spin" />
+            Refreshing Bureau Veritas company-source coverage…
           </div>
         )}
+
+        {sourceWarnings.length > 0 && !loadingEvidence && (
+          <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-5 text-amber-800">
+            <AlertCircle size={14} className="mt-0.5 shrink-0" />
+            <span>Some source tables could not be read: {sourceWarnings.join(", ")}. Available source records remain visible; missing information is not filled with assumptions.</span>
+          </div>
+        )}
+
+        {activeCompany?.is_primary && organizationId ? (
+          <LeapStrategyPanel
+            organizationId={organizationId}
+            primaryCompany={activeCompany}
+            companies={companies}
+            coverage={coverage}
+          />
+        ) : (
+          <section className="rounded-xl border border-amber-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center gap-2 text-amber-800">
+              <AlertCircle size={17} />
+              <h2 className="text-[13px] font-extrabold">Bureau Veritas is not configured as the primary company</h2>
+            </div>
+            <p className="mt-2 text-[11px] leading-5 text-slate-600">
+              Set Bureau Veritas as the primary company in this workspace to load its LEAP strategy intelligence and company-specific evidence.
+            </p>
+          </section>
+        )}
       </div>
-
-      <section className="min-h-0 flex-1 overflow-auto p-3 sm:p-4 lg:p-5">
-        <div className="mx-auto max-w-[1800px]">
-          {activeCompany?.is_primary && organizationId && (
-            <LeapStrategyPanel
-              organizationId={organizationId}
-              primaryCompany={activeCompany}
-              companies={companies}
-              coverage={coverage}
-            />
-          )}
-          {loadingEvidence && (
-            <div className="mb-3 flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] font-semibold text-blue-800"><Loader2 size={14} className="animate-spin" /> Rebuilding the canvas from current competitor, financial, hiring, technology, industrial and news records…</div>
-          )}
-          {sourceWarnings.length > 0 && !loadingEvidence && (
-            <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-5 text-amber-800">
-              <AlertCircle size={14} className="mt-0.5 shrink-0" />
-              <span>Some source tables could not be read: {sourceWarnings.join(", ")}. The canvas is showing the records that were accessible; missing data has not been filled with assumptions.</span>
-            </div>
-          )}
-
-          {blockItems && (
-            <>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-                <div>
-                  <div className="text-[10px] font-extrabold uppercase tracking-[0.17em] text-slate-500">Business Model Canvas</div>
-                  <p className="mt-1 text-[10px] text-slate-400">Read the business across all nine blocks. Use <Pencil size={10} className="inline" /> to edit a signal, <Plus size={10} className="inline" /> to add a note, or create a task for follow-up.</p>
-                </div>
-                <div className="flex items-center gap-2 text-[9px] font-semibold text-slate-400">
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-500" /> Source-backed record</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" /> Analyst note</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5 xl:grid-rows-[minmax(260px,1fr)_minmax(260px,1fr)_minmax(235px,0.9fr)]">
-                <div className="xl:col-start-1 xl:row-start-1 xl:row-span-2">
-                  <CanvasBlock block={BLOCKS[0]} items={visibleItems("key_partners")} totalCount={visibleItems("key_partners").length} expanded={!!expandedBlocks.key_partners} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
-                </div>
-                <div className="xl:col-start-2 xl:row-start-1">
-                  <CanvasBlock block={BLOCKS[1]} items={visibleItems("key_activities")} totalCount={visibleItems("key_activities").length} expanded={!!expandedBlocks.key_activities} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
-                </div>
-                <div className="xl:col-start-2 xl:row-start-2">
-                  <CanvasBlock block={BLOCKS[2]} items={visibleItems("key_resources")} totalCount={visibleItems("key_resources").length} expanded={!!expandedBlocks.key_resources} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
-                </div>
-                <div className="xl:col-start-3 xl:row-start-1 xl:row-span-2">
-                  <CanvasBlock block={BLOCKS[3]} items={visibleItems("value_propositions")} totalCount={visibleItems("value_propositions").length} expanded={!!expandedBlocks.value_propositions} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
-                </div>
-                <div className="xl:col-start-4 xl:row-start-1">
-                  <CanvasBlock block={BLOCKS[4]} items={visibleItems("customer_relationships")} totalCount={visibleItems("customer_relationships").length} expanded={!!expandedBlocks.customer_relationships} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
-                </div>
-                <div className="xl:col-start-4 xl:row-start-2">
-                  <CanvasBlock block={BLOCKS[5]} items={visibleItems("channels")} totalCount={visibleItems("channels").length} expanded={!!expandedBlocks.channels} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
-                </div>
-                <div className="xl:col-start-5 xl:row-start-1 xl:row-span-2">
-                  <CanvasBlock block={BLOCKS[6]} items={visibleItems("customer_segments")} totalCount={visibleItems("customer_segments").length} expanded={!!expandedBlocks.customer_segments} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
-                </div>
-                <div className="xl:col-start-1 xl:col-span-2 xl:row-start-3">
-                  <CanvasBlock block={BLOCKS[7]} items={visibleItems("cost_structure")} totalCount={visibleItems("cost_structure").length} expanded={!!expandedBlocks.cost_structure} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
-                </div>
-                <div className="xl:col-start-3 xl:col-span-3 xl:row-start-3">
-                  <CanvasBlock block={BLOCKS[8]} items={visibleItems("revenue_streams")} totalCount={visibleItems("revenue_streams").length} expanded={!!expandedBlocks.revenue_streams} editingId={editingId} draftText={draftText} onDraftChange={setDraftText} onStartEdit={startEdit} onSaveEdit={saveEdit} onCancelEdit={cancelEdit} onAddNote={addNote} onRemoveItem={removeItem} onToggleExpanded={(id) => setExpandedBlocks((previous) => ({ ...previous, [id]: !previous[id] }))} isNewNote={!!editingNewId} />
-                </div>
-              </div>
-
-              <footer className="mt-4 flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[10px] leading-5 text-slate-500 sm:flex-row sm:items-start sm:justify-between">
-                <p><ShieldCheck size={12} className="mr-1 inline text-emerald-600" /> Data-backed entries link to their source where available. Analyst edits are stored separately from the source records and scoped to this workspace.</p>
-                <p className="shrink-0 font-semibold text-slate-400">Blank means “not verified”, not zero.</p>
-              </footer>
-            </>
-          )}
-          {!blockItems && !loadingEvidence && activeCompany && (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Select a company to load its canvas evidence.</div>
-          )}
-        </div>
-      </section>
-
-      {toast && (
-        <div className={cn("fixed bottom-5 right-5 z-[120] flex max-w-[min(90vw,460px)] items-start gap-2 rounded-xl border px-4 py-3 text-[11px] font-semibold shadow-lg", toast.kind === "error" ? "border-red-200 bg-white text-red-700" : toast.kind === "success" ? "border-emerald-200 bg-white text-emerald-700" : "border-slate-200 bg-white text-slate-700")}>
-          {toast.kind === "error" ? <AlertCircle size={15} className="mt-0.5 shrink-0" /> : toast.kind === "success" ? <CheckCircle2 size={15} className="mt-0.5 shrink-0" /> : <Share2 size={15} className="mt-0.5 shrink-0" />}
-          <span>{toast.message}</span>
-          <button type="button" onClick={() => setToast(null)} className="ml-2 text-slate-400 hover:text-slate-700"><X size={13} /></button>
-        </div>
-      )}
-
-      {taskOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="canvas-task-title">
-          <form onSubmit={createTask} className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
-              <div>
-                <div className="flex items-center gap-2 text-blue-700"><ClipboardList size={16} /><span className="text-[9px] font-extrabold uppercase tracking-[0.15em]">Workspace action</span></div>
-                <h2 id="canvas-task-title" className="mt-1 text-[16px] font-extrabold text-slate-950">Create a follow-up task</h2>
-                <p className="mt-1 text-[11px] text-slate-500">This creates a real task linked to the selected competitor and canvas block.</p>
-              </div>
-              <button type="button" onClick={() => setTaskOpen(false)} aria-label="Close action dialog" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={16} /></button>
-            </div>
-            <div className="space-y-4 px-5 py-4">
-              <label className="block">
-                <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Canvas block</span>
-                <select value={taskBlock} onChange={(event) => setTaskBlock(event.target.value as BlockId)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] text-slate-800 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10">
-                  {BLOCKS.map((block) => <option key={block.id} value={block.id}>{block.title}</option>)}
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Task title</span>
-                <input required maxLength={180} value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-[11px] outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10" />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Description</span>
-                <textarea rows={3} value={taskDescription} onChange={(event) => setTaskDescription(event.target.value)} className="w-full resize-y rounded-lg border border-slate-200 px-3 py-2.5 text-[11px] leading-5 outline-none focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10" />
-              </label>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Priority</span>
-                  <select value={taskPriority} onChange={(event) => setTaskPriority(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] outline-none focus:border-blue-400">
-                    <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-extrabold text-slate-600">Due date (optional)</span>
-                  <input type="date" value={taskDueDate} onChange={(event) => setTaskDueDate(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[11px] outline-none focus:border-blue-400" />
-                </label>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
-              <button type="button" onClick={() => setTaskOpen(false)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
-              <button type="submit" disabled={creatingTask || !taskTitle.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-950 px-4 py-2 text-[10px] font-extrabold text-white hover:bg-slate-800 disabled:opacity-40">{creatingTask ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {creatingTask ? "Creating…" : "Create task"}</button>
-            </div>
-          </form>
-        </div>
-      )}
-    </main>
+    </div>
   );
-}
