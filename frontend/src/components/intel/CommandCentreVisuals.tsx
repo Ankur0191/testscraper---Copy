@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Activity, ArrowUpRight, BarChart3, Globe2, Maximize2, PieChart, X } from "lucide-react";
 import type { IntelligenceSignal } from "@/lib/types";
+import CompanyLogo from "@/components/ui/CompanyLogo";
 import { normalizeSearchText, parseSignalDate } from "@/lib/intelligence/normalization";
 
 type CountEntry = [string, number];
-type CompetitorEntry = { slug: string; name: string; signalCount: number; isPrimary?: boolean; growthLabel?: string | null; growthPositive?: boolean | null };
+type CompetitorEntry = { slug: string; name: string; domain?: string | null; logoUrl?: string | null; signalCount: number; isPrimary?: boolean; growthLabel?: string | null; growthPositive?: boolean | null };
 
 type Props = {
   intelligence: IntelligenceSignal[];
@@ -607,7 +608,8 @@ function CompetitivePulse({ competitorRows, onSelectCompetitor }: {
           <div className="mb-1 flex items-center justify-between gap-2">
             <button type="button" onClick={() => { onSelectCompetitor(competitor.name); setExpanded(false); }} className="group flex min-w-0 items-center gap-2.5 text-left" onFocus={() => setHoveredCompetitor(competitor.slug)} onBlur={() => setHoveredCompetitor(null)}>
               <span className={`flex shrink-0 items-center justify-center rounded-lg font-black text-white ${expanded ? "h-8 w-8 text-[10px]" : "h-6 w-6 text-[8px]"}`} style={{ background: CHART_COLORS[index % CHART_COLORS.length] }}>{index + 1}</span>
-              <span className={`truncate font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)] ${expanded ? "text-[12px]" : "text-[9px]"}`}>{competitor.name}{competitor.isPrimary ? " · Primary" : ""}</span>
+              <CompanyLogo name={competitor.name} domain={competitor.domain} logoUrl={competitor.logoUrl} size={expanded ? 30 : 22} compact />
+              {competitor.isPrimary && <span className="text-[8px] font-black uppercase tracking-wide text-[var(--accent)]">Primary</span>}
             </button>
             <span className="flex shrink-0 items-center gap-1.5"><span className={`font-black tabular-nums text-[var(--text-primary)] ${expanded ? "text-[14px]" : "text-[10px]"}`}>{competitor.signalCount}</span>{competitor.growthLabel && <span className={`rounded-full px-1.5 py-0.5 font-black ${expanded ? "text-[9px]" : "text-[7px]"} ${competitor.growthPositive === false ? "bg-[var(--negative-soft)] text-[var(--negative)]" : "bg-[var(--positive-soft)] text-[var(--positive)]"}`}>{competitor.growthLabel}</span>}</span>
           </div>
