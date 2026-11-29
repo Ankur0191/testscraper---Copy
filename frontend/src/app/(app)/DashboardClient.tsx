@@ -527,7 +527,7 @@ export default function IntelDashboardClient({
     const query = normalizeSearchText(globalSearchQuery);
 
     return allSignals.filter((item) => {
-      const activityAt = parseSignalDate(item.source?.publishedAt) ?? parseSignalDate(item.detectedAt) ?? parseSignalDate(item.date);
+      const activityAt = parseSignalDate(item.detectedAt) ?? parseSignalDate(item.source?.publishedAt) ?? parseSignalDate(item.date);
       if (!activityAt || activityAt.getTime() < cutoff || activityAt.getTime() > now) return false;
 
       if (query) {
@@ -557,7 +557,7 @@ export default function IntelDashboardClient({
 
       return true;
     }).map((item) => {
-      const activityAt = (parseSignalDate(item.source?.publishedAt) ?? parseSignalDate(item.detectedAt) ?? parseSignalDate(item.date)) as Date;
+      const activityAt = (parseSignalDate(item.detectedAt) ?? parseSignalDate(item.source?.publishedAt) ?? parseSignalDate(item.date)) as Date;
       return {
         ...item,
         date: activityAt.toLocaleDateString("en-GB", {
@@ -567,8 +567,8 @@ export default function IntelDashboardClient({
         }),
       };
     }).sort((a, b) =>
-      ((parseSignalDate(b.source?.publishedAt) ?? parseSignalDate(b.detectedAt) ?? parseSignalDate(b.date))?.getTime() ?? 0) -
-      ((parseSignalDate(a.source?.publishedAt) ?? parseSignalDate(a.detectedAt) ?? parseSignalDate(a.date))?.getTime() ?? 0)
+      ((parseSignalDate(b.detectedAt) ?? parseSignalDate(b.source?.publishedAt) ?? parseSignalDate(b.date))?.getTime() ?? 0) -
+      ((parseSignalDate(a.detectedAt) ?? parseSignalDate(a.source?.publishedAt) ?? parseSignalDate(a.date))?.getTime() ?? 0)
     );
   }, [
     allSignals,
