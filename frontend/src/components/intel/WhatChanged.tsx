@@ -43,7 +43,7 @@ const PILL_COLORS: Record<string, string> = {
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 function activityTime(item: IntelligenceSignal): number | null {
-  const activityAt = parseSignalDate(item.source?.publishedAt) ?? parseSignalDate(item.detectedAt) ?? parseSignalDate(item.date);
+  const activityAt = parseSignalDate(item.detectedAt) ?? parseSignalDate(item.source?.publishedAt) ?? parseSignalDate(item.date);
   return activityAt && Number.isFinite(activityAt.getTime()) ? activityAt.getTime() : null;
 }
 
@@ -107,7 +107,7 @@ export default function WhatChanged({ initialData, competitors = [] }: { initial
             </span>
             <div className="min-w-0">
               <p className="text-[12px] font-extrabold tracking-tight text-slate-900">
-                {filteredData.length.toLocaleString()} published update{filteredData.length === 1 ? "" : "s"}
+                {filteredData.length.toLocaleString()} intelligence update{filteredData.length === 1 ? "" : "s"}
               </p>
               <p className="mt-0.5 text-[10px] font-medium text-slate-500">
                 Rolling 7-day window · all pillars · newest activity first
