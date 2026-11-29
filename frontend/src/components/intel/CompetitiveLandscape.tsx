@@ -273,12 +273,7 @@ export default function CompetitiveLandscape({
                         />
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className={cn(
-                              "text-[13px] font-extrabold tracking-tight",
-                              competitor.isPrimary ? "text-[#A05AFF]" : "text-gray-900 group-hover:text-gray-700"
-                            )}>
-                              {competitor.name}
-                            </span>
+                            <span className="sr-only">{competitor.name}</span>
                             {competitor.isPrimary && (
                               <span className="text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-[#A05AFF]/10 text-[#A05AFF]">
                                 Primary
