@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
+import CompanyLogo from "@/components/ui/CompanyLogo";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import type {
   IntelligenceNotificationRow,
@@ -40,7 +41,7 @@ type ConnectionState = "connecting" | "live" | "offline";
 type SoundPreset = "chime" | "soft" | "pulse";
 type TrayFilter = "all" | "unread" | "reminders" | "dismissed";
 
-type CompetitorReference = { name: string; domain: string | null };
+type CompetitorReference = { name: string; domain: string | null; slug: string; logoUrl: string | null };
 type PillarUnreadCounts = Record<"digital" | "industrial" | "operational", number>;
 
 type NotificationContextValue = {
@@ -85,6 +86,12 @@ function useNotificationContext() {
 export function useNotificationControls() {
   const { unreadCount, isOpen, setIsOpen } = useNotificationContext();
   return { unreadCount, isOpen, setIsOpen };
+}
+
+/** Shared live event stream used by the executive dashboard and other feed surfaces. */
+export function useNotificationFeed() {
+  const { notifications, competitorsById, connectionState } = useNotificationContext();
+  return { notifications, competitorsById, connectionState };
 }
 
 function formatTime(value: string) {
@@ -312,7 +319,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         )),
         supabase
           .from("competitors")
-          .select("id, name, domain")
+          .select("id, name, domain, slug, logo_url")
           .eq("organization_id", activeOrganizationId),
         userStateQuery,
       ]);
@@ -365,7 +372,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       const competitorMap: Record<string, CompetitorReference> = {};
       if (!competitorsResult.error) {
         for (const competitor of competitorsResult.data ?? []) {
-          competitorMap[competitor.id] = { name: competitor.name, domain: competitor.domain };
+          competitorMap[competitor.id] = { name: competitor.name, domain: competitor.domain, slug: competitor.slug, logoUrl: competitor.logo_url };
         }
       }
 
@@ -806,6 +813,7 @@ function FloatingNotificationBubble() {
     soundPreset,
     soundVolume,
     notificationUserStates,
+    competitorsById,
     isOpen,
     latestIncoming,
     latestIncomingIsReminder,
@@ -905,6 +913,7 @@ function FloatingNotificationBubble() {
     if (next) dismissIncoming();
   };
 
+  const latestIncomingCompany = latestIncoming ? competitorsById[latestIncoming.competitor_id] : undefined;
   const toastLeft = position ? Math.max(12, Math.min(position.x - 266, viewport.width - 310)) : null;
   const toastTop = position
     ? position.y < viewport.height / 2
@@ -921,9 +930,11 @@ function FloatingNotificationBubble() {
           role="status"
         >
           <div className="flex items-start gap-2.5">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <PillarIcon pillar={latestIncoming.pillar} />
-            </div>
+            {latestIncomingCompany ? (
+              <CompanyLogo name={latestIncomingCompany.name} domain={latestIncomingCompany.domain} logoUrl={latestIncomingCompany.logoUrl} size={32} compact />
+            ) : (
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><PillarIcon pillar={latestIncoming.pillar} /></div>
+            )}
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center gap-1.5">
                 <span className="text-[9px] font-black uppercase tracking-widest text-blue-600">
@@ -1131,15 +1142,12 @@ function FloatingNotificationBubble() {
                 }`}
               >
                 <div className="flex items-start gap-2.5">
-                  <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                    notification.pillar === "industrial"
-                      ? "bg-amber-50 text-amber-700"
-                      : notification.pillar === "operational"
-                        ? "bg-sky-50 text-sky-700"
-                        : "bg-blue-50 text-blue-700"
-                  }`}>
-                    <PillarIcon pillar={notification.pillar} />
-                  </span>
+                  {(() => {
+                    const company = competitorsById[notification.competitor_id];
+                    return company ? <CompanyLogo name={company.name} domain={company.domain} logoUrl={company.logoUrl} size={32} compact /> : (
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-500"><PillarIcon pillar={notification.pillar} /></span>
+                    );
+                  })()}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
@@ -1449,7 +1457,7 @@ export function TechnologyNotificationFeed() {
                       New
                     </span>
                   )}
-                  {company && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[9px] font-bold text-gray-600">{company.name}</span>}
+                  {company && <CompanyLogo name={company.name} domain={company.domain} logoUrl={company.logoUrl} size={24} compact />}
                 </div>
                 <button
                   type="button"
