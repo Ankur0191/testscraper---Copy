@@ -7,7 +7,7 @@ import { getTicPillarCounts } from "@/lib/intelligence/pillarWorkspace";
 import type { PillarCountMap } from "@/lib/intelligence/ticPillars";
 
 const COMPETITOR_COLUMNS =
-  "id, slug, name, domain, description, revenue, employees, growth, core_business, key_markets, is_primary, is_tracked, external_id";
+  "id, slug, name, domain, description, revenue, employees, growth, core_business, key_markets, is_primary, is_tracked, external_id, logo_url, logo_storage_path";
 
 const DEVELOPMENT_COLUMNS =
   "id, company_id, company_name, category, event_type, title, summary, published_at, geography, business_line, source_title, source_url, source_type, source_reliability, confidence, importance, why_it_matters, details, created_at, source_engine";
@@ -29,6 +29,8 @@ export type DashboardCompetitorRow = Pick<
   | "is_primary"
   | "is_tracked"
   | "external_id"
+  | "logo_url"
+  | "logo_storage_path"
 >;
 
 export type DashboardQueryTimings = {
