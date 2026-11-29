@@ -37,9 +37,8 @@ export const metadata: Metadata = {
   title: "RivalMap | Intel",
   description: "Executive competitive intelligence platform",
   icons: {
-    icon: "https://rivalmap.ai/wp-content/uploads/2026/11/rivalmap-favicon-v2.png",
-    shortcut: "https://rivalmap.ai/wp-content/uploads/2026/11/rivalmap-favicon-v2.png",
-    apple: "https://rivalmap.ai/wp-content/uploads/2026/11/rivalmap-favicon-v2.png",
+    icon: [{ url: "/rivalmap-mark.svg?v=3", type: "image/svg+xml" }],
+    shortcut: ["/rivalmap-mark.svg?v=3"],
   },
 };
 

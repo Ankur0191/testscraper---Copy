@@ -102,10 +102,6 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
           <span className="whitespace-nowrap text-[16px] font-extrabold tracking-[-0.025em] text-white sm:text-[17px]">RivalMap</span>
           {primaryCompany && (
             <>
-              <span className="text-[13px] font-semibold text-slate-300 sm:text-[14px]">of</span>
-              <span className="max-w-[min(34vw,260px)] truncate whitespace-nowrap text-[15px] font-bold tracking-[-0.015em] text-white sm:text-[16px]">
-                {primaryCompany.name}
-              </span>
               <CompanyLogo
                 name={primaryCompany.name}
                 domain={primaryCompany.domain}

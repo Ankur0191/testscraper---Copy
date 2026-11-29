@@ -52,6 +52,27 @@ function logoDevDomainFromUrl(value?: string | null): string | null {
   }
 }
 
+function isSupabaseStoredLogo(value?: string | null): boolean {
+  if (!value) return false;
+  try {
+    const url = new URL(value);
+    return url.hostname.endsWith(".supabase.co") &&
+      url.pathname.includes("/storage/v1/object/public/company-logos/");
+  } catch {
+    return false;
+  }
+}
+
+function buildStoredLogoUrl(domain: string, name: string): string {
+  const params = new URLSearchParams({ domain: domain.trim().toLowerCase(), name: name.trim() });
+  return `/api/company-logo/stored?${params.toString()}`;
+}
+
+function buildStoredNameUrl(name: string): string {
+  const params = new URLSearchParams({ name: name.trim() });
+  return `/api/company-logo/stored?${params.toString()}`;
+}
+
 function buildCachedLogoUrl(domain: string, name: string): string {
   const params = new URLSearchParams({ domain: domain.trim().toLowerCase(), name: name.trim() });
   return `/api/company-logo?${params.toString()}`;
@@ -82,16 +103,27 @@ function CompanyLogo({
   const sources = useMemo(() => {
     const result: string[] = [];
     const storedLogoDevDomain = logoDevDomainFromUrl(logoUrl);
+    const logoIsSupabaseStorage = isSupabaseStoredLogo(logoUrl);
 
-    // Preserve an uploaded/custom image, but never let a broken override block
-    // Logo.dev domain and name fallbacks.
-    if (logoUrl && !storedLogoDevDomain) {
+    // Uploaded/custom logo overrides stay first. Supabase-hosted company logos
+    // are served through our authenticated same-origin route so every page uses
+    // the exact PNG already downloaded into Storage.
+    if (logoUrl && !storedLogoDevDomain && !logoIsSupabaseStorage) {
       const isHttp = /^https?:\/\//i.test(logoUrl);
       const isSameOriginAsset = logoUrl.startsWith("/");
       if (isHttp || isSameOriginAsset) result.push(logoUrl);
     }
 
-    const domains = [storedLogoDevDomain, domain?.trim().toLowerCase()]
+    const cleanDomain = domain?.trim().toLowerCase();
+    if (cleanDomain) result.push(buildStoredLogoUrl(cleanDomain, name));
+    else if (name.trim()) result.push(buildStoredNameUrl(name));
+
+    // Keep a direct Storage fallback, followed by live Logo.dev lookups. A
+    // failed source advances independently and never leaves initials as the
+    // only visible representation when a later source succeeds.
+    if (logoIsSupabaseStorage && logoUrl) result.push(logoUrl);
+
+    const domains = [storedLogoDevDomain, cleanDomain]
       .filter((value): value is string => !!value);
     for (const candidate of domains) result.push(buildCachedLogoUrl(candidate, name));
 
