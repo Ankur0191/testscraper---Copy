@@ -717,7 +717,6 @@ export default function CommandCentreDashboard({
                     <div className="flex items-center gap-2">
                       <CompanyLogo name={signal.company.name} domain={company?.domain} logoUrl={company?.logoUrl} size={31} compact />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[10px] font-extrabold text-[var(--text-primary)]">{signal.company.name}</p>
                         <p className="text-[8px] text-[var(--text-muted)]">{formatSignalDate(signal)}</p>
                       </div>
                       <span className="max-w-[42%] truncate rounded-full px-2 py-1 text-[8px] font-black" style={{ color: accent, background: `color-mix(in srgb, ${accent} 12%, var(--surface))` }}>{type}</span>
