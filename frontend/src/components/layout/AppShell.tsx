@@ -29,7 +29,10 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
   useEffect(() => {
     if (!organizationId) return;
     const storageKey = `rivalmap:company-logos:v1:${organizationId}`;
-    try { if (window.localStorage.getItem(storageKey) === "complete") return; } catch { /* Optional browser storage. */ }
+    try {
+      const marker = Number(window.localStorage.getItem(storageKey) ?? "0");
+      if (marker > 0 && Date.now() - marker < 24 * 60 * 60 * 1000) return;
+    } catch { /* Optional browser storage. */ }
     let cancelled = false;
     const syncLogos = async () => {
       let offset = 0;
@@ -43,7 +46,7 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
           if (!response.ok) break;
           const result = await response.json() as { nextOffset?: number; done?: boolean };
           if (result.done) {
-            try { window.localStorage.setItem(storageKey, "complete"); } catch { /* Optional browser storage. */ }
+            try { window.localStorage.setItem(storageKey, String(Date.now())); } catch { /* Optional browser storage. */ }
             break;
           }
           if (typeof result.nextOffset !== "number" || result.nextOffset <= offset) break;
