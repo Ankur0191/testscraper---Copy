@@ -72,6 +72,8 @@ export type CompetitorRow = {
   created_at: string;
   updated_at: string;
   external_id: string | null; // links to developments.company_id
+  logo_url: string | null;
+  logo_storage_path: string | null;
 };
 
 // ── Governance ─────────────────────────────────────────────────────────────────
