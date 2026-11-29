@@ -7,6 +7,7 @@ import type { ServerUser } from "@/lib/auth/types";
 import { NotificationProvider } from "@/components/notifications/NotificationCenter";
 import WorkspaceThemeSync from "./WorkspaceThemeSync";
 import NavigationDiagnostics from "./NavigationDiagnostics";
+import { useOrgContext } from "@/lib/context/OrgContext";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -18,10 +19,41 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
   // topbar toggle; do not auto-open it after hydration on desktop.
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [mounted, setMounted] = useState(false);
+  const { organizationId } = useOrgContext();
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Download competitor logos once per workspace in small authenticated batches.
+  useEffect(() => {
+    if (!organizationId) return;
+    const storageKey = `rivalmap:company-logos:v1:${organizationId}`;
+    try { if (window.localStorage.getItem(storageKey) === "complete") return; } catch { /* Optional browser storage. */ }
+    let cancelled = false;
+    const syncLogos = async () => {
+      let offset = 0;
+      for (let batch = 0; batch < 50 && !cancelled; batch += 1) {
+        try {
+          const response = await fetch("/api/company-logo/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ organizationId, offset, limit: 4 }),
+          });
+          if (!response.ok) break;
+          const result = await response.json() as { nextOffset?: number; done?: boolean };
+          if (result.done) {
+            try { window.localStorage.setItem(storageKey, "complete"); } catch { /* Optional browser storage. */ }
+            break;
+          }
+          if (typeof result.nextOffset !== "number" || result.nextOffset <= offset) break;
+          offset = result.nextOffset;
+        } catch { break; }
+      }
+    };
+    void syncLogos();
+    return () => { cancelled = true; };
+  }, [organizationId]);
 
   return (
     <NotificationProvider>
