@@ -453,14 +453,15 @@ export async function getTicPillarCounts(
 
   const [
     financialSources, financialFacts, financialSegments, financialGuidance, financialCommentary, financialSignals,
-    board, executives, shareholders, opportunities, socialProfiles, socialPosts, socialSnapshots, allNotifications, operationalNotifications,
+    board, executives, shareholders, opportunities, socialProfiles, socialPosts, socialSnapshots, industrialNotifications, operationalNotifications,
     technologyAssets, technologyFindings, facilities, equipment, newsEvents,
   ] = await Promise.all([
     countCompetitor("financial_sources"), countCompetitor("financial_facts"), countCompetitor("financial_segments"),
     countCompetitor("financial_guidance"), countCompetitor("financial_commentary"), countCompetitor("financial_signals"),
     countOrg("governance_board_members"), countOrg("governance_executives"), countOrg("governance_shareholders"),
     countOrg("sales_opportunities"), countOrg("social_profiles"), countOrg("social_posts"),
-    countOrg("social_post_engagement_snapshots"), countOrg("intelligence_notifications"),
+    countOrg("social_post_engagement_snapshots"),
+    countOrg("intelligence_notifications", { column: "pillar", value: "industrial" }),
     countOrg("intelligence_notifications", { column: "pillar", value: "operational" }),
     countOrg("technology_assets"), countOrg("technology_intelligence_findings"), countOrg("industrial_facilities"),
     countOrg("industrial_equipment_inventory"), countCompany("news_events"),
@@ -482,10 +483,11 @@ export async function getTicPillarCounts(
   } catch {
     opportunityEvidence = 0;
   }
-  const commercialDevelopments = developments.filter((row) => /partnership|contract|customer win|commercial|award/i.test(text(row.category) + " " + text(row.event_type) + " " + text(row.title))).length;
+  const visibleDevelopments = developments.filter((row) => !isDigitalTechnologyRecord(row));
+  const commercialDevelopments = visibleDevelopments.filter((row) => /partnership|contract|customer win|commercial|award/i.test(text(row.category) + " " + text(row.event_type) + " " + text(row.title))).length;
   const governanceCount = board + executives + shareholders;
-  const regulatoryCount = developments.filter((row) => /regulat|compliance|risk|investigation|penalty|legal/i.test(text(row.category) + " " + text(row.event_type))).length;
-  const maDevelopmentCount = developments.filter((row) => /m&a|acquisition|divest|merger|buyout/i.test(text(row.category) + " " + text(row.event_type))).length;
+  const regulatoryCount = visibleDevelopments.filter((row) => /regulat|compliance|risk|investigation|penalty|legal/i.test(text(row.category) + " " + text(row.event_type))).length;
+  const maDevelopmentCount = visibleDevelopments.filter((row) => /m&a|acquisition|divest|merger|buyout/i.test(text(row.category) + " " + text(row.event_type))).length;
   let mnaNewsEventCount = 0;
   if (companyKeys.length) {
     try {
@@ -502,8 +504,8 @@ export async function getTicPillarCounts(
     } catch { mnaNewsEventCount = 0; }
   }
   const maCount = maDevelopmentCount + mnaNewsEventCount;
-  const corporateDevelopments = developments.filter((row) => /m&a|acquisition|divest|merger|leadership|appointment|corporate/i.test(text(row.category) + " " + text(row.event_type) + " " + text(row.title))).length;
-  const businessInsightCount = developments.length + newsEvents + allNotifications;
+  const corporateDevelopments = visibleDevelopments.filter((row) => /m&a|acquisition|divest|merger|leadership|appointment|corporate/i.test(text(row.category) + " " + text(row.event_type) + " " + text(row.title))).length;
+  const businessInsightCount = visibleDevelopments.length + newsEvents + industrialNotifications + operationalNotifications;
 
   const counts: PillarCountMap = { ...EMPTY_PILLAR_COUNTS };
   counts["business-description"] = competitors.length;
@@ -518,6 +520,6 @@ export async function getTicPillarCounts(
   counts["threat-predictive-ai"] = regulatoryCount + operationalNotifications;
   counts["corporate-intelligence"] = competitors.length + governanceCount + corporateDevelopments;
   counts["technology-intelligence"] = technologyAssets + technologyFindings + facilities + equipment;
-  counts["market-competitive"] = competitors.length + developments.length + newsEvents;
+  counts["market-competitive"] = competitors.length + visibleDevelopments.length + newsEvents;
   return counts;
 }
