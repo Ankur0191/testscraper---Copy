@@ -6,7 +6,7 @@
  */
 function normalizedVisibilityLabel(value: unknown): string {
   return typeof value === "string"
-    ? value.toLowerCase().replace(/[_-]+/g, " ").replace(/\\s+/g, " ").trim()
+    ? value.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim()
     : "";
 }
 
@@ -40,5 +40,5 @@ export function isDigitalTechnologyRecord(record: Record<string, unknown>): bool
     .filter((value): value is string => typeof value === "string")
     .join(" ");
 
-  return /technology\\s+(added|removed|version changed|changed|detected|updated)\\b/i.test(titles);
+  return /technology\s+(added|removed|version changed|changed|detected|updated)\b/i.test(titles);
 }
