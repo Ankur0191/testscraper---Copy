@@ -264,7 +264,7 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
   const loadNewsEvents = async () => {
     const events = await queryCompanyKeys("news_events", "created_at", 1000);
     const articleIds = [...new Set(events.map((row) => text(row.article_id)).filter(Boolean))];
-    if (!articleIds.length) return events;
+    if (!articleIds.length) return events.filter((event) => !isDigitalTechnologyRecord(event));
     const { data: articles, error } = await supabase
       .from("news_articles")
       .select("id, title, source_name, source_url, article_url")
