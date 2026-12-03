@@ -18,6 +18,7 @@ import { useNotificationFeed } from "@/components/notifications/NotificationCent
 import type { IntelligenceNotificationRow } from "@/lib/supabase/types";
 import type { CompetitorRow, DevelopmentRow } from "@/lib/supabase/types";
 import type { PillarCountMap } from "@/lib/intelligence/ticPillars";
+import { isDigitalTechnologyRecord } from "@/lib/intelligence/visibility";
 import {
   inferSignalFunction,
   isWithinTimeFilter,
@@ -320,9 +321,13 @@ export default function IntelDashboardClient({
   );
   const allSignals = useMemo(() => {
     const byId = new Map<string, IntelligenceSignal>();
-    for (const signal of developmentSignals) byId.set(signal.id, signal);
+    for (const signal of developmentSignals) {
+      if (isDigitalTechnologyRecord(signal as unknown as Record<string, unknown>)) continue;
+      byId.set(signal.id, signal);
+    }
     for (const notification of liveNotifications) {
       const signal = notificationToSignal(notification, competitorsById);
+      if (isDigitalTechnologyRecord(signal as unknown as Record<string, unknown>)) continue;
       const existing = byId.get(signal.id);
       byId.set(signal.id, existing ? { ...signal, ...existing, detectedAt: existing.detectedAt ?? signal.detectedAt } : signal);
     }
