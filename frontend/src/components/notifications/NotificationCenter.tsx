@@ -49,6 +49,7 @@ type NotificationContextValue = {
   competitorsById: Record<string, CompetitorReference>;
   unreadCountsByPillar: PillarUnreadCounts;
   unreadCount: number;
+  globalUnreadCount: number;
   connectionState: ConnectionState;
   connectionMessage: string | null;
   soundEnabled: boolean;
@@ -84,8 +85,8 @@ function useNotificationContext() {
 
 /** Small shared controls for other navigation surfaces (e.g. the sidebar). */
 export function useNotificationControls() {
-  const { unreadCount, isOpen, setIsOpen } = useNotificationContext();
-  return { unreadCount, isOpen, setIsOpen };
+  const { globalUnreadCount, isOpen, setIsOpen } = useNotificationContext();
+  return { unreadCount: globalUnreadCount, isOpen, setIsOpen };
 }
 
 /** Shared live event stream used by the executive dashboard and other feed surfaces. */
@@ -419,8 +420,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
               .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
           });
           setDataOrganizationId(activeOrganizationId);
-          setLatestIncomingOrganizationId(activeOrganizationId);
-          setLatestIncomingIsReminder(false);
           if (notification.is_new) {
             setUnreadCount((current) => current + 1);
             setUnreadCountsByPillar((current) => ({
@@ -428,12 +427,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
               [notification.pillar]: current[notification.pillar] + 1,
             }));
           }
-          setLatestIncoming(notification);
-
-          const now = Date.now();
-          if (soundEnabledRef.current && now - lastSoundAtRef.current > 2200) {
-            lastSoundAtRef.current = now;
-            playNotificationSound();
+          if (notification.pillar !== "digital") {
+            setLatestIncomingOrganizationId(activeOrganizationId);
+            setLatestIncomingIsReminder(false);
+            setLatestIncoming(notification);
+            const now = Date.now();
+            if (soundEnabledRef.current && now - lastSoundAtRef.current > 2200) {
+              lastSoundAtRef.current = now;
+              playNotificationSound();
+            }
           }
         }
       )
@@ -581,22 +583,24 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   }, [notifications, organizationId]);
 
   const markAllRead = useCallback(async () => {
-    if (!organizationId || !SUPABASE_CONFIGURED || unreadCount === 0) return;
+    const globalUnreadCount = unreadCountsByPillar.industrial + unreadCountsByPillar.operational;
+    if (!organizationId || !SUPABASE_CONFIGURED || globalUnreadCount === 0) return;
     const readAt = new Date().toISOString();
     const previousUnread = unreadCount;
     const previousPillarUnread = unreadCountsByPillar;
     setNotifications((current) =>
-      current.map((item) => item.is_new ? { ...item, is_new: false, read_at: readAt } : item)
+      current.map((item) => item.pillar !== "digital" && item.is_new ? { ...item, is_new: false, read_at: readAt } : item)
     );
-    setUnreadCount(0);
-    setUnreadCountsByPillar({ digital: 0, industrial: 0, operational: 0 });
+    setUnreadCount(Math.max(0, previousUnread - globalUnreadCount));
+    setUnreadCountsByPillar((current) => ({ ...current, industrial: 0, operational: 0 }));
 
     const supabase = createClient();
     const { error } = await supabase
       .from("intelligence_notifications")
       .update({ is_new: false, read_at: readAt })
       .eq("organization_id", organizationId)
-      .eq("is_new", true);
+      .eq("is_new", true)
+      .neq("pillar", "digital");
     if (error) {
       setUnreadCount(previousUnread);
       setUnreadCountsByPillar(previousPillarUnread);
@@ -656,13 +660,15 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           setNotifications((current) => [notification!, ...current.filter((item) => item.id !== notification!.id)]
             .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
         }
-        setLatestIncoming(notification);
-        setLatestIncomingIsReminder(true);
-        setLatestIncomingOrganizationId(organizationId);
-        const currentTime = Date.now();
-        if (soundEnabledRef.current && currentTime - lastSoundAtRef.current > 2200) {
-          lastSoundAtRef.current = currentTime;
-          playNotificationSound();
+        if (notification.pillar !== "digital") {
+          setLatestIncoming(notification);
+          setLatestIncomingIsReminder(true);
+          setLatestIncomingOrganizationId(organizationId);
+          const currentTime = Date.now();
+          if (soundEnabledRef.current && currentTime - lastSoundAtRef.current > 2200) {
+            lastSoundAtRef.current = currentTime;
+            playNotificationSound();
+          }
         }
       }
     };
@@ -684,6 +690,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const hasActiveWorkspace = SUPABASE_CONFIGURED && !!organizationId;
   const workspaceNotifications = hasActiveWorkspace && dataOrganizationId === organizationId ? notifications : [];
   const workspaceUnreadCount = hasActiveWorkspace && dataOrganizationId === organizationId ? unreadCount : 0;
+  const workspaceGlobalUnreadCount = hasActiveWorkspace && dataOrganizationId === organizationId
+    ? unreadCountsByPillar.industrial + unreadCountsByPillar.operational
+    : 0;
   const workspaceUnreadCountsByPillar: PillarUnreadCounts =
     hasActiveWorkspace && dataOrganizationId === organizationId
       ? unreadCountsByPillar
@@ -713,6 +722,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     competitorsById: workspaceCompetitorsById,
     unreadCountsByPillar: workspaceUnreadCountsByPillar,
     unreadCount: workspaceUnreadCount,
+    globalUnreadCount: workspaceGlobalUnreadCount,
     connectionState: workspaceConnectionState,
     connectionMessage: workspaceConnectionMessage,
     soundEnabled,
@@ -738,6 +748,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     workspaceCompetitorsById,
     workspaceUnreadCountsByPillar,
     workspaceUnreadCount,
+    workspaceGlobalUnreadCount,
     workspaceConnectionState,
     workspaceConnectionMessage,
     soundEnabled,
@@ -766,20 +777,20 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 }
 
 export function NotificationBell() {
-  const { unreadCount, isOpen, setIsOpen } = useNotificationContext();
+  const { globalUnreadCount, isOpen, setIsOpen } = useNotificationContext();
 
   return (
     <button
       type="button"
       onClick={() => setIsOpen(!isOpen)}
-      aria-label={unreadCount > 0 ? "Open notifications, " + unreadCount + " unread" : "Open notifications"}
+      aria-label={globalUnreadCount > 0 ? "Open notifications, " + globalUnreadCount + " unread" : "Open notifications"}
       aria-expanded={isOpen}
       className="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
     >
       <Bell className="h-5 w-5" />
-      {unreadCount > 0 && (
+      {globalUnreadCount > 0 && (
         <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[9px] font-black leading-none text-white">
-          {unreadCount > 99 ? "99+" : unreadCount}
+          {globalUnreadCount > 99 ? "99+" : globalUnreadCount}
         </span>
       )}
     </button>
@@ -806,7 +817,7 @@ function clampPosition(position: BubblePosition, viewport: { width: number; heig
 function FloatingNotificationBubble() {
   const {
     notifications,
-    unreadCount,
+    globalUnreadCount,
     connectionState,
     connectionMessage,
     soundEnabled,
@@ -837,6 +848,7 @@ function FloatingNotificationBubble() {
   const [reminderDateTime, setReminderDateTime] = useState("");
   const [reminderNow, setReminderNow] = useState<number | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const globalNotifications = notifications.filter((notification) => notification.pillar !== "digital");
 
   useEffect(() => {
     if (!reminderTargetId) return;
@@ -1072,7 +1084,7 @@ function FloatingNotificationBubble() {
                 <button
                   type="button"
                   onClick={() => void markAllRead()}
-                  disabled={unreadCount === 0}
+                  disabled={globalUnreadCount === 0}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <CheckCheck className="h-4 w-4" /> Mark all read
@@ -1095,22 +1107,22 @@ function FloatingNotificationBubble() {
                   }`}
                 >
                   {label}
-                  {value === "unread" && unreadCount > 0 && <span className="ml-1.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px]">{unreadCount}</span>}
+                  {value === "unread" && globalUnreadCount > 0 && <span className="ml-1.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px]">{globalUnreadCount}</span>}
                 </button>
               ))}
-              <span className="ml-auto text-[10px] font-semibold text-gray-400">{notifications.length} loaded</span>
+              <span className="ml-auto text-[10px] font-semibold text-gray-400">{globalNotifications.length} loaded</span>
             </div>
             {actionFeedback && <p role="status" className="mt-2 text-xs font-semibold text-blue-700">{actionFeedback}</p>}
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {notifications.length === 0 ? (
+            {globalNotifications.length === 0 ? (
               <div className="px-6 py-14 text-center">
                 <Bell className="mx-auto h-7 w-7 text-gray-200" />
                 <p className="mt-3 text-sm font-extrabold text-gray-700">You’re all caught up</p>
-                <p className="mt-1 text-xs text-gray-400">New technology, industrial, and operational findings will appear here.</p>
+                <p className="mt-1 text-xs text-gray-400">New industrial and operational findings will appear here.</p>
               </div>
-            ) : notifications.filter((notification) => {
+            ) : globalNotifications.filter((notification) => {
               const personalState = notificationUserStates[notification.id];
               if (feedFilter === "unread") return notification.is_new && !personalState?.dismissed_at;
               if (feedFilter === "reminders") return !!personalState?.reminder_at && !personalState?.dismissed_at;
@@ -1126,7 +1138,7 @@ function FloatingNotificationBubble() {
                   {feedFilter === "dismissed" ? "Alerts you remove from the inbox can be restored here." : feedFilter === "reminders" ? "Set a reminder on any alert to bring it back to your attention." : "New competitive signals will appear here as they arrive."}
                 </p>
               </div>
-            ) : notifications.filter((notification) => {
+            ) : globalNotifications.filter((notification) => {
               const personalState = notificationUserStates[notification.id];
               if (feedFilter === "unread") return notification.is_new && !personalState?.dismissed_at;
               if (feedFilter === "reminders") return !!personalState?.reminder_at && !personalState?.dismissed_at;
@@ -1292,7 +1304,7 @@ function FloatingNotificationBubble() {
 
           <footer className="flex items-center justify-between rounded-b-3xl border-t border-gray-100 bg-gray-50/70 px-6 py-3">
             <span className="text-[9px] font-semibold text-gray-400">
-              {unreadCount > 0 ? unreadCount + " unread" : "All caught up"} · {notifications.length} recent
+              {globalUnreadCount > 0 ? globalUnreadCount + " unread" : "All caught up"} · {globalNotifications.length} recent
             </span>
             <span className={`inline-flex items-center gap-1 text-[9px] font-bold ${
               connectionState === "live" ? "text-emerald-600" : "text-gray-400"
@@ -1321,9 +1333,9 @@ function FloatingNotificationBubble() {
         style={position ? { left: position.x, top: position.y, touchAction: "none", cursor: "grab" } : { right: 22, bottom: 22, touchAction: "none", cursor: "grab" }}
       >
         <Bell className="h-5 w-5" />
-        {unreadCount > 0 && (
+        {globalUnreadCount > 0 && (
           <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[9px] font-black text-white">
-            {unreadCount > 99 ? "99+" : unreadCount}
+            {globalUnreadCount > 99 ? "99+" : globalUnreadCount}
           </span>
         )}
         {connectionState === "live" && (
