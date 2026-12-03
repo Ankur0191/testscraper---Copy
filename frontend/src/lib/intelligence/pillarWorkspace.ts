@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { EMPTY_PILLAR_COUNTS, type PillarCountMap, type TicPillarSlug, getDevelopmentSection } from "@/lib/intelligence/ticPillars";
+import { isDigitalTechnologyRecord } from "@/lib/intelligence/visibility";
 
 type DbRow = Record<string, any>;
 
@@ -259,7 +260,7 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
   const add = (rows: DbRow[], table: string, recordType?: string, section?: string) => {
     records.push(...rows.map((row) => mapRow(row, table, lookups, { recordType, section })));
   };
-  const loadDevelopments = async () => queryCompanyKeys("developments", "created_at", 1000);
+  const loadDevelopments = async () => (await queryCompanyKeys("developments", "created_at", 1000)).filter((row) => !isDigitalTechnologyRecord(row));
   const loadNewsEvents = async () => {
     const events = await queryCompanyKeys("news_events", "created_at", 1000);
     const articleIds = [...new Set(events.map((row) => text(row.article_id)).filter(Boolean))];
@@ -278,7 +279,7 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
         article_source_name: article?.source_name,
         article_source_url: article?.article_url || article?.source_url,
       };
-    });
+    }).filter((event) => !isDigitalTechnologyRecord(event));
   };
   const loadGovernance = async () => {
     const [board, executives, shareholders] = await Promise.all([
@@ -325,7 +326,7 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
     ]);
     add(developments, "developments", "Company development", "news");
     add(events, "news_events", "News event", "news");
-    add(notifications, "intelligence_notifications", "Intelligence notification", "news");
+    add(notifications.filter((row) => !isDigitalTechnologyRecord(row)), "intelligence_notifications", "Intelligence notification", "news");
     add(hiring, "hiring_jobs", "Hiring signal", "hiring");
     coverageNote = "This feed combines company developments, news-event classifications, workspace notifications and competitor hiring signals. A story may appear in more than one source system.";
   } else if (slug === "governance-intelligence") {
@@ -367,7 +368,7 @@ export async function getPillarWorkspaceData(organizationId: string, slug: strin
       queryOrg("intelligence_notifications", "created_at"),
     ]);
     add(developments.filter((row) => /regulat|sustainab|compliance|risk|investigation|penalty|legal/i.test(text(row.category) + " " + text(row.event_type) + " " + text(row.title) + " " + text(row.summary))), "developments", "Regulatory / risk development", "news");
-    add(notifications.filter((row) => /operational|risk|threat|regulat|compliance|investigation|penalty|violation/i.test(text(row.pillar) + " " + text(row.event_type) + " " + text(row.title) + " " + text(row.summary))), "intelligence_notifications", "Operational risk notification", "news");
+    add(notifications.filter((row) => !isDigitalTechnologyRecord(row) && /operational|risk|threat|regulat|compliance|investigation|penalty|violation/i.test(text(row.pillar) + " " + text(row.event_type) + " " + text(row.title) + " " + text(row.summary))), "intelligence_notifications", "Operational risk notification", "news");
     coverageNote = "This is a watchlist of regulatory and operational-risk candidates. It is not a validated probability-of-risk model or an automated forecast.";
   } else if (slug === "corporate-intelligence") {
     loadCompetitorProfiles();
