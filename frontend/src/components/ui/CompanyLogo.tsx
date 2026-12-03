@@ -114,14 +114,17 @@ function CompanyLogo({
       if (isHttp || isSameOriginAsset) result.push(logoUrl);
     }
 
+    // Supabase's company-logos bucket is public. Try the exact asset URL
+    // saved on the competitor row first, avoiding an unnecessary authenticated
+    // proxy request and tenant lookup for an already-downloaded PNG.
+    if (logoIsSupabaseStorage && logoUrl) result.push(logoUrl);
+
     const cleanDomain = domain?.trim().toLowerCase();
     if (cleanDomain) result.push(buildStoredLogoUrl(cleanDomain, name));
     else if (name.trim()) result.push(buildStoredNameUrl(name));
 
-    // Keep a direct Storage fallback, followed by live Logo.dev lookups. A
-    // failed source advances independently and never leaves initials as the
-    // only visible representation when a later source succeeds.
-    if (logoIsSupabaseStorage && logoUrl) result.push(logoUrl);
+    // If the public URL is stale or unavailable, fall back to the authenticated
+    // same-origin storage route and then the live Logo.dev lookup.
 
     const domains = [storedLogoDevDomain, cleanDomain]
       .filter((value): value is string => !!value);
