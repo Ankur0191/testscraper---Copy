@@ -703,7 +703,7 @@ export default function CommandCentreDashboard({
           {topRecentSignals.length > 0 ? (
             <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 2xl:grid-cols-4">
               {topRecentSignals.map((signal, index) => {
-                const company = competitors.find((item) => item.slug === signal.company.slug);
+                const company = competitors.find((item) => item.slug === signal.company.slug) ?? competitors.find((item) => normalizeSearchText(item.name) === normalizeSearchText(signal.company.name));
                 const accent = chartColors[index % chartColors.length];
                 const type = normalizeSignalType(signal.type, signal.category, signal.pillar) || "Signal";
                 const why = signal.whyItMatters || signal.implication || signal.summary;
