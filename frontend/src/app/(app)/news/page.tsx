@@ -10,6 +10,7 @@ import { useOrgContext } from "@/lib/context/OrgContext";
 import { fetchAllDevelopments } from "../actions";
 import { fetchAllCompetitors } from "../competitors/actions";
 import type { DevelopmentRow } from "@/lib/supabase/types";
+import { isDigitalTechnologyRecord } from "@/lib/intelligence/visibility";
 import {
   Newspaper, ChevronDown, ChevronUp, Search, RefreshCw,
   ExternalLink, Calendar, Globe, Tag, TrendingUp, Zap, BarChart2, AlertCircle, Filter, Activity, Target, Building2
@@ -276,7 +277,7 @@ export default function NewsPage() {
       // 2. Fetch developments (primary source)
       const devs = await fetchAllDevelopments();
       if (devs && devs.length > 0) {
-        setAllDevs(devs);
+        setAllDevs(devs.filter((development) => !isDigitalTechnologyRecord(development as unknown as Record<string, unknown>)));
         setIsMockFallback(false);
       } else {
         // Fallback: convert MOCK_INTEL to DevelopmentRow shape
@@ -302,7 +303,7 @@ export default function NewsPage() {
           created_at: s.source?.publishedAt ?? new Date().toISOString(),
           source_engine: "mock",
         }));
-        setAllDevs(mockDevs);
+        setAllDevs(mockDevs.filter((development) => !isDigitalTechnologyRecord(development as unknown as Record<string, unknown>)));
         setIsMockFallback(true);
       }
     } catch (err: any) {
@@ -330,7 +331,7 @@ export default function NewsPage() {
         created_at: s.source?.publishedAt ?? new Date().toISOString(),
         source_engine: "mock",
       }));
-      setAllDevs(mockDevs);
+      setAllDevs(mockDevs.filter((development) => !isDigitalTechnologyRecord(development as unknown as Record<string, unknown>)));
       setIsMockFallback(true);
     }
     setLoading(false);
