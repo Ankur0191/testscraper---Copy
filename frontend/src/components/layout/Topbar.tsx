@@ -56,7 +56,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
       }
 
       try {
-        const supabase = createClient() as any;
+        const supabase = createClient();
         const { data, error } = await supabase
           .from("competitors")
           .select("name,domain,logo_url")
