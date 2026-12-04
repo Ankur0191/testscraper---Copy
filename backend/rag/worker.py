@@ -18,8 +18,10 @@ def _claim_jobs(batch_size: int, worker_id: str) -> list[dict[str, Any]]:
                     WITH due AS (
                         SELECT id
                         FROM ai.embedding_jobs
-                        WHERE status IN ('pending', 'retrying')
-                          AND run_after <= now()
+                        WHERE (
+                            (status IN ('pending', 'retrying') AND run_after <= now())
+                            OR (status = 'processing' AND locked_at < now() - interval '20 minutes')
+                          )
                           AND attempt_count < max_attempts
                         ORDER BY run_after, created_at
                         FOR UPDATE SKIP LOCKED
@@ -42,7 +44,7 @@ def _claim_jobs(batch_size: int, worker_id: str) -> list[dict[str, Any]]:
                 return list(cursor.fetchall())
 
 
-def _load_missing_chunks(organization_id: str, document_id: str) -> list[dict[str, Any]]:
+def _load_missing_chunks(organization_id: str, document_id: str, content_hash: str) -> list[dict[str, Any]]:
     with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -55,9 +57,10 @@ def _load_missing_chunks(organization_id: str, document_id: str) -> list[dict[st
                   AND c.document_id = %s
                   AND c.embedding IS NULL
                   AND d.is_active = true
+                  AND d.content_hash = %s
                 ORDER BY c.chunk_index
                 """,
-                (organization_id, document_id),
+                (organization_id, document_id, content_hash),
             )
             return list(cursor.fetchall())
 
@@ -133,7 +136,11 @@ def process_jobs(batch_size: int = 10, worker_id: str | None = None) -> dict[str
     summary = {"claimed": len(jobs), "completed": 0, "failed_or_requeued": 0, "chunks_embedded": 0}
     for job in jobs:
         try:
-            chunks = _load_missing_chunks(str(job["organization_id"]), str(job["document_id"]))
+            chunks = _load_missing_chunks(
+                str(job["organization_id"]),
+                str(job["document_id"]),
+                str(job["content_hash"]),
+            )
             # Process moderately sized batches to bound request size and retries.
             for start in range(0, len(chunks), 64):
                 items = chunks[start:start + 64]
