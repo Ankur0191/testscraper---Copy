@@ -46,10 +46,12 @@ def validate_local_dev_database(database_url: str) -> None:
                     current_user,
                     'public.rag_hybrid_search(uuid,extensions.vector,text,text[],uuid[],integer,real,real)',
                     'EXECUTE'
-                ) AS can_retrieve
+                ) AS can_retrieve,
+                has_table_privilege(current_user, 'auth.users', 'INSERT') AS can_insert_auth_user,
+                has_column_privilege(current_user, 'auth.users', 'id', 'SELECT') AS can_read_auth_conflict_key
             """
         ).fetchone()
-        if not row[0] or not row[1]:
+        if not all(row):
             raise RuntimeError("The local pilot service_role permissions are incomplete.")
 
         # Exercise the same minimal reference-row writes used by the local
@@ -71,8 +73,15 @@ def validate_local_dev_database(database_url: str) -> None:
             ) ON CONFLICT (organization_id, id) DO NOTHING
             """
         )
+        user_id = "50000000-0000-0000-0000-000000000001"
         connection.execute(
-            "INSERT INTO auth.users (id) VALUES ('50000000-0000-0000-0000-000000000001') ON CONFLICT DO NOTHING"
+            "INSERT INTO auth.users (id) VALUES (%s) ON CONFLICT (id) DO NOTHING",
+            (user_id,),
+        )
+        # Repeat the exact conflict-key path used by sync_rag_workspace.py.
+        connection.execute(
+            "INSERT INTO auth.users (id) VALUES (%s) ON CONFLICT (id) DO NOTHING",
+            (user_id,),
         )
         connection.execute(
             """
