@@ -31,7 +31,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install test runner
-        run: python -m pip install --disable-pip-version-check pytest
+        run: python -m pip install --disable-pip-version-check pytest pglast
 
       - name: Run RAG migration contract checks
         run: python -m pytest backend/tests/test_rag_migration_contract.py -q
