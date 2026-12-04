@@ -3,6 +3,9 @@ from __future__ import annotations
 import pytest
 
 from rag.db import RagConfigurationError, get_database_url, vector_literal
+from fastapi import HTTPException
+
+from rag.api import _resolve_organization, _validate_filters
 from rag.indexer import _normalised_score, split_chunks
 from rag.sources import PILLAR_SLUGS, SOURCES, build_document, classify_pillars, resolve_competitor_id
 
@@ -115,3 +118,79 @@ def test_reliability_and_confidence_scores_are_normalised_to_zero_one():
     assert _normalised_score(92) == pytest.approx(0.92)
     assert _normalised_score(-1) is None
     assert _normalised_score(101) is None
+
+
+
+class FakeQuery:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def select(self, *_args, **_kwargs):
+        return self
+
+    def eq(self, column, value):
+        self.rows = [row for row in self.rows if str(row.get(column)) == str(value)]
+        return self
+
+    def in_(self, column, values):
+        allowed = {str(value) for value in values}
+        self.rows = [row for row in self.rows if str(row.get(column)) in allowed]
+        return self
+
+    def execute(self):
+        from types import SimpleNamespace
+        return SimpleNamespace(data=self.rows)
+
+
+class FakeSupabase:
+    def __init__(self, memberships, competitors):
+        self.tables = {
+            "organization_members": memberships,
+            "competitors": competitors,
+        }
+
+    def table(self, name):
+        return FakeQuery(list(self.tables[name]))
+
+
+def test_workspace_is_resolved_from_authenticated_membership(monkeypatch):
+    import rag.api as rag_api
+
+    fake = FakeSupabase(
+        memberships=[{"user_id": "user-a", "organization_id": "org-a"}],
+        competitors=[],
+    )
+    monkeypatch.setattr(rag_api, "get_supabase", lambda: fake)
+    assert _resolve_organization("user-a", None) == "org-a"
+
+
+def test_client_cannot_select_another_workspace(monkeypatch):
+    import rag.api as rag_api
+
+    fake = FakeSupabase(
+        memberships=[{"user_id": "user-a", "organization_id": "org-a"}],
+        competitors=[],
+    )
+    monkeypatch.setattr(rag_api, "get_supabase", lambda: fake)
+    with pytest.raises(HTTPException) as error:
+        _resolve_organization("user-a", "org-b")
+    assert error.value.status_code == 403
+
+
+def test_competitor_filter_is_checked_against_the_resolved_workspace(monkeypatch):
+    import rag.api as rag_api
+
+    fake = FakeSupabase(
+        memberships=[{"user_id": "user-a", "organization_id": "org-a"}],
+        competitors=[{"id": "comp-a", "organization_id": "org-a"}],
+    )
+    monkeypatch.setattr(rag_api, "get_supabase", lambda: fake)
+    with pytest.raises(HTTPException) as error:
+        _validate_filters("org-a", [], ["comp-b"])
+    assert error.value.status_code == 403
+
+
+def test_pillar_filter_rejects_unknown_slugs():
+    with pytest.raises(HTTPException) as error:
+        _validate_filters("org-a", ["not-a-tic-pillar"], [])
+    assert error.value.status_code == 422
