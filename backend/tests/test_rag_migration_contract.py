@@ -108,7 +108,7 @@ def test_migration_and_hybrid_sql_parse_with_postgres_parser():
     # CREATE FUNCTION stores LANGUAGE SQL bodies as strings in the outer DDL;
     # parse the retrieval query separately so operator/CTE syntax is checked too.
     match = re.search(
-        r"CREATE OR REPLACE FUNCTION public\\.rag_hybrid_search\\([\\s\\S]*?AS \\$function\\$(.*?)\\$function\\$;",
+        r"CREATE OR REPLACE FUNCTION public\.rag_hybrid_search\([\s\S]*?AS \$function\$(.*?)\$function\$;",
         SQL,
         flags=re.IGNORECASE,
     )
