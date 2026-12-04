@@ -54,3 +54,5 @@ CREATE TABLE public.organization_members (
 GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated, service_role;
 GRANT SELECT ON public.organizations, public.competitors, public.organization_members TO authenticated, service_role;
+GRANT INSERT, UPDATE ON public.organizations, public.competitors, public.organization_members TO service_role;
+GRANT INSERT ON auth.users TO service_role;
