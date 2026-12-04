@@ -6,6 +6,7 @@ on:
     paths:
       - "backend/rag/**"
       - "backend/api/app.py"
+      - "backend/index_rag.py"
       - "backend/migrations/**"
       - "backend/tests/**"
       - "backend/requirements-rag-ci.txt"
