@@ -80,6 +80,7 @@ export default function ExecutiveCopilot({
   const [expanded, setExpanded] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
+  const turnCounterRef = useRef(0);
 
   const quickPrompts = [
     { label: "Compare competitors", fullLabel: "Compare the top two tracked competitors", icon: RadioTower },
@@ -91,7 +92,8 @@ export default function ExecutiveCopilot({
     const cleanPrompt = prompt.trim();
     if (!cleanPrompt || isSending) return;
 
-    const turnId = String(Date.now());
+    turnCounterRef.current += 1;
+    const turnId = String(turnCounterRef.current);
     const query = normalizeSearchText(cleanPrompt);
     const selectedCompetitorIds = competitorRows
       .filter((entry) => entry.id && query.includes(normalizeSearchText(entry.name)))
