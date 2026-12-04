@@ -18,7 +18,7 @@ def split_chunks(content: str) -> list[str]:
     words = content.split()
     if not words:
         return []
-    size = max(100, CHUNK_WORDS)
+    size = max(1, CHUNK_WORDS)
     overlap = max(0, min(CHUNK_OVERLAP_WORDS, size // 3))
     step = size - overlap
     return [" ".join(words[start:start + size]) for start in range(0, len(words), step)]
