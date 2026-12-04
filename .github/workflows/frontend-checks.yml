@@ -42,6 +42,8 @@ jobs:
         run: >-
           npx eslint
           src/components/notifications/NotificationCenter.tsx
+          src/components/intel/ExecutiveCopilot.tsx
+          src/lib/ai/rivalmap-ai.ts
           src/components/layout/Topbar.tsx
           'src/app/(app)/technology/page.tsx'
           src/lib/supabase/types.ts
