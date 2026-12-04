@@ -26,12 +26,14 @@ from typing import Any
 try:
     from fastapi import FastAPI, Depends, HTTPException, Header, status
     from fastapi.responses import JSONResponse
+    from fastapi.middleware.cors import CORSMiddleware
     _FASTAPI_AVAILABLE = True
 except ImportError:
     _FASTAPI_AVAILABLE = False
 
 from dispatcher import build_competitor_config, registry, run_engine
 from supabase_client import get_supabase
+from rag.api import router as rag_router
 
 # ── Application ────────────────────────────────────────────────────────────────
 
@@ -40,11 +42,30 @@ if not _FASTAPI_AVAILABLE:
 
 app = FastAPI(
     title="RivalMap Worker API",
-    description="Authenticated endpoints for triggering intelligence engine runs.",
+    description="RivalMap intelligence worker and authenticated Executive Copilot API.",
     version="1.0.0",
     docs_url="/docs",        # Swagger UI (dev only — gate behind auth in production)
     redoc_url="/redoc",
 )
+
+# Browser access is limited to explicitly configured RivalMap frontend origins.
+def _cors_origins() -> list[str]:
+    configured = os.getenv(
+        "RIVALMAP_FRONTEND_ORIGINS",
+        "https://demo.rivalmap.ai,http://localhost:3000,http://127.0.0.1:3000",
+    )
+    return [origin.strip() for origin in configured.split(",") if origin.strip()]
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins(),
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Api-Key"],
+)
+app.include_router(rag_router)
+
 
 # ── Authentication ─────────────────────────────────────────────────────────────
 
