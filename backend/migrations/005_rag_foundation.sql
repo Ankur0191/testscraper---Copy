@@ -201,6 +201,9 @@ CREATE INDEX IF NOT EXISTS embedding_jobs_due_idx
 CREATE INDEX IF NOT EXISTS embedding_jobs_org_status_idx
   ON ai.embedding_jobs (organization_id, status, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS embedding_jobs_org_document_idx
+  ON ai.embedding_jobs (organization_id, document_id);
+
 CREATE UNIQUE INDEX IF NOT EXISTS embedding_jobs_active_identity_uq
   ON ai.embedding_jobs (organization_id, document_id, job_type, content_hash)
   WHERE status IN ('pending', 'processing', 'retrying');
@@ -255,6 +258,9 @@ CREATE TABLE IF NOT EXISTS ai.messages (
 CREATE INDEX IF NOT EXISTS messages_conversation_time_idx
   ON ai.messages (organization_id, conversation_id, created_at);
 
+CREATE INDEX IF NOT EXISTS messages_user_idx
+  ON ai.messages (user_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS ai.message_citations (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id   uuid NOT NULL,
@@ -279,13 +285,19 @@ CREATE TABLE IF NOT EXISTS ai.message_citations (
   CONSTRAINT message_citations_chunk_tenant_fk
     FOREIGN KEY (organization_id, chunk_id)
     REFERENCES ai.rag_chunks (organization_id, id)
-    ON DELETE SET NULL,
+    ON DELETE SET NULL (chunk_id),
   CONSTRAINT message_citations_index_uq
     UNIQUE (organization_id, message_id, citation_index)
 );
 
 CREATE INDEX IF NOT EXISTS message_citations_message_idx
   ON ai.message_citations (organization_id, message_id, citation_index);
+
+CREATE INDEX IF NOT EXISTS message_citations_document_idx
+  ON ai.message_citations (organization_id, document_id);
+
+CREATE INDEX IF NOT EXISTS message_citations_chunk_idx
+  ON ai.message_citations (organization_id, chunk_id);
 
 -- ---------------------------------------------------------------------------
 -- Updated-at and conversation activity triggers.
