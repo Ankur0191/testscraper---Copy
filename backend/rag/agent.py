@@ -59,7 +59,14 @@ def _retrieve(organization_id: str, message: str, pillars: list[str] | None, com
                 """
                 SELECT *
                 FROM public.rag_hybrid_search(
-                    %s, %s::extensions.vector, %s, %s, %s, %s, %s, %s
+                    %s::uuid,
+                    %s::extensions.vector,
+                    %s::text,
+                    %s::text[],
+                    %s::uuid[],
+                    %s::integer,
+                    %s::real,
+                    %s::real
                 )
                 """,
                 (
