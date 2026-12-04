@@ -53,7 +53,7 @@ After the migration is installed in the approved target database:
 python index_rag.py --organization-id <WORKSPACE_UUID>
 ```
 
-The indexer reads a fixed whitelist of tenant-scoped source tables and creates/upserts document projections, pillar associations, chunks, and idempotent embedding jobs. It does not modify the original intelligence tables. Global news tables without tenant keys are deliberately excluded to avoid cross-tenant leakage.
+The indexer reads a fixed whitelist of tenant-scoped source tables and creates/upserts document projections, pillar associations, chunks, and idempotent embedding jobs. It does not modify the original intelligence tables. Global news tables without tenant keys are deliberately excluded to avoid cross-tenant leakage. Technology coverage includes assets, scans, tenant-filtered current detections with their linked evidence grouped per detection, change history, and competitor summaries. The underlying evidence table has no tenant key; evidence is fetched only for detection IDs first obtained from the organization-filtered current-detections view.
 
 The indexer can be rerun: unchanged source projections do not create duplicate chunks or embedding jobs. Missing optional source tables are reported per table and do not stop the other adapters.
 
