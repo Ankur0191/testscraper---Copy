@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from rag.db import RagConfigurationError, get_database_url, vector_literal
-from rag.indexer import split_chunks
+from rag.indexer import _normalised_score, split_chunks
 from rag.sources import PILLAR_SLUGS, SOURCES, build_document, classify_pillars, resolve_competitor_id
 
 
@@ -53,6 +53,13 @@ def test_company_reference_only_resolves_to_current_workspace_competitors():
     assert resolve_competitor_id({"company_id": "outside-tenant"}, source, competitors) is None
 
 
+def test_career_jobs_resolve_company_refs_within_the_current_workspace():
+    source = next(spec for spec in SOURCES if spec.table == "career_jobs")
+    competitors = [{"id": "comp-a", "name": "Bureau Veritas", "slug": "bureau-veritas"}]
+    assert resolve_competitor_id({"company_id": "comp-a"}, source, competitors) == "comp-a"
+    assert resolve_competitor_id({"company_id": "outside-tenant"}, source, competitors) is None
+
+
 def test_document_projection_hashes_only_the_canonical_projection():
     source = next(spec for spec in SOURCES if spec.table == "technology_intelligence_findings")
     row = {
@@ -72,6 +79,7 @@ def test_document_projection_hashes_only_the_canonical_projection():
     assert first["content_hash"] != changed["content_hash"]
     assert first["competitor_id"] == "competitor-1"
     assert "technology-intelligence" in first["pillar_slugs"]
+    assert first["content"].startswith("Title: Cloud platform")
 
 
 def test_chunker_has_overlap_without_empty_chunks(monkeypatch):
@@ -100,3 +108,10 @@ def test_vector_literal_enforces_the_phase_one_dimension():
     assert vector_literal([0.0] * 1536).startswith("[0,0")
     with pytest.raises(ValueError):
         vector_literal([0.0] * 3)
+
+
+def test_reliability_and_confidence_scores_are_normalised_to_zero_one():
+    assert _normalised_score(0.92) == pytest.approx(0.92)
+    assert _normalised_score(92) == pytest.approx(0.92)
+    assert _normalised_score(-1) is None
+    assert _normalised_score(101) is None
