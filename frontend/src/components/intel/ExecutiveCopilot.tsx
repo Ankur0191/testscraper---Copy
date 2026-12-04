@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowRight,
@@ -194,6 +194,7 @@ export default function ExecutiveCopilot({
   }]);
   const [activePrompt, setActivePrompt] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
 
   const quickPrompts = [
     { label: "Compare competitors", fullLabel: "Compare the top two tracked competitors", icon: RadioTower },
@@ -226,6 +227,21 @@ export default function ExecutiveCopilot({
     competitorRows,
     geographyCounts,
   );
+
+  useEffect(() => {
+    if (expanded) return;
+    const scrollContainer = chatScrollRef.current;
+    if (!scrollContainer) return;
+
+    // Keep the newest answer and its evidence in view after every submitted turn.
+    const frame = window.requestAnimationFrame(() => {
+      scrollContainer.scrollTo({
+        top: scrollContainer.scrollHeight,
+        behavior: "smooth",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [conversation, expanded]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -269,176 +285,178 @@ export default function ExecutiveCopilot({
 
   return (
     <>
-      <section aria-labelledby="rivalmap-ai-inline-title" className="relative isolate w-full overflow-hidden rounded-[22px] border border-[#43327e] bg-[#15102d] text-white shadow-[0_18px_48px_rgba(35,21,83,.18)]">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80" style={{ backgroundImage: "radial-gradient(circle at 88% 0%, rgba(145,104,255,.25), transparent 32%), radial-gradient(circle at 5% 100%, rgba(40,117,255,.13), transparent 34%), linear-gradient(120deg, transparent 45%, rgba(255,255,255,.035) 100%)" }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border border-violet-200/[0.08]" />
+      <section aria-labelledby="rivalmap-ai-inline-title" className="relative isolate w-full overflow-hidden rounded-[22px] border border-slate-600/70 bg-[#111a28] text-slate-100 shadow-[0_22px_60px_rgba(2,8,20,.34)]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-90" style={{ backgroundImage: "radial-gradient(ellipse at 96% 3%, rgba(145,104,255,.17), transparent 24%), radial-gradient(ellipse at 3% 96%, rgba(42,169,185,.12), transparent 25%), radial-gradient(ellipse at 48% 0%, rgba(231,164,91,.07), transparent 34%)" }} />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full border border-violet-300/10 blur-[1px]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full border border-cyan-300/10 blur-[1px]" />
 
-        <header className="relative flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3.5 sm:px-5 lg:px-6">
+        <header className="relative flex flex-wrap items-center justify-between gap-3 border-b border-slate-600/60 px-4 py-4 sm:px-5 lg:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-violet-200/25 bg-violet-300/15 text-violet-100 shadow-[0_0_22px_rgba(139,92,246,.16)]"><BrainCircuit className="h-5 w-5" /></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border border-violet-300/35 bg-slate-800/90 text-violet-100 shadow-[0_0_24px_rgba(139,92,246,.12)]"><BrainCircuit className="h-5 w-5" /></span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 id="rivalmap-ai-inline-title" className="font-display text-[16px] font-black tracking-tight">RivalMap AI</h2>
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[7px] font-extrabold uppercase tracking-[0.11em] text-emerald-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Evidence mode</span>
+                <h2 id="rivalmap-ai-inline-title" className="font-display text-[17px] font-bold tracking-tight text-white sm:text-[18px]">RivalMap AI</h2>
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/35 bg-transparent px-2.5 py-1 text-[9px] font-bold tracking-wide text-emerald-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Evidence mode</span>
               </div>
-              <p className="mt-0.5 text-[9px] text-violet-200/70">Your intelligence analyst for Bureau Veritas</p>
+              <p className="mt-1 text-[11px] font-medium text-slate-300">Your intelligence analyst for Bureau Veritas</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden rounded-full border border-white/10 bg-white/[0.045] px-3 py-2 text-[8px] font-semibold text-violet-100/75 sm:inline-flex">Bureau Veritas workspace</span>
-            <span className="hidden rounded-full border border-white/10 bg-white/[0.045] px-3 py-2 text-[8px] font-semibold text-violet-100/75 md:inline-flex">Current dashboard context</span>
-            <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-violet-200/30 bg-violet-300/15 px-3.5 py-2 text-[9px] font-extrabold text-white transition hover:border-violet-200/50 hover:bg-violet-300/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
-              Open full AI workspace <Maximize2 className="h-3.5 w-3.5" />
+            <span className="hidden rounded-full border border-slate-500/60 bg-slate-800/45 px-3 py-2 text-[10px] font-semibold text-slate-200 sm:inline-flex">Bureau Veritas workspace</span>
+            <span className="hidden rounded-full border border-slate-500/60 bg-slate-800/45 px-3 py-2 text-[10px] font-semibold text-slate-200 md:inline-flex">Current dashboard context</span>
+            <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-violet-300/45 bg-slate-800/65 px-3.5 py-2 text-[11px] font-semibold text-white transition hover:border-violet-200/80 hover:bg-slate-700/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
+              Open full AI workspace <Maximize2 className="h-4 w-4" />
             </button>
           </div>
         </header>
 
-        <div className="relative grid gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-3.5 lg:p-4">
-          <section className="flex min-w-0 flex-col overflow-hidden rounded-[16px] border border-violet-200/20 bg-[#211a42]/65">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3 sm:px-5">
+        <div className="relative grid gap-3.5 p-3.5 sm:p-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-4 lg:p-5">
+          <section className="flex min-w-0 flex-col overflow-hidden rounded-[17px] border border-slate-600/65 bg-[#172334]/95 shadow-[0_12px_30px_rgba(0,0,0,.16)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-600/60 px-4 py-3.5 sm:px-5">
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-200/15 bg-violet-300/15 text-violet-100"><MessageSquare className="h-4 w-4" /></span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-300/25 bg-slate-800/90 text-cyan-200"><MessageSquare className="h-4 w-4" /></span>
                 <div>
-                  <h3 className="text-[11px] font-extrabold text-white">Ask RivalMap AI</h3>
-                  <p className="mt-0.5 text-[8px] text-violet-100/55">Ask in natural language. Answers are grounded in tracked evidence.</p>
+                  <h3 className="text-[13px] font-semibold text-white">Ask RivalMap AI</h3>
+                  <p className="mt-0.5 text-[10px] font-medium text-slate-300">Ask naturally. Answers are grounded in tracked evidence.</p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/20 bg-emerald-300/[0.08] px-2.5 py-1.5 text-[7px] font-bold text-emerald-200"><CheckCircle2 className="h-3 w-3" /> Current dashboard context</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-transparent px-2.5 py-1.5 text-[9px] font-semibold text-emerald-200"><CheckCircle2 className="h-3.5 w-3.5" /> Dashboard context loaded</span>
             </div>
 
-            <div className="max-h-[380px] min-h-[280px] flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5" aria-live="polite">
+            <div ref={chatScrollRef} className="max-h-[470px] min-h-[330px] flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5 lg:px-6" aria-live="polite" aria-relevant="additions">
               {visibleTurns.map((turn) => (
-                <div key={turn.id} className="space-y-3.5">
+                <div key={turn.id} className="space-y-4">
                   <div className="flex justify-end">
-                    <div className="max-w-[88%] rounded-2xl rounded-tr-md border border-violet-300/30 bg-[#392765]/75 px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,.12)]">
-                      <div className="mb-1 flex items-center justify-end gap-2 text-[7px] font-bold uppercase tracking-[0.14em] text-violet-200/70">You <span className="rounded-full border border-violet-200/20 px-1.5 py-0.5">Question</span></div>
-                      <p className="text-[10px] leading-relaxed text-white sm:text-[11px]">{turn.question}</p>
+                    <div className="max-w-[90%] rounded-2xl rounded-tr-md border border-[#7892b5]/55 bg-[#26364b] px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,.15)] sm:max-w-[84%]">
+                      <div className="mb-1.5 flex items-center justify-end gap-2 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-300">You <span className="rounded-full border border-slate-400/35 px-2 py-0.5 text-[8px] text-slate-200">Question</span></div>
+                      <p className="text-[13px] font-medium leading-[1.7] text-white">{turn.question}</p>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-2.5">
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-violet-200/20 bg-violet-300/15 text-violet-100"><BrainCircuit className="h-4 w-4" /></span>
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-300/35 bg-slate-800 text-violet-100"><BrainCircuit className="h-[18px] w-[18px]" /></span>
                     <div className="min-w-0 flex-1">
-                      <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                        <span className="text-[10px] font-extrabold text-white">RivalMap AI</span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-0.5 text-[7px] font-bold text-emerald-200"><CheckCircle2 className="h-2.5 w-2.5" /> Evidence-backed</span>
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className="text-[12px] font-bold tracking-tight text-white">RivalMap AI</span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/30 px-2.5 py-1 text-[9px] font-semibold text-emerald-200"><CheckCircle2 className="h-3 w-3" /> Evidence-backed</span>
                       </div>
-                      <h4 className="text-[11px] font-extrabold text-violet-50">{turn.reply.heading}</h4>
-                      <p className="mt-1.5 text-[9px] leading-[1.75] text-violet-50/85 sm:text-[10px]">{turn.reply.summary}</p>
+                      <h4 className="text-[15px] font-semibold leading-snug tracking-tight text-white sm:text-[16px]">{turn.reply.heading}</h4>
+                      <p className="mt-2.5 max-w-[78ch] text-[13px] font-normal leading-[1.8] text-slate-200">{turn.reply.summary}</p>
 
                       {turn.reply.evidence.length > 0 ? (
-                        <div className="mt-3 grid gap-2 md:grid-cols-3">
+                        <div className="mt-4 grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
                           {turn.reply.evidence.slice(0, 3).map((signal, index) => (
-                            <button key={signal.id} type="button" onClick={() => { onSelectCompetitor(signal.company.name); onOpenExplorer(); }} className="group flex min-w-0 items-start gap-2 rounded-xl border border-white/10 bg-[#171331]/75 p-2.5 text-left transition hover:border-violet-300/35 hover:bg-white/[0.07]">
-                              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-violet-200/20 bg-violet-300/15 text-[8px] font-black text-violet-100">{String(index + 1).padStart(2, "0")}</span>
+                            <button key={signal.id} type="button" onClick={() => { onSelectCompetitor(signal.company.name); onOpenExplorer(); }} className="group flex min-w-0 items-start gap-2.5 rounded-xl border border-slate-500/65 border-l-[3px] border-l-cyan-300/60 bg-[#202d3e] p-3 text-left transition hover:border-cyan-200/80 hover:bg-[#26364a]">
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-violet-300/30 bg-slate-800 text-[10px] font-bold text-violet-100">{String(index + 1).padStart(2, "0")}</span>
                               <span className="min-w-0 flex-1">
-                                <span className="block line-clamp-2 text-[8px] font-extrabold leading-snug text-white">{signal.title}</span>
-                                <span className="mt-1 block line-clamp-2 text-[7px] leading-relaxed text-violet-100/55">{signal.summary}</span>
-                                <span className="mt-2 flex flex-wrap items-center gap-1 text-[7px] text-violet-200/65">{signal.source?.name || "Source not specified"} <span className="text-violet-300/40">·</span> {formatSignalDate(signal.date)}</span>
+                                <span className="block line-clamp-2 text-[12px] font-semibold leading-snug text-white">{signal.title}</span>
+                                <span className="mt-1.5 block line-clamp-3 text-[10px] font-medium leading-[1.6] text-slate-300">{signal.summary}</span>
+                                <span className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[9px] font-semibold text-slate-300">{signal.source?.name || "Source not specified"} <span className="text-slate-500">·</span> {formatSignalDate(signal.date)}</span>
                               </span>
-                              <ExternalLink className="h-3 w-3 shrink-0 text-violet-200/45 transition group-hover:text-violet-100" />
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-cyan-200" />
                             </button>
                           ))}
                         </div>
                       ) : (
-                        <div className="mt-3 rounded-xl border border-dashed border-white/15 px-3 py-4 text-[8px] text-violet-100/55">No matching source records were found in the current view. Try broadening the dashboard filters or asking about another topic.</div>
+                        <div className="mt-4 rounded-xl border border-dashed border-slate-500/70 bg-slate-800/35 px-4 py-4 text-[12px] font-medium leading-relaxed text-slate-300">No matching source records were found in the current view. Try broadening the dashboard filters or asking about another topic.</div>
                       )}
 
-                      {turn.reply.note && <p className="mt-2.5 text-[7px] leading-relaxed text-violet-200/50">{turn.reply.note}</p>}
+                      {turn.reply.note && <p className="mt-3 max-w-[82ch] border-l-2 border-amber-300/50 pl-3 text-[10px] font-medium leading-relaxed text-slate-300">{turn.reply.note}</p>}
                     </div>
                   </div>
                 </div>
               ))}
+              <div aria-hidden="true" className="h-px w-full" />
             </div>
 
-            <div className="border-t border-white/10 bg-black/10 px-4 py-3 sm:px-5">
-              <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-[7px] font-extrabold uppercase tracking-[0.14em] text-violet-200/55">Suggested follow-ups</span>
+            <div className="border-t border-slate-600/60 bg-[#121e2d] px-4 py-3.5 sm:px-5">
+              <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-300">Suggested follow-ups</span>
                 {quickPrompts.map(({ label, fullLabel }) => (
-                  <button key={label} type="button" onClick={() => runPrompt(fullLabel)} className={"rounded-full border px-2.5 py-1.5 text-[7px] font-semibold transition " + (activePrompt === fullLabel ? "border-violet-300/50 bg-violet-300/20 text-white" : "border-white/15 bg-white/[0.045] text-violet-100/75 hover:border-violet-200/35 hover:bg-white/[0.09]")}>
+                  <button key={label} type="button" onClick={() => runPrompt(fullLabel)} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition " + (activePrompt === fullLabel ? "border-violet-300/70 bg-slate-800 text-white" : "border-slate-500/70 bg-slate-800/45 text-slate-200 hover:border-cyan-200/70 hover:text-white")}>
                     {label}
                   </button>
                 ))}
               </div>
 
-              <form onSubmit={submitQuestion} className="rounded-xl border border-violet-200/25 bg-[#100c25]/80 p-1.5 transition focus-within:border-violet-200/55 focus-within:shadow-[0_0_0_3px_rgba(167,139,250,.08)]">
+              <form onSubmit={submitQuestion} className="rounded-xl border border-slate-500/80 bg-[#0e1724] p-1.5 transition focus-within:border-cyan-200/80 focus-within:shadow-[0_0_0_3px_rgba(34,211,238,.10)]">
                 <label htmlFor="rivalmap-ai-inline-question" className="sr-only">Ask RivalMap AI a follow-up question</label>
                 <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-300/10 text-violet-200"><Sparkles className="h-4 w-4" /></span>
-                  <input id="rivalmap-ai-inline-question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask a follow-up about a competitor, market, service line, hiring trend or risk…" className="min-w-0 flex-1 bg-transparent px-1 py-2 text-[9px] text-white outline-none placeholder:text-violet-100/40 sm:text-[10px]" />
-                  <button type="submit" aria-label="Send message to RivalMap AI" disabled={!question.trim()} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-300 text-violet-950 transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-4 w-4" /></button>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-300/30 bg-slate-800 text-violet-100"><Sparkles className="h-4 w-4" /></span>
+                  <input id="rivalmap-ai-inline-question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about a competitor, market, service line, hiring trend or risk…" className="min-w-0 flex-1 bg-transparent px-1.5 py-2.5 text-[13px] font-medium text-white outline-none placeholder:text-slate-400" />
+                  <button type="submit" aria-label="Send message to RivalMap AI" disabled={!question.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-violet-300/40 bg-slate-700 text-white transition hover:border-violet-200/80 hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-4 w-4" /></button>
                 </div>
               </form>
-              <p className="mt-1.5 text-[7px] text-violet-200/45">Press Enter to send · Select an evidence card to inspect the underlying record</p>
+              <p className="mt-2 text-[9px] font-medium text-slate-400">Press Enter to send · Select an evidence card to inspect its source records</p>
             </div>
           </section>
 
-          <aside className="flex min-w-0 flex-col rounded-[16px] border border-violet-200/15 bg-[#211a42]/55 p-3.5 sm:p-4">
-            <div className="flex items-center gap-2 text-violet-100">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-violet-200/15 bg-violet-300/15"><Layers3 className="h-4 w-4" /></span>
+          <aside className="flex min-w-0 flex-col rounded-[17px] border border-slate-600/65 bg-[#172334]/90 p-4 sm:p-4.5">
+            <div className="flex items-center gap-3 text-slate-100">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-300/30 bg-slate-800 text-violet-100"><Layers3 className="h-[18px] w-[18px]" /></span>
               <div>
-                <h3 className="text-[10px] font-extrabold">Your intelligence context</h3>
-                <p className="mt-0.5 text-[7px] text-violet-100/50">What RivalMap is using for this answer</p>
+                <h3 className="text-[13px] font-semibold text-white">Your intelligence context</h3>
+                <p className="mt-0.5 text-[10px] font-medium text-slate-300">What RivalMap is using for this answer</p>
               </div>
             </div>
 
-            <div className="mt-4 border-t border-white/10 pt-3">
-              <p className="text-[7px] font-black uppercase tracking-[0.15em] text-violet-200/55">Workspace</p>
-              <p className="mt-1 text-[10px] font-semibold text-white">Bureau Veritas</p>
-              <p className="mt-0.5 text-[7px] text-violet-100/45">Current dashboard view</p>
+            <div className="mt-4 border-t border-slate-600/60 pt-3.5">
+              <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Workspace</p>
+              <p className="mt-1.5 text-[13px] font-semibold text-white">Bureau Veritas</p>
+              <p className="mt-1 text-[10px] font-medium text-slate-300">Current dashboard view</p>
             </div>
 
-            <div className="mt-3 border-t border-white/10 pt-3">
+            <div className="mt-4 border-t border-slate-600/60 pt-3.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[7px] font-black uppercase tracking-[0.15em] text-violet-200/55">Competitors</p>
-                <span className="text-[7px] text-violet-100/45">{competitorRows.length} tracked</span>
+                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Competitors</p>
+                <span className="text-[10px] font-semibold text-slate-300">{competitorRows.length} tracked</span>
               </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 {competitorRows.slice(0, 5).map((item) => (
-                  <button key={item.slug} type="button" onClick={() => runPrompt("Show me the latest signals for " + item.name)} className="rounded-full border border-violet-200/20 bg-white/[0.045] px-2 py-1 text-[7px] font-semibold text-violet-100/85 transition hover:border-violet-200/45 hover:bg-violet-300/10">{item.name}</button>
+                  <button key={item.slug} type="button" onClick={() => runPrompt("Show me the latest signals for " + item.name)} className="rounded-full border border-slate-500/70 bg-slate-800/55 px-2.5 py-1.5 text-[10px] font-semibold text-slate-200 transition hover:border-cyan-200/70 hover:text-white">{item.name}</button>
                 ))}
-                {competitorRows.length === 0 && <span className="text-[8px] text-violet-100/50">No competitors loaded</span>}
+                {competitorRows.length === 0 && <span className="text-[11px] font-medium text-slate-300">No competitors loaded</span>}
               </div>
             </div>
 
-            <div className="mt-3 min-h-0 flex-1 border-t border-white/10 pt-3">
+            <div className="mt-4 min-h-0 flex-1 border-t border-slate-600/60 pt-3.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[7px] font-black uppercase tracking-[0.15em] text-violet-200/55">Evidence used</p>
-                <span className="text-[7px] text-emerald-200/75">{visibleReply.evidence.length} linked</span>
+                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Evidence used</p>
+                <span className="text-[10px] font-semibold text-emerald-300">{visibleReply.evidence.length} linked</span>
               </div>
-              <div className="mt-2 space-y-2">
+              <div className="mt-2.5 space-y-2.5">
                 {visibleReply.evidence.slice(0, 3).map((signal) => (
-                  <button key={signal.id} type="button" onClick={() => { onSelectCompetitor(signal.company.name); onOpenExplorer(); }} className="group w-full rounded-xl border border-white/10 bg-white/[0.045] p-2.5 text-left transition hover:border-violet-200/35 hover:bg-white/[0.08]">
+                  <button key={signal.id} type="button" onClick={() => { onSelectCompetitor(signal.company.name); onOpenExplorer(); }} className="group w-full rounded-xl border border-slate-500/55 border-l-2 border-l-cyan-300/50 bg-[#202d3e] p-3 text-left transition hover:border-cyan-200/70 hover:bg-[#26364a]">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="text-[8px] font-extrabold text-white">{signal.source?.name || "Source not specified"}</span>
-                      <span className="text-[7px] text-emerald-200/80">{formatSignalDate(signal.date)}</span>
+                      <span className="text-[10px] font-semibold text-slate-100">{signal.source?.name || "Source not specified"}</span>
+                      <span className="text-[9px] font-semibold text-emerald-200">{formatSignalDate(signal.date)}</span>
                     </span>
-                    <span className="mt-1 block line-clamp-2 text-[7px] leading-relaxed text-violet-100/65">{signal.title}</span>
-                    <span className="mt-1.5 flex items-center justify-between gap-2 text-[7px] text-violet-200/50"><span>{signal.company.name}</span><ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" /></span>
+                    <span className="mt-1.5 block line-clamp-2 text-[11px] font-medium leading-relaxed text-slate-200">{signal.title}</span>
+                    <span className="mt-2 flex items-center justify-between gap-2 text-[10px] font-medium text-slate-300"><span>{signal.company.name}</span><ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:text-cyan-200" /></span>
                   </button>
                 ))}
-                {visibleReply.evidence.length === 0 && <p className="rounded-xl border border-dashed border-white/15 px-3 py-4 text-[8px] leading-relaxed text-violet-100/50">Evidence links will appear here when records match your question.</p>}
+                {visibleReply.evidence.length === 0 && <p className="rounded-xl border border-dashed border-slate-500/70 px-3 py-4 text-[11px] font-medium leading-relaxed text-slate-300">Evidence links will appear here when records match your question.</p>}
               </div>
             </div>
 
-            <div className="mt-3 rounded-xl border border-amber-200/15 bg-amber-300/[0.055] p-2.5">
-              <p className="text-[7px] leading-relaxed text-amber-100/70">Evidence mode · Answers summarize matching records and source metadata. Generated analysis requires a connected model provider.</p>
+            <div className="mt-4 rounded-xl border border-amber-300/25 bg-transparent p-3">
+              <p className="text-[10px] font-medium leading-[1.65] text-slate-300">Evidence mode · Answers summarize matching records and source metadata. Generated analysis requires a connected model provider.</p>
             </div>
           </aside>
         </div>
 
-        <footer className="relative flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-black/10 px-4 py-2.5 sm:px-5 lg:px-6">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <footer className="relative flex flex-wrap items-center justify-between gap-3 border-t border-slate-600/60 bg-[#0f1825] px-4 py-3 sm:px-5 lg:px-6">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {[
               ["Records in view", intelligence.length],
               ["Categories", themeCounts.length],
               ["Competitors", competitorRows.length],
               ["Markets", geographyCounts.length],
             ].map(([label, value]) => (
-              <span key={label} className="inline-flex items-center gap-1.5 text-[8px] text-violet-100/60"><strong className="text-[10px] font-black tabular-nums text-white">{Number(value).toLocaleString()}</strong> {label}</span>
+              <span key={label} className="inline-flex items-center gap-2 text-[10px] font-medium text-slate-300"><strong className="text-[12px] font-bold tabular-nums text-white">{Number(value).toLocaleString()}</strong> {label}</span>
             ))}
           </div>
-          <span className="inline-flex items-center gap-1.5 text-[7px] leading-relaxed text-violet-200/50"><FileText className="h-3 w-3" /> Evidence-led answers <span>·</span> Source-grounded <span>·</span> Context-aware</span>
+          <span className="inline-flex items-center gap-2 text-[9px] font-medium text-slate-400"><FileText className="h-3.5 w-3.5" /> Evidence-led answers <span>·</span> Source-grounded <span>·</span> Context-aware</span>
         </footer>
       </section>
 
