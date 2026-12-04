@@ -59,7 +59,7 @@ jobs:
 
       - name: Run runtime and migration contract tests
         working-directory: backend
-        run: python -m pytest tests/test_rag_runtime.py tests/test_rag_migration_contract.py -q
+        run: python -m pytest tests/test_rag_runtime.py tests/test_rag_worker.py tests/test_rag_migration_contract.py -q
 
       - name: Apply migration and verify tenant isolation
         working-directory: backend
