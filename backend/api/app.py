@@ -40,6 +40,10 @@ if not _FASTAPI_AVAILABLE:
     raise ImportError("FastAPI is not installed. Run: pip install fastapi uvicorn[standard]")
 
 app = FastAPI(
+    # Vercel's Python runtime supplies its own telemetry logger interface.
+    # Disable FastAPI's native OTel ASGI hook to avoid an incompatible
+    # opentelemetry._logs.get_logger signature in the serverless runtime.
+    telemetry={"tracing": False, "metrics": False, "logs": False},
     title="RivalMap Worker API",
     description="RivalMap intelligence worker and authenticated Executive Copilot API.",
     version="1.0.0",
