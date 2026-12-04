@@ -7,7 +7,6 @@ from typing import Any
 from openai import OpenAI
 
 from rag.db import connect, vector_literal
-from rag.indexer import RagConfigurationError
 
 
 def _claim_jobs(batch_size: int, worker_id: str) -> list[dict[str, Any]]:
