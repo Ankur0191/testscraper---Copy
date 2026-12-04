@@ -79,7 +79,7 @@ def test_every_ai_table_has_rls_and_tenant_columns():
     for table in tables:
         assert f"alter table ai.{table} enable row level security" in SQL_LOWER
         start = SQL_LOWER.index(f"create table if not exists ai.{table}")
-        end = SQL_LOWER.index("\\n);", start)
+        end = SQL_LOWER.index(chr(10) + ");", start)
         definition = SQL_LOWER[start:end]
         assert "organization_id" in definition, f"Missing tenant key: {table}"
 
