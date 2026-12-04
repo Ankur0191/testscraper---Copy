@@ -79,6 +79,7 @@ class RagIndexer:
                 self.supabase.table("technology_current_detections")
                 .select("*")
                 .eq("organization_id", organization_id)
+                .order("detection_id")
                 .range(offset, offset + PAGE_SIZE - 1)
                 .execute()
             )
@@ -102,6 +103,7 @@ class RagIndexer:
                         self.supabase.table("technology_evidence")
                         .select("id,detection_id,evidence_group,evidence_type,evidence_value,weight,created_at")
                         .in_("detection_id", detection_ids)
+                        .order("id")
                         .range(evidence_offset, evidence_offset + PAGE_SIZE - 1)
                         .execute()
                     )
@@ -166,7 +168,7 @@ class RagIndexer:
                 query = query.in_("competitor_id", competitor_ids)
             elif spec.scope == "company_ref":
                 query = query.in_(spec.competitor_field or "company_id", refs)
-            response = query.range(offset, offset + PAGE_SIZE - 1).execute()
+            response = query.order(spec.id_field).range(offset, offset + PAGE_SIZE - 1).execute()
             batch = response.data or []
             for row in batch:
                 yield row
