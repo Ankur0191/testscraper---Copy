@@ -34,6 +34,7 @@ class SourceSpec:
     url_field: str | None = None
     source_name_field: str | None = None
     competitor_field: str | None = "competitor_id"
+    id_field: str = "id"
 
 
 SOURCES = (
@@ -54,6 +55,11 @@ SOURCES = (
     SourceSpec("career_jobs", "organization", ("title",), ("description", "location", "employment_type", "work_arrangement", "department", "seniority", "company_name", "company_domain", "source_type"), ("business-insights", "corporate-intelligence"), date_field="posted_at", url_field="canonical_url", source_name_field="source_type", competitor_field="company_id"),
     SourceSpec("industrial_facilities", "organization", ("canonical_name",), ("normalized_name", "facility_type", "address", "city", "region", "country", "discovery_status"), ("business-insights", "corporate-intelligence"), date_field="last_verified_at", url_field="source_url", source_name_field="source_title"),
     SourceSpec("technology_intelligence_findings", "organization", ("item_name",), ("pillar", "category", "description", "manufacturer", "model", "operational_role", "location", "evidence_type", "status", "extra"), ("technology-intelligence",), date_field="source_published_at", url_field="source_url", source_name_field="source_title"),
+    SourceSpec("technology_assets", "organization", ("hostname",), ("asset_type", "environment", "first_seen_at", "last_seen_at", "is_active"), ("technology-intelligence",), date_field="last_seen_at"),
+    SourceSpec("technology_scans", "organization", ("status",), ("started_at", "completed_at", "target_count", "active_asset_count", "observed_asset_count", "error_count", "metadata"), ("technology-intelligence",), date_field="completed_at"),
+    SourceSpec("technology_change_history", "organization", ("technology", "change_type"), ("competitor_name", "hostname", "environment", "change_type", "technology", "previous_value", "current_value"), ("technology-intelligence",), date_field="detected_at", id_field="change_event_id"),
+    SourceSpec("technology_competitor_current_summary", "organization", ("competitor_name",), ("asset_count", "assets_with_observation", "unobserved_assets", "technology_count", "detection_count", "last_observed_at"), ("technology-intelligence",), date_field="last_observed_at", id_field="competitor_id"),
+    SourceSpec("technology_evidence", "technology_evidence", ("technology",), ("category", "vendor", "version", "hostname", "asset_type", "environment", "status_code", "observed_at", "evidence_items"), ("technology-intelligence",), date_field="observed_at", source_name_field="competitor_name"),
     SourceSpec("social_posts", "organization", ("post_text",), ("platform", "author_username", "tracked_handle", "post_type", "language", "public_metrics"), ("digital-social-intelligence", "business-insights"), date_field="published_at", url_field="post_url", source_name_field="platform"),
 )
 
@@ -122,7 +128,7 @@ def classify_pillars(base: tuple[str, ...], row: dict[str, Any]) -> list[str]:
 
 
 def build_document(row: dict[str, Any], spec: SourceSpec, competitor_id: str | None) -> dict[str, Any] | None:
-    record_id = row.get("id")
+    record_id = row.get(spec.id_field)
     if not record_id:
         return None
     title = next((_string(row.get(key)).strip() for key in spec.title_fields if row.get(key) is not None and _string(row.get(key)).strip()), spec.table.replace("_", " ").title())
