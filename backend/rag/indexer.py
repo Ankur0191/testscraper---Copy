@@ -44,6 +44,15 @@ def _number(value: Any) -> float | None:
         return None
 
 
+def _normalised_score(value: Any) -> float | None:
+    score = _number(value)
+    if score is None:
+        return None
+    if 1 < score <= 100:
+        score /= 100
+    return score if 0 <= score <= 1 else None
+
+
 class RagIndexer:
     def __init__(self, supabase_client=None):
         self.supabase = supabase_client or get_supabase()
@@ -179,7 +188,7 @@ class RagIndexer:
                             doc["source_record_id"], spec.table, doc["title"], doc["content"],
                             doc["source_name"], doc["source_type"], doc["canonical_url"],
                             _timestamp(doc["source_published_at"]), doc["source_date_status"],
-                            _number(doc["source_reliability"]), _number(doc["confidence"]),
+                            _normalised_score(doc["source_reliability"]), _normalised_score(doc["confidence"]),
                             _number(doc["importance"]), doc["content_hash"], jsonb(doc["metadata"]),
                         ),
                     )
