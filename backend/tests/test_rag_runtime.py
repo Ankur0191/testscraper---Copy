@@ -21,7 +21,37 @@ def test_source_adapters_only_use_known_public_tic_tables():
         "competitors", "developments", "financial_facts", "news_items",
         "hiring_jobs", "career_jobs", "technology_intelligence_findings",
         "industrial_facilities", "social_posts", "business_model_canvases",
+        "technology_assets", "technology_scans", "technology_change_history",
+        "technology_competitor_current_summary", "technology_evidence",
     }.issubset(tables)
+
+
+def test_technology_view_adapters_use_stable_source_record_ids():
+    change_spec = next(spec for spec in SOURCES if spec.table == "technology_change_history")
+    change = build_document(
+        {
+            "change_event_id": "event-a",
+            "technology": "Kubernetes",
+            "change_type": "added",
+            "current_value": {"version": "1.31"},
+        },
+        change_spec,
+        "competitor-a",
+    )
+    summary_spec = next(spec for spec in SOURCES if spec.table == "technology_competitor_current_summary")
+    summary = build_document(
+        {
+            "competitor_id": "competitor-a",
+            "competitor_name": "Bureau Veritas",
+            "asset_count": 50,
+            "technology_count": 20,
+        },
+        summary_spec,
+        "competitor-a",
+    )
+    assert change is not None and change["source_record_id"] == "event-a"
+    assert summary is not None and summary["source_record_id"] == "competitor-a"
+    assert "technology-intelligence" in change["pillar_slugs"]
 
 
 def test_dynamic_classifier_assigns_ma_commercial_client_and_threat_pillars():
