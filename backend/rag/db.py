@@ -45,6 +45,10 @@ def connect() -> Iterator["psycopg.Connection"]:
         row_factory=dict_row,
     )
     try:
+        # The Phase 1 ai schema is granted to service_role only. The backend
+        # connects with a server-side database credential, then narrows the
+        # session role before touching private RAG tables.
+        connection.execute("SET ROLE service_role")
         yield connection
     finally:
         connection.close()
