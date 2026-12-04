@@ -33,6 +33,7 @@ def _source_payload(row: dict[str, Any], index: int) -> dict[str, Any]:
         "title": row.get("title"),
         "source_table": row.get("source_table"),
         "source_record_id": row.get("source_record_id"),
+        "competitor_id": str(row.get("competitor_id")) if row.get("competitor_id") else None,
         "source_name": row.get("source_name"),
         "url": row.get("canonical_url"),
         "published_at": row.get("source_published_at").isoformat() if row.get("source_published_at") else None,
