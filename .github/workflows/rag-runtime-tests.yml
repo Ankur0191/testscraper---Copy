@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 
-# Automated PR checks are consolidated in rag-budget-gate.yml to avoid
+# Automated PR checks are consolidated in rag-migration-contract.yml to avoid
 # duplicate runners. Run this legacy workflow manually only when debugging.
 jobs:
   manual-runtime-tests:
