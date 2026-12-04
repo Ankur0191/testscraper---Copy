@@ -115,6 +115,7 @@ def _source_stats(connection: psycopg.Connection, organization_id: str) -> dict[
         "embedded_chunks": int(chunks["embedded"]),
         "missing_embeddings": int(chunks["missing"]),
         "embedding_jobs": {row["status"]: int(row["n"]) for row in jobs},
+        "embedding_jobs_total": sum(int(row["n"]) for row in jobs),
         "table_sizes_bytes": table_sizes,
         "rag_tables_total_bytes": sum(table_sizes.values()),
         "database_size_bytes": int(db_size),
@@ -231,20 +232,35 @@ def promote(organization_id: str, *, apply: bool) -> dict[str, Any]:
         if source_stats["missing_embeddings"]:
             raise RuntimeError("Source corpus still has chunks without embeddings; promotion stopped.")
         if not target_stats["schema_ready"]:
-            raise RuntimeError(
+            report["ready_to_promote"] = False
+            report["blocker"] = (
                 "Hosted ai schema is missing. Apply migrations/005_rag_foundation.sql first."
             )
+            if apply:
+                raise RuntimeError(report["blocker"])
+            return report
+
         if any(int(value) > 0 for value in target_stats["existing_rows"].values()):
-            raise RuntimeError(
+            report["ready_to_promote"] = False
+            report["blocker"] = (
                 "The target already contains RAG rows for this workspace. "
                 "Refusing to mix or overwrite an existing hosted corpus."
             )
+            if apply:
+                raise RuntimeError(report["blocker"])
+            return report
+
         if projected_bytes > FREE_PLAN_HEADROOM_BYTES:
-            raise RuntimeError(
+            report["ready_to_promote"] = False
+            report["blocker"] = (
                 "Projected database size exceeds the 450 MB safety ceiling. "
                 "No rows were copied; review storage before proceeding."
             )
+            if apply:
+                raise RuntimeError(report["blocker"])
+            return report
 
+        report["ready_to_promote"] = True
         if not apply:
             return report
 
@@ -369,11 +385,7 @@ def promote(organization_id: str, *, apply: bool) -> dict[str, Any]:
             target_after["existing_rows"]["documents"] != source_stats["documents"]
             or target_after["existing_rows"]["chunks"] != source_stats["chunks"]
             or target_after["existing_rows"]["pillar_links"] != source_stats["pillar_links"]
-            or target_after["existing_rows"]["embedding_jobs"] != source_stats["embedding_jobs"].get("completed", 0)
-                + source_stats["embedding_jobs"].get("pending", 0)
-                + source_stats["embedding_jobs"].get("retrying", 0)
-                + source_stats["embedding_jobs"].get("processing", 0)
-                + source_stats["embedding_jobs"].get("failed", 0)
+            or target_after["existing_rows"]["embedding_jobs"] != source_stats["embedding_jobs_total"]
         ):
             raise RuntimeError("Hosted row counts do not match the local source after promotion.")
 
