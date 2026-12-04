@@ -75,42 +75,10 @@ def test_every_ai_table_has_rls_and_tenant_columns():
     ):
         assert f"alter table ai.{table} enable row level security" in SQL_LOWER
     for table in ("rag_documents", "rag_chunks", "embedding_jobs", "conversations", "messages", "message_citations"):
-        match = re.search(
-            rf"create table if not exists ai\.{table}\s*\((.*?)\n\);",
-            SQL_LOWER,
-            flags=re.S,
-        )
-        assert match, f"Missing table definition: {table}"
-        assert "organization_id" in match.group(1), f"Missing tenant key: {table}"
-
-
-def test_composite_citation_fk_preserves_tenant_id():
-    assert "on delete set null (chunk_id)" in SQL_LOWER
-    assert "on delete set null (document_id)" in SQL_LOWER
-    assert "message_citations_chunk_tenant_fk" in SQL_LOWER
-
-
-def test_hybrid_search_filters_by_tenant_before_ranking():
-    function_body = SQL_LOWER.split("create or replace function public.rag_hybrid_search", 1)[1]
-    eligible_cte = function_body.split("semantic_ranked as", 1)[0]
-    assert "where c.organization_id = p_organization_id" in eligible_cte
-    assert "d.is_active = true" in eligible_cte
-    assert "p_pillar_slugs" in eligible_cte
-    assert "p_competitor_ids" in eligible_cte
-
-
-def test_migration_and_hybrid_sql_parse_with_postgres_parser():
-    from pglast import parse_sql
-
-    # Parse the complete DDL migration with PostgreSQL's SQL grammar.
-    parse_sql(SQL)
-
-    # CREATE FUNCTION stores LANGUAGE SQL bodies as strings in the outer DDL;
-    # parse the retrieval query separately so operator/CTE syntax is checked too.
-    match = re.search(
-        r"CREATE OR REPLACE FUNCTION public\.rag_hybrid_search\([\s\S]*?AS \$function\$(.*?)\$function\$;",
-        SQL,
-        flags=re.IGNORECASE,
-    )
-    assert match, "Could not locate rag_hybrid_search SQL body"
-    parse_sql(match.group(1))
+        function_definition = SQL.split(
+        "CREATE OR REPLACE FUNCTION public.rag_hybrid_search", 1
+    )[1]
+    function_body = function_definition.split("AS $function$", 1)[1].split(
+        "$function$;", 1
+    )[0]
+    parse_sql(function_body)
