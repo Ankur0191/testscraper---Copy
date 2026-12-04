@@ -66,7 +66,79 @@ class RagIndexer:
         )
         return response.data or []
 
+    def _technology_evidence_rows(self, organization_id: str):
+        """Join current tenant detections to evidence by IDs before indexing.
+
+        technology_evidence has no tenant key. Its rows are only fetched after
+        detection IDs have been obtained from the organization-filtered view.
+        One RAG document is emitted per current detection with all its evidence.
+        """
+        offset = 0
+        while True:
+            detection_response = (
+                self.supabase.table("technology_current_detections")
+                .select("*")
+                .eq("organization_id", organization_id)
+                .range(offset, offset + PAGE_SIZE - 1)
+                .execute()
+            )
+            detections = detection_response.data or []
+            if not detections:
+                break
+
+            for start in range(0, len(detections), 100):
+                detection_batch = detections[start:start + 100]
+                detection_ids = [
+                    str(row["detection_id"])
+                    for row in detection_batch
+                    if row.get("detection_id")
+                ]
+                evidence_by_detection: dict[str, list[dict[str, Any]]] = {
+                    detection_id: [] for detection_id in detection_ids
+                }
+                evidence_offset = 0
+                while detection_ids:
+                    evidence_response = (
+                        self.supabase.table("technology_evidence")
+                        .select("id,detection_id,evidence_group,evidence_type,evidence_value,weight,created_at")
+                        .in_("detection_id", detection_ids)
+                        .range(evidence_offset, evidence_offset + PAGE_SIZE - 1)
+                        .execute()
+                    )
+                    evidence_rows = evidence_response.data or []
+                    for evidence in evidence_rows:
+                        detection_key = str(evidence.get("detection_id"))
+                        if detection_key in evidence_by_detection:
+                            evidence_by_detection[detection_key].append({
+                                "evidence_group": evidence.get("evidence_group"),
+                                "evidence_type": evidence.get("evidence_type"),
+                                "evidence_value": evidence.get("evidence_value"),
+                                "weight": evidence.get("weight"),
+                                "created_at": evidence.get("created_at"),
+                            })
+                    if len(evidence_rows) < PAGE_SIZE:
+                        break
+                    evidence_offset += PAGE_SIZE
+
+                for detection in detection_batch:
+                    detection_id = str(detection.get("detection_id") or "")
+                    if not detection_id:
+                        continue
+                    yield {
+                        **detection,
+                        "id": detection_id,
+                        "evidence_items": evidence_by_detection.get(detection_id, []),
+                    }
+
+            if len(detections) < PAGE_SIZE:
+                break
+            offset += PAGE_SIZE
+
     def _rows(self, spec: SourceSpec, organization_id: str, competitors: list[dict[str, Any]]):
+        if spec.scope == "technology_evidence":
+            yield from self._technology_evidence_rows(organization_id)
+            return
+
         competitor_ids = [str(row["id"]) for row in competitors if row.get("id")]
         if spec.scope in ("competitor", "company_ref") and not competitor_ids:
             return
