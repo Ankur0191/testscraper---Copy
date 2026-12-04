@@ -28,7 +28,7 @@ COMMENT ON SCHEMA ai IS
 -- Keep the schema private to the trusted backend. The FastAPI service validates
 -- the Supabase JWT and organization membership before using the service-role key.
 REVOKE ALL ON SCHEMA ai FROM PUBLIC, anon, authenticated;
-GRANT USAGE, CREATE ON SCHEMA ai TO service_role;
+GRANT USAGE ON SCHEMA ai TO service_role;
 GRANT USAGE ON SCHEMA extensions TO service_role;
 
 -- ---------------------------------------------------------------------------
@@ -265,7 +265,7 @@ CREATE TABLE IF NOT EXISTS ai.message_citations (
   id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id   uuid NOT NULL,
   message_id        uuid NOT NULL,
-  document_id       uuid NOT NULL,
+  document_id       uuid,
   chunk_id          uuid,
   citation_index    integer NOT NULL CHECK (citation_index > 0),
   quote             text,
@@ -281,7 +281,7 @@ CREATE TABLE IF NOT EXISTS ai.message_citations (
   CONSTRAINT message_citations_document_tenant_fk
     FOREIGN KEY (organization_id, document_id)
     REFERENCES ai.rag_documents (organization_id, id)
-    ON DELETE CASCADE,
+    ON DELETE SET NULL (document_id),
   CONSTRAINT message_citations_chunk_tenant_fk
     FOREIGN KEY (organization_id, chunk_id)
     REFERENCES ai.rag_chunks (organization_id, id)
