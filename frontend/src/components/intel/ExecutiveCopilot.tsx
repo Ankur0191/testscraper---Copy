@@ -280,6 +280,16 @@ export default function ExecutiveCopilot({
             </div>
 
             <div ref={chatScrollRef} className="max-h-[470px] min-h-[330px] flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5 lg:px-6" aria-live="polite" aria-relevant="additions">
+              {visibleTurns.length === 0 && (
+                <div className="flex items-start gap-3 rounded-2xl border border-violet-200/15 bg-white/[0.035] p-4 sm:p-5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-300/35 bg-slate-800 text-violet-100"><BrainCircuit className="h-[18px] w-[18px]" /></span>
+                  <div>
+                    <h4 className="text-[13px] font-bold text-white">{emptyReply.heading}</h4>
+                    <p className="mt-2 max-w-[76ch] text-[11px] leading-[1.75] text-slate-200">{emptyReply.summary}</p>
+                    <p className="mt-2 text-[9px] leading-relaxed text-violet-200/60">{emptyReply.note}</p>
+                  </div>
+                </div>
+              )}
               {visibleTurns.map((turn) => (
                 <div key={turn.id} className="space-y-4">
                   <div className="flex justify-end">
@@ -363,7 +373,7 @@ export default function ExecutiveCopilot({
               </div>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {competitorRows.slice(0, 5).map((item) => (
-                  <button key={item.slug} type="button" onClick={() => runPrompt("Show me the latest signals for " + item.name)} className="rounded-full border border-slate-500/70 bg-slate-800/55 px-2.5 py-1.5 text-[10px] font-semibold text-slate-200 transition hover:border-cyan-200/70 hover:text-white">{item.name}</button>
+                  <button key={item.slug} type="button" onClick={() => void runPrompt("Show me the latest signals for " + item.name)} disabled={isSending} className="rounded-full border border-slate-500/70 bg-slate-800/55 px-2.5 py-1.5 text-[10px] font-semibold text-slate-200 transition hover:border-cyan-200/70 hover:text-white">{item.name}</button>
                 ))}
                 {competitorRows.length === 0 && <span className="text-[11px] font-medium text-slate-300">No competitors loaded</span>}
               </div>
@@ -452,7 +462,7 @@ export default function ExecutiveCopilot({
                     </div>
                     {visibleReply.evidence.length ? (
                       <div className="space-y-2">
-                        {visibleReply.evidence.map((signal) => evidenceButton(signal))}
+                        {visibleReply.evidence.map((citation) => evidenceButton(citation))}
                       </div>
                     ) : (
                       <div className="rounded-xl border border-dashed border-white/15 px-4 py-8 text-center text-[10px] text-violet-200/60">No matching evidence records were found in the current view.</div>
@@ -492,7 +502,8 @@ export default function ExecutiveCopilot({
                     <button
                       key={label}
                       type="button"
-                      onClick={() => runPrompt(fullLabel)}
+                      onClick={() => void runPrompt(fullLabel)}
+                      disabled={isSending}
                       className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition ${activePrompt === fullLabel ? "border-violet-300/45 bg-violet-300/15" : "border-white/10 bg-white/[0.045] hover:border-violet-200/25 hover:bg-white/[0.08]"}`}
                     >
                       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-300/15 text-violet-100"><Icon className="h-4 w-4" /></span>
