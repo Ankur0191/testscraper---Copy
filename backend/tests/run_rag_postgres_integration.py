@@ -37,6 +37,12 @@ def validate_local_dev_database(database_url: str) -> None:
     with psycopg.connect(local_url, autocommit=True) as connection:
         run_sql_file(connection, "tests/fixtures/rag_local_dev_bootstrap.sql")
         run_sql_file(connection, "migrations/005_rag_foundation.sql")
+        run_sql_file(connection, "migrations/006_rag_storage_profile_exact_scan.sql")
+        index_state = connection.execute(
+            "SELECT to_regclass('ai.rag_chunks_embedding_hnsw_idx') IS NULL"
+        ).fetchone()[0]
+        if not index_state:
+            raise RuntimeError("The local storage-profile migration did not remove the HNSW index.")
         connection.execute("SET ROLE service_role")
         row = connection.execute(
             """
@@ -105,6 +111,12 @@ def main() -> None:
         connection.execute("SET client_min_messages TO warning")
         run_sql_file(connection, "tests/fixtures/rag_supabase_bootstrap.sql")
         run_sql_file(connection, "migrations/005_rag_foundation.sql")
+        run_sql_file(connection, "migrations/006_rag_storage_profile_exact_scan.sql")
+        index_state = connection.execute(
+            "SELECT to_regclass('ai.rag_chunks_embedding_hnsw_idx') IS NULL"
+        ).fetchone()[0]
+        if not index_state:
+            raise RuntimeError("The storage-profile migration did not remove the HNSW index.")
         run_sql_file(connection, "tests/fixtures/rag_runtime_assertions.sql")
 
     validate_local_dev_database(database_url)
