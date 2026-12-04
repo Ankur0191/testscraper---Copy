@@ -97,3 +97,20 @@ def test_hybrid_search_filters_by_tenant_before_ranking():
     assert "d.is_active = true" in eligible_cte
     assert "p_pillar_slugs" in eligible_cte
     assert "p_competitor_ids" in eligible_cte
+
+
+def test_migration_and_hybrid_sql_parse_with_postgres_parser():
+    from pglast import parse_sql
+
+    # Parse the complete DDL migration with PostgreSQL's SQL grammar.
+    parse_sql(SQL)
+
+    # CREATE FUNCTION stores LANGUAGE SQL bodies as strings in the outer DDL;
+    # parse the retrieval query separately so operator/CTE syntax is checked too.
+    match = re.search(
+        r"CREATE OR REPLACE FUNCTION public\\.rag_hybrid_search\\([\\s\\S]*?AS \\$function\\$(.*?)\\$function\\$;",
+        SQL,
+        flags=re.IGNORECASE,
+    )
+    assert match, "Could not locate rag_hybrid_search SQL body"
+    parse_sql(match.group(1))
