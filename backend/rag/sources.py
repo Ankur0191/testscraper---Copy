@@ -148,7 +148,22 @@ def build_document(row: dict[str, Any], spec: SourceSpec, competitor_id: str | N
         "source_date_status": "unknown" if not date_value else "verified",
     }
     metadata = {key: value for key, value in metadata.items() if value is not None}
-    digest_input = json.dumps({"title": title, "content": content, "metadata": metadata}, sort_keys=True, ensure_ascii=False, default=str)
+    digest_input = json.dumps(
+        {
+            "title": title,
+            "content": content,
+            "metadata": metadata,
+            "source_name": source_value,
+            "canonical_url": url_value,
+            "source_published_at": date_value,
+            "source_reliability": row.get("source_reliability") or row.get("reliability"),
+            "confidence": row.get("confidence") or row.get("confidence_score"),
+            "importance": row.get("importance"),
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+        default=str,
+    )
     return {
         "source_record_id": str(record_id),
         "competitor_id": competitor_id,
