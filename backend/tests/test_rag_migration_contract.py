@@ -44,6 +44,8 @@ def test_vector_and_hybrid_search_contract():
     assert "extensions.vector(1536)" in SQL_LOWER
     assert "using hnsw (embedding extensions.vector_cosine_ops)" in SQL_LOWER
     assert "create or replace function public.rag_hybrid_search" in SQL_LOWER
+    assert "  competitor_id uuid,\n  title text," in SQL_LOWER
+    assert "    e.competitor_id,\n    e.title," in SQL_LOWER
     assert "security invoker" in SQL_LOWER
     assert "operator(extensions.<=>)" in SQL_LOWER
     assert "websearch_to_tsquery" in SQL_LOWER
