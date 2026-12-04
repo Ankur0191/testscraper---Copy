@@ -19,7 +19,7 @@ def run_sql_file(connection: psycopg.Connection, relative_path: str) -> None:
     # prepare=False selects PostgreSQL's simple-query protocol, which accepts
     # the multi-statement fixture/migration files as authored.
     connection.execute(sql, prepare=False)
-    connection.commit()
+    # The connection is in autocommit mode; each fixture is applied directly.
     print(f"PASS: {relative_path}")
 
 
