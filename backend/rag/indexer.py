@@ -320,6 +320,9 @@ class RagIndexer:
                         raise RuntimeError("RAG document disappeared after its upsert.")
                     document_id = existing["id"]
 
+                if not changed:
+                    return False, 0, False
+
                 cursor.execute(
                     "DELETE FROM ai.document_pillars WHERE organization_id = %s AND document_id = %s",
                     (organization_id, document_id),
@@ -333,9 +336,6 @@ class RagIndexer:
                         """,
                         (organization_id, document_id, pillar),
                     )
-
-                if not changed:
-                    return False, 0, False
 
                 cursor.execute(
                     "DELETE FROM ai.rag_chunks WHERE organization_id = %s AND document_id = %s",
