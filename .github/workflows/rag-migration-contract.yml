@@ -6,6 +6,12 @@ on:
     paths:
       - "backend/rag/**"
       - "backend/api/app.py"
+      - "backend/app.py"
+      - "backend/promote_local_rag_to_hosted.py"
+      - "backend/.vercelignore"
+      - "backend/.python-version"
+      - "backend/.env.example"
+      - "backend/README.md"
       - "backend/index_rag.py"
       - "backend/migrations/**"
       - "backend/tests/**"
@@ -56,6 +62,10 @@ jobs:
 
       - name: Install only RAG test dependencies
         run: python -m pip install --disable-pip-version-check -r backend/requirements-rag-ci.txt
+
+      - name: Check Vercel entrypoint and promotion script syntax
+        working-directory: backend
+        run: python -m py_compile app.py promote_local_rag_to_hosted.py
 
       - name: Run runtime and migration contract tests
         working-directory: backend

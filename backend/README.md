@@ -43,7 +43,7 @@ The database connection switches to the `service_role` role before accessing the
 
 The RAG runtime requires `migrations/005_rag_foundation.sql` to have been applied to the target database. The migration creates a private `ai` schema and a service-role-only `public.rag_hybrid_search` RPC.
 
-**The migration is merged into `main` but has not been applied to TICRivalmap production.** Apply it only to an isolated development database and complete the PostgreSQL/pgvector integration checks. Do not add `ai` to the Supabase Data API exposed schemas.
+**The migration is merged into `main` but has not been applied to TICRivalmap production.** The current local corpus is not visible to a deployed API. Before enabling hosted chat, apply this additive migration to the existing TICRivalmap project after reviewing the production change. It creates only the private `ai` schema, RAG tables/indexes and the backend-only retrieval function; it does not rewrite the canonical intelligence tables. Do not add `ai` to the Supabase Data API exposed schemas.
 
 ## Local development database (no Supabase compute charge)
 
@@ -157,3 +157,47 @@ python -m pytest tests/test_rag_runtime.py tests/test_rag_migration_contract.py 
 ```
 
 The CI workflow runs these tests against a disposable PostgreSQL/pgvector service and without contacting OpenAI or the hosted TICRivalmap database. A successful test run does not mean the migration has been applied to the user's hosted database or that an end-to-end chat is live.
+
+## Deploy Executive Copilot to Vercel
+
+The Next.js frontend and FastAPI backend are separate Vercel projects linked to this repository. Deploy the backend project with **Root Directory = `backend`**. The ASGI entrypoint is `backend/app.py`, which exports the existing `api.app:app` application. Python is pinned to 3.12. Vercel's Python runtime supports FastAPI and recognizes an exported `app` instance; see the [FastAPI on Vercel guide](https://vercel.com/docs/frameworks/backend/fastapi) and [Python runtime documentation](https://vercel.com/docs/functions/runtimes/python).
+
+Configure the following **server-only** environment variables in the backend Vercel project:
+
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` for the existing TICRivalmap project.
+- `SUPABASE_DB_URL` for the hosted TICRivalmap PostgreSQL **Session Pooler** connection (session mode, port 5432). The runtime uses `SET ROLE service_role`; do not use transaction-mode pooling.
+- `OPENAI_API_KEY` and `OPENAI_CHAT_MODEL` (for example, `gpt-6-luna`, only when enabled for the API project).
+- `OPENAI_EMBEDDING_MODEL=text-embedding-3-small`.
+- `RIVALMAP_FRONTEND_ORIGINS=https://demo.rivalmap.ai`.
+
+Do not add any Supabase service-role/database credential or OpenAI key to the frontend project. On the Vercel `demo` frontend project, add only the public API base URL:
+
+```dotenv
+NEXT_PUBLIC_RIVALMAP_AI_API_URL=https://<your-backend-project>.vercel.app
+```
+
+The existing browser helper obtains the signed-in Supabase user's access token and sends it as `Authorization: Bearer <token>` to `/ai/chat`. FastAPI validates the token and verifies organization membership before retrieval. The OpenAI key stays inside the backend.
+
+After deployment, check `GET /health` and `/docs` on the backend URL. Then open `https://demo.rivalmap.ai`, sign in, and send a question in Executive Copilot. A successful frontend build alone does not verify a live chat; the hosted migration and corpus promotion below are also prerequisites.
+
+### Move the current local corpus to hosted TICRivalmap without re-embedding
+
+The current 14,249 RAG documents and 14,251 already-embedded chunks are in the local Docker database. A deployed Vercel API cannot connect to the developer laptop's `127.0.0.1:54329`. Do not re-index or call the embedding worker again for this corpus.
+
+The hosted TICRivalmap database must first have `005_rag_foundation.sql` applied. Before doing that, check the current database size and plan headroom. The Free plan database quota is 500 MB; the promotion script enforces a conservative 450 MB projected-size ceiling and refuses to mix into an already-populated target workspace.
+
+For the one-time promotion, keep local `SUPABASE_DB_URL` pointed at Docker and set `RAG_TARGET_DB_URL` to the hosted Session Pooler URL. Run a read-only size/count preflight:
+
+```powershell
+python promote_local_rag_to_hosted.py
+```
+
+Review `projected_target_database_mb`, `ready_to_promote`, and `blocker`. If the script reports the target schema is missing, apply `migrations/005_rag_foundation.sql` to the existing TICRivalmap project using the Supabase migration workflow, then rerun the preflight. Only after reviewing the projected size and explicitly approving the hosted copy, run:
+
+```powershell
+python promote_local_rag_to_hosted.py --apply
+```
+
+This copies the existing document projections, pillar links, stored vectors and completed job history. It does not call OpenAI, re-embed chunks, or write to canonical public intelligence source tables. Keep both database URLs out of Git and chat. Once promotion is verified, set the backend Vercel `SUPABASE_DB_URL` to the same hosted Session Pooler URL. The one-time `RAG_TARGET_DB_URL` is not required by the running API.
+
+No new Supabase project or hosted development branch is required for this approach.
