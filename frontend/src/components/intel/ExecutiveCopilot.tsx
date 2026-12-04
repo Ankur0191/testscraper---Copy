@@ -383,7 +383,7 @@ export default function ExecutiveCopilot({
                 <label htmlFor="rivalmap-ai-inline-question" className="sr-only">Ask RivalMap AI a follow-up question</label>
                 <div className="flex items-center gap-2">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-300/30 bg-slate-800 text-violet-100"><Sparkles className="h-4 w-4" /></span>
-                  <input id="rivalmap-ai-inline-question" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about a competitor, market, service line, hiring trend or risk…" className="min-w-0 flex-1 bg-transparent px-1.5 py-2.5 text-[13px] font-medium text-white outline-none placeholder:text-slate-400" />
+                  <input id="rivalmap-ai-inline-question" name="rivalmap-ai-chat-query" type="text" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-form-type="other" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about a competitor, market, service line, hiring trend or risk…" className="min-w-0 flex-1 bg-transparent px-1.5 py-2.5 text-[13px] font-medium text-white outline-none placeholder:text-slate-400" />
                   <button type="submit" aria-label="Send message to RivalMap AI" disabled={!question.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-violet-300/40 bg-slate-700 text-white transition hover:border-violet-200/80 hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-4 w-4" /></button>
                 </div>
               </form>
@@ -523,6 +523,13 @@ export default function ExecutiveCopilot({
                     <div className="flex items-center gap-2">
                       <input
                         id="rivalmap-ai-fullscreen-question"
+                        name="rivalmap-ai-fullscreen-query"
+                        type="text"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        data-form-type="other"
                         autoFocus
                         value={question}
                         onChange={(event) => setQuestion(event.target.value)}
