@@ -1,11 +1,10 @@
 """Static contract checks for the additive RivalMap RAG foundation migration.
 
 These checks do not replace applying the migration to a disposable PostgreSQL
-instance. They guard the security and tenant-scoping invariants while the
-migration is staged for local database validation.
+instance. They guard security and tenant-scoping invariants while the migration
+is staged for database validation.
 """
 from pathlib import Path
-import re
 
 MIGRATION = (
     Path(__file__).resolve().parents[1]
@@ -18,9 +17,11 @@ SQL_LOWER = SQL.lower()
 
 def test_migration_is_transactional_and_additive():
     assert SQL_LOWER.lstrip().startswith("--")
-    assert re.search(r"\bbegin\s*;", SQL_LOWER)
-    assert re.search(r"\bcommit\s*;\s*$", SQL_LOWER)
-    assert not re.search(r"\b(drop\s+table|truncate\s+table|delete\s+from\s+public\.)\b", SQL_LOWER)
+    assert "begin;" in SQL_LOWER
+    assert SQL_LOWER.rstrip().endswith("commit;")
+    assert "drop table" not in SQL_LOWER
+    assert "truncate table" not in SQL_LOWER
+    assert "delete from public." not in SQL_LOWER
 
 
 def test_private_schema_and_service_role_only_grants():
@@ -58,13 +59,15 @@ def test_all_tic_pillars_are_supported():
         "technology-intelligence",
         "market-competitive",
     }
-    section = SQL_LOWER.split("create table if not exists ai.document_pillars", 1)[1].split(");", 1)[0]
+    section = SQL_LOWER.split(
+        "create table if not exists ai.document_pillars", 1
+    )[1].split(");", 1)[0]
     for slug in pillar_slugs:
         assert f"'{slug}'" in section
 
 
 def test_every_ai_table_has_rls_and_tenant_columns():
-    for table in (
+    tables = (
         "rag_documents",
         "document_pillars",
         "rag_chunks",
@@ -72,10 +75,42 @@ def test_every_ai_table_has_rls_and_tenant_columns():
         "conversations",
         "messages",
         "message_citations",
-    ):
+    )
+    for table in tables:
         assert f"alter table ai.{table} enable row level security" in SQL_LOWER
-    for table in ("rag_documents", "rag_chunks", "embedding_jobs", "conversations", "messages", "message_citations"):
-        function_definition = SQL.split(
+        start = SQL_LOWER.index(f"create table if not exists ai.{table}")
+        end = SQL_LOWER.index("\\n);", start)
+        definition = SQL_LOWER[start:end]
+        assert "organization_id" in definition, f"Missing tenant key: {table}"
+
+
+def test_composite_citation_fks_preserve_tenant_id():
+    assert "on delete set null (chunk_id)" in SQL_LOWER
+    assert "on delete set null (document_id)" in SQL_LOWER
+    assert "message_citations_chunk_tenant_fk" in SQL_LOWER
+    assert "message_citations_document_tenant_fk" in SQL_LOWER
+
+
+def test_hybrid_search_filters_by_tenant_before_ranking():
+    function_definition = SQL_LOWER.split(
+        "create or replace function public.rag_hybrid_search", 1
+    )[1]
+    eligible_cte = function_definition.split("semantic_ranked as", 1)[0]
+    assert "where c.organization_id = p_organization_id" in eligible_cte
+    assert "d.is_active = true" in eligible_cte
+    assert "p_pillar_slugs" in eligible_cte
+    assert "p_competitor_ids" in eligible_cte
+
+
+def test_migration_and_hybrid_sql_parse_with_postgres_parser():
+    from pglast import parse_sql
+
+    # Parse the complete DDL migration with PostgreSQL's SQL grammar.
+    parse_sql(SQL)
+
+    # Extract and parse the SQL-language RPC body separately because its text
+    # is stored as a dollar-quoted string inside CREATE FUNCTION.
+    function_definition = SQL.split(
         "CREATE OR REPLACE FUNCTION public.rag_hybrid_search", 1
     )[1]
     function_body = function_definition.split("AS $function$", 1)[1].split(
