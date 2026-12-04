@@ -482,6 +482,8 @@ CREATE POLICY citations_select_own_conversation
 -- tables to anon/authenticated clients. service_role is only used server-side.
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA ai FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ai TO service_role;
+REVOKE ALL ON FUNCTION ai.touch_updated_at() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION ai.bump_conversation_activity() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION ai.touch_updated_at() TO service_role;
 GRANT EXECUTE ON FUNCTION ai.bump_conversation_activity() TO service_role;
 
