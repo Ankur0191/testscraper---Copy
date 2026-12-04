@@ -20,8 +20,10 @@ import {
 } from "lucide-react";
 import type { IntelligenceSignal } from "@/lib/types";
 import { normalizeSearchText } from "@/lib/intelligence/normalization";
+import { sendRivalMapChat, type RivalMapCitation } from "@/lib/ai/rivalmap-ai";
 
 type CompetitorEntry = {
+  id: string;
   slug: string;
   name: string;
   signalCount: number;
@@ -34,7 +36,8 @@ type CountEntry = [string, number];
 type CopilotReply = {
   heading: string;
   summary: string;
-  evidence: IntelligenceSignal[];
+  evidence: RivalMapCitation[];
+  mode: "evidence" | "general" | "mixed";
   note?: string;
 };
 
@@ -54,121 +57,6 @@ type Props = {
   onOpenExplorer: () => void;
 };
 
-function makeReply(
-  prompt: string,
-  intelligence: IntelligenceSignal[],
-  recentSignals: IntelligenceSignal[],
-  themeCounts: CountEntry[],
-  competitorRows: CompetitorEntry[],
-  geographyCounts: CountEntry[],
-): CopilotReply {
-  const query = normalizeSearchText(prompt);
-  const category = themeCounts[0];
-  const competitor = competitorRows[0];
-  const geography = geographyCounts[0];
-  const signalText = (item: IntelligenceSignal) =>
-    normalizeSearchText([item.type, item.category, item.pillar, item.title, item.summary, item.businessLine].filter(Boolean).join(" "));
-
-  if (/compare|versus|\\bvs\\b/.test(query)) {
-    const requested = competitorRows.filter((item) => query.includes(normalizeSearchText(item.name)));
-    const compared = [...requested, ...competitorRows.filter((item) => !requested.some((requestedItem) => requestedItem.slug === item.slug))].slice(0, 2);
-    const evidence = intelligence
-      .filter((item) => compared.some((entry) => entry.slug === item.company.slug))
-      .slice(0, 3);
-    return {
-      heading: "Competitor activity comparison",
-      summary: compared.length
-        ? compared.map((item) => item.name + ": " + item.signalCount.toLocaleString() + " matching signals in this view; period change " + (item.growthLabel || "not available") + ".").join(" ")
-        : "No tracked competitor rows are available in the current dashboard view.",
-      evidence,
-      note: "Signal volume compares observed records only. It does not represent market share or overall competitive performance.",
-    };
-  }
-
-  if (/hiring|workforce|talent|jobs|roles|headcount|employees/.test(query)) {
-    const evidence = recentSignals
-      .filter((item) => /hiring|workforce|talent|job|role|headcount|employee|career|recruit/.test(signalText(item)))
-      .slice(0, 3);
-    const workforceCategory = themeCounts.find(([name]) => /hiring|workforce|talent|job/i.test(name));
-    return {
-      heading: "Workforce and hiring signals",
-      summary: evidence.length
-        ? "Found " + evidence.length + " recent records describing hiring, roles or workforce activity in the current view. " +
-          (workforceCategory ? workforceCategory[0] + " accounts for " + workforceCategory[1].toLocaleString() + " records across the loaded intelligence. " : "") +
-          (geography ? geography[0] + " has the highest recorded geography volume." : "")
-        : "No recent records in the current feed matched the hiring and workforce terms. This reflects the loaded records, not the full hiring activity of every competitor.",
-      evidence,
-      note: "Hiring signals are derived from tracked records and job-source metadata.",
-    };
-  }
-
-  if (/risk|threat|regulat|compliance|pricing|exposure/.test(query)) {
-    const evidence = recentSignals.filter((item) =>
-      /risk|threat|regulat|compliance|pricing|lawsuit|penalty|investigation/.test(signalText(item))
-    ).slice(0, 3);
-    return {
-      heading: "Risk and regulatory watch",
-      summary: evidence.length
-        ? "Found " + evidence.length + " recent records tagged or described with risk, regulatory, compliance or pricing language in the current feed. These are evidence candidates for review, not an AI risk score."
-        : "No recent records in the current feed matched the risk, regulatory, compliance or pricing watch terms. This does not mean the market is risk-free.",
-      evidence,
-      note: "Classification is keyword-led and should be reviewed by an analyst.",
-    };
-  }
-
-  if (/trend|emerg|market|geograph|region|where/.test(query)) {
-    const evidence = recentSignals.slice(0, 3);
-    return {
-      heading: "Observed market patterns",
-      summary: [
-        category ? category[0] + " is the largest signal category with " + category[1].toLocaleString() + " records (" + (intelligence.length ? Math.round(category[1] / intelligence.length * 100) : 0) + "% of this view)." : "No signal category is available in this view.",
-        geography ? geography[0] + " has the highest recorded geography volume with " + geography[1].toLocaleString() + " signals." : "Geographic activity is not mapped in the current records.",
-      ].join(" "),
-      evidence,
-      note: "These are observed concentrations in ingested records, not a forecast of future market growth.",
-    };
-  }
-
-  const matchedCompetitor = competitorRows.find((item) =>
-    query.includes(normalizeSearchText(item.name))
-  );
-  if (matchedCompetitor) {
-    const evidence = intelligence
-      .filter((item) => item.company.slug === matchedCompetitor.slug)
-      .slice(0, 3);
-    return {
-      heading: matchedCompetitor.name + " · competitive snapshot",
-      summary: matchedCompetitor.name + " has " + matchedCompetitor.signalCount.toLocaleString() + " matching signals in the current view. The activity comparison is " + (matchedCompetitor.growthLabel || "not available") + " against the previous period. Review the linked records before drawing a conclusion.",
-      evidence,
-      note: "Signal volume measures observed activity, not market share or competitive performance.",
-    };
-  }
-
-  if (/move|brief|summari|what changed|competitor/.test(query)) {
-    return {
-      heading: "Key movements in this view",
-      summary: recentSignals.length
-        ? "The latest feed contains " + recentSignals.length.toLocaleString() + " source-published records. " +
-          (competitor ? competitor.name + " is the most active tracked competitor with " + competitor.signalCount.toLocaleString() + " matching signals. " : "") +
-          (category ? category[0] + " is the largest represented category." : "")
-        : "There are no recent source-published developments in the active feed. Broaden the date range or review the full signal set.",
-      evidence: recentSignals.slice(0, 3),
-      note: "Summary is assembled from current records and source metadata.",
-    };
-  }
-
-  return {
-    heading: "Your intelligence snapshot",
-    summary: [
-      "The current view contains " + intelligence.length.toLocaleString() + " matching records across " + themeCounts.length.toLocaleString() + " signal categories.",
-      competitor ? competitor.name + " is the most active tracked competitor in this view." : "",
-      geography ? geography[0] + " leads recorded geography volume." : "",
-    ].filter(Boolean).join(" "),
-    evidence: recentSignals.slice(0, 3),
-    note: "Ask about a tracked competitor, market trend, recent movement, hiring signal or risk.",
-  };
-}
-
 function formatSignalDate(value: string): string {
   if (!value) return "Date unavailable";
   const parsed = new Date(value);
@@ -185,15 +73,12 @@ export default function ExecutiveCopilot({
   onSelectCompetitor,
   onOpenExplorer,
 }: Props) {
-  const starterPrompt = "What are the most important competitor moves in the current view?";
   const [question, setQuestion] = useState("");
-  const [conversation, setConversation] = useState<ChatTurn[]>(() => [{
-    id: "starter",
-    question: starterPrompt,
-    reply: makeReply(starterPrompt, intelligence, recentSignals, themeCounts, competitorRows, geographyCounts),
-  }]);
+  const [conversation, setConversation] = useState<ChatTurn[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [activePrompt, setActivePrompt] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
   const quickPrompts = [
@@ -202,31 +87,87 @@ export default function ExecutiveCopilot({
     { label: "Review risk signals", fullLabel: "Highlight risks and regulatory issues", icon: ShieldAlert },
   ];
 
-  const runPrompt = (prompt: string) => {
-    const nextReply = makeReply(prompt, intelligence, recentSignals, themeCounts, competitorRows, geographyCounts);
-    setActivePrompt(prompt);
+  const runPrompt = async (prompt: string) => {
+    const cleanPrompt = prompt.trim();
+    if (!cleanPrompt || isSending) return;
+
+    const turnId = String(Date.now());
+    const query = normalizeSearchText(cleanPrompt);
+    const selectedCompetitorIds = competitorRows
+      .filter((entry) => entry.id && query.includes(normalizeSearchText(entry.name)))
+      .map((entry) => entry.id);
+
+    setActivePrompt(cleanPrompt);
+    setQuestion("");
+    setIsSending(true);
     setConversation((current) => [
       ...current,
-      { id: String(Date.now()) + "-" + current.length, question: prompt, reply: nextReply },
+      {
+        id: turnId,
+        question: cleanPrompt,
+        reply: {
+          heading: "Searching RivalMap intelligence",
+          summary: "Retrieving workspace evidence across the 12 intelligence pillars and preparing the analysis.",
+          evidence: [],
+          mode: "general",
+        },
+      },
     ].slice(-6));
-    setQuestion("");
+
+    try {
+      const result = await sendRivalMapChat({
+        message: cleanPrompt,
+        conversation_id: conversationId,
+        competitor_ids: selectedCompetitorIds,
+      });
+      setConversationId(result.conversation_id);
+      const reply: CopilotReply = {
+        heading: result.answer_mode === "general"
+          ? "General context"
+          : result.answer_mode === "mixed"
+            ? "RivalMap evidence and general context"
+            : "RivalMap intelligence analysis",
+        summary: result.answer,
+        evidence: result.citations || [],
+        mode: result.answer_mode,
+        note: result.answer_mode === "general"
+          ? "No supporting RivalMap passages were retrieved. Competitor-specific facts are not inferred from missing records."
+          : "Source cards below preserve the retrieved record, pillar, and citation reference.",
+      };
+      setConversation((current) => current.map((turn) =>
+        turn.id === turnId ? { ...turn, reply } : turn
+      ));
+    } catch (error) {
+      const reply: CopilotReply = {
+        heading: "RivalMap AI could not complete this request",
+        summary: error instanceof Error ? error.message : "An unexpected error occurred while contacting RivalMap AI.",
+        evidence: [],
+        mode: "general",
+        note: "No placeholder or locally generated competitor answer was substituted.",
+      };
+      setConversation((current) => current.map((turn) =>
+        turn.id === turnId ? { ...turn, reply } : turn
+      ));
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const submitQuestion = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!question.trim()) return;
-    runPrompt(question.trim());
+    if (!question.trim() || isSending) return;
+    void runPrompt(question.trim());
   };
 
   const visibleTurns = conversation.slice(-3);
-  const visibleReply = conversation[conversation.length - 1]?.reply || makeReply(
-    starterPrompt,
-    intelligence,
-    recentSignals,
-    themeCounts,
-    competitorRows,
-    geographyCounts,
-  );
+  const emptyReply: CopilotReply = {
+    heading: "Your intelligence briefing starts here",
+    summary: "Ask about a tracked competitor, a market shift, financial performance, M&A activity, governance, hiring, technology, commercial opportunities, or emerging risks. RivalMap AI will search the indexed workspace and cite the records it uses.",
+    evidence: [],
+    mode: "general",
+    note: "The assistant searches the workspace corpus. General industry context is clearly separated when RivalMap evidence is unavailable.",
+  };
+  const visibleReply = conversation[conversation.length - 1]?.reply || emptyReply;
 
   useEffect(() => {
     if (expanded) return;
@@ -257,31 +198,46 @@ export default function ExecutiveCopilot({
     };
   }, [expanded]);
 
-  const evidenceButton = (signal: IntelligenceSignal, compact = false) => (
-    <button
-      key={signal.id}
-      type="button"
-      onClick={() => {
-        setExpanded(false);
-        onSelectCompetitor(signal.company.name);
-        onOpenExplorer();
-      }}
-      className={`group flex w-full items-start gap-3 rounded-xl border border-white/10 bg-white/[0.045] text-left transition hover:border-violet-300/30 hover:bg-white/[0.09] ${compact ? "px-3 py-2" : "px-3.5 py-3"}`}
-    >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-300/15 text-[11px] font-black text-violet-100">{signal.company.name.slice(0, 1)}</span>
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="text-[10px] font-extrabold text-white/95">{signal.company.name}</span>
-          <span className="text-[8px] text-violet-200/60">{signal.source?.name || "Source not specified"}</span>
-        </span>
-        <span className={`mt-1 block leading-relaxed text-violet-100/75 ${compact ? "line-clamp-1 text-[8px]" : "text-[10px]"}`}>{signal.title}</span>
-        {!compact && (signal.whyItMatters || signal.implication || signal.summary) && (
-          <span className="mt-1.5 block text-[9px] leading-relaxed text-violet-100/55">{signal.whyItMatters || signal.implication || signal.summary}</span>
+  const evidenceButton = (citation: RivalMapCitation, compact = false) => {
+    const competitor = competitorRows.find((item) => item.id === citation.competitor_id);
+    return (
+      <div
+        key={citation.citation + "-" + (citation.source_record_id || citation.source_table || "source")}
+        className={`group flex w-full items-start gap-3 rounded-xl border border-white/10 bg-white/[0.045] text-left transition hover:border-violet-300/30 hover:bg-white/[0.09] ${compact ? "px-3 py-2" : "px-3.5 py-3"}`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            if (competitor) onSelectCompetitor(competitor.name);
+            onOpenExplorer();
+          }}
+          className="flex min-w-0 flex-1 items-start gap-3 text-left"
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-300/15 text-[10px] font-black text-violet-100">{citation.citation}</span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-extrabold text-white/95">{citation.source_name || citation.source_table || "RivalMap source"}</span>
+              <span className="text-[8px] text-violet-200/60">{citation.published_at ? formatSignalDate(citation.published_at) : "Date not verified"}</span>
+            </span>
+            <span className={`mt-1 block leading-relaxed text-violet-100/90 ${compact ? "line-clamp-1 text-[9px]" : "text-[11px]"}`}>{citation.title || "Untitled source record"}</span>
+            {!compact && <span className="mt-1.5 block text-[9px] leading-relaxed text-violet-100/60">{citation.excerpt}</span>}
+            <span className="mt-1.5 block text-[8px] font-semibold text-violet-200/55">{(citation.pillar_slugs || []).slice(0, 3).join(" · ") || "Pillar not assigned"}</span>
+          </span>
+        </button>
+        {citation.url && (
+          <a
+            href={citation.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open source for ${citation.title || "RivalMap evidence"}`}
+            className="mt-1 shrink-0 text-violet-200/55 transition hover:text-violet-100"
+          >
+            <ExternalLink className="h-4 w-4" />
+          </a>
         )}
-      </span>
-      <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-violet-200/45 transition group-hover:translate-x-0.5 group-hover:text-violet-100" />
-    </button>
-  );
+      </div>
+    );
+  };
 
   return (
     <>
@@ -296,14 +252,14 @@ export default function ExecutiveCopilot({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 id="rivalmap-ai-inline-title" className="font-display text-[17px] font-bold tracking-tight text-white sm:text-[18px]">RivalMap AI</h2>
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/35 bg-transparent px-2.5 py-1 text-[9px] font-bold tracking-wide text-emerald-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Evidence mode</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/35 bg-transparent px-2.5 py-1 text-[9px] font-bold tracking-wide text-emerald-200"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Executive Copilot</span>
               </div>
               <p className="mt-1 text-[11px] font-medium text-slate-300">Your intelligence analyst for Bureau Veritas</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="hidden rounded-full border border-slate-500/60 bg-slate-800/45 px-3 py-2 text-[10px] font-semibold text-slate-200 sm:inline-flex">Bureau Veritas workspace</span>
-            <span className="hidden rounded-full border border-slate-500/60 bg-slate-800/45 px-3 py-2 text-[10px] font-semibold text-slate-200 md:inline-flex">Current dashboard context</span>
+            <span className="hidden rounded-full border border-slate-500/60 bg-slate-800/45 px-3 py-2 text-[10px] font-semibold text-slate-200 md:inline-flex">12 intelligence pillars</span>
             <button type="button" onClick={() => setExpanded(true)} aria-haspopup="dialog" className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-violet-300/45 bg-slate-800/65 px-3.5 py-2 text-[11px] font-semibold text-white transition hover:border-violet-200/80 hover:bg-slate-700/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300">
               Open full AI workspace <Maximize2 className="h-4 w-4" />
             </button>
@@ -317,10 +273,10 @@ export default function ExecutiveCopilot({
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-300/25 bg-slate-800/90 text-cyan-200"><MessageSquare className="h-4 w-4" /></span>
                 <div>
                   <h3 className="text-[13px] font-semibold text-white">Ask RivalMap AI</h3>
-                  <p className="mt-0.5 text-[10px] font-medium text-slate-300">Ask naturally. Answers are grounded in tracked evidence.</p>
+                  <p className="mt-0.5 text-[10px] font-medium text-slate-300">Ask naturally across all 12 intelligence pillars.</p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-transparent px-2.5 py-1.5 text-[9px] font-semibold text-emerald-200"><CheckCircle2 className="h-3.5 w-3.5" /> Dashboard context loaded</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-transparent px-2.5 py-1.5 text-[9px] font-semibold text-emerald-200"><CheckCircle2 className="h-3.5 w-3.5" /> Workspace-scoped retrieval</span>
             </div>
 
             <div ref={chatScrollRef} className="max-h-[470px] min-h-[330px] flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-5 lg:px-6" aria-live="polite" aria-relevant="additions">
@@ -338,27 +294,21 @@ export default function ExecutiveCopilot({
                     <div className="min-w-0 flex-1">
                       <div className="mb-2 flex flex-wrap items-center gap-2">
                         <span className="text-[12px] font-bold tracking-tight text-white">RivalMap AI</span>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/30 px-2.5 py-1 text-[9px] font-semibold text-emerald-200"><CheckCircle2 className="h-3 w-3" /> Evidence-backed</span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/30 px-2.5 py-1 text-[9px] font-semibold text-emerald-200"><CheckCircle2 className="h-3 w-3" />{turn.reply.mode === "general" ? "General context" : turn.reply.mode === "mixed" ? "Evidence + context" : "Evidence-backed"}</span>
                       </div>
                       <h4 className="text-[15px] font-semibold leading-snug tracking-tight text-white sm:text-[16px]">{turn.reply.heading}</h4>
                       <p className="mt-2.5 max-w-[78ch] text-[13px] font-normal leading-[1.8] text-slate-200">{turn.reply.summary}</p>
 
                       {turn.reply.evidence.length > 0 ? (
                         <div className="mt-4 grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
-                          {turn.reply.evidence.slice(0, 3).map((signal, index) => (
-                            <button key={signal.id} type="button" onClick={() => { onSelectCompetitor(signal.company.name); onOpenExplorer(); }} className="group flex min-w-0 items-start gap-2.5 rounded-xl border border-slate-500/65 border-l-[3px] border-l-cyan-300/60 bg-[#202d3e] p-3 text-left transition hover:border-cyan-200/80 hover:bg-[#26364a]">
-                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-violet-300/30 bg-slate-800 text-[10px] font-bold text-violet-100">{String(index + 1).padStart(2, "0")}</span>
-                              <span className="min-w-0 flex-1">
-                                <span className="block line-clamp-2 text-[12px] font-semibold leading-snug text-white">{signal.title}</span>
-                                <span className="mt-1.5 block line-clamp-3 text-[10px] font-medium leading-[1.6] text-slate-300">{signal.summary}</span>
-                                <span className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[9px] font-semibold text-slate-300">{signal.source?.name || "Source not specified"} <span className="text-slate-500">·</span> {formatSignalDate(signal.date)}</span>
-                              </span>
-                              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-cyan-200" />
-                            </button>
-                          ))}
+                          {turn.reply.evidence.slice(0, 3).map((citation) => evidenceButton(citation))}
                         </div>
                       ) : (
-                        <div className="mt-4 rounded-xl border border-dashed border-slate-500/70 bg-slate-800/35 px-4 py-4 text-[12px] font-medium leading-relaxed text-slate-300">No matching source records were found in the current view. Try broadening the dashboard filters or asking about another topic.</div>
+                        <div className="mt-4 rounded-xl border border-dashed border-slate-500/70 bg-slate-800/35 px-4 py-4 text-[12px] font-medium leading-relaxed text-slate-300">
+                          {turn.reply.mode === "general"
+                            ? "No matching RivalMap evidence is attached to this response. The assistant will not invent competitor-specific developments."
+                            : "Retrieval did not return a source passage for this response."}
+                        </div>
                       )}
 
                       {turn.reply.note && <p className="mt-3 max-w-[82ch] border-l-2 border-amber-300/50 pl-3 text-[10px] font-medium leading-relaxed text-slate-300">{turn.reply.note}</p>}
@@ -373,7 +323,7 @@ export default function ExecutiveCopilot({
               <div className="mb-2.5 flex flex-wrap items-center gap-2">
                 <span className="mr-1 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-300">Suggested follow-ups</span>
                 {quickPrompts.map(({ label, fullLabel }) => (
-                  <button key={label} type="button" onClick={() => runPrompt(fullLabel)} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition " + (activePrompt === fullLabel ? "border-violet-300/70 bg-slate-800 text-white" : "border-slate-500/70 bg-slate-800/45 text-slate-200 hover:border-cyan-200/70 hover:text-white")}>
+                  <button key={label} type="button" onClick={() => void runPrompt(fullLabel)} disabled={isSending} className={"rounded-full border px-3 py-1.5 text-[10px] font-semibold transition " + (activePrompt === fullLabel ? "border-violet-300/70 bg-slate-800 text-white" : "border-slate-500/70 bg-slate-800/45 text-slate-200 hover:border-cyan-200/70 hover:text-white")}>
                     {label}
                   </button>
                 ))}
@@ -383,11 +333,11 @@ export default function ExecutiveCopilot({
                 <label htmlFor="rivalmap-ai-inline-question" className="sr-only">Ask RivalMap AI a follow-up question</label>
                 <div className="flex items-center gap-2">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-300/30 bg-slate-800 text-violet-100"><Sparkles className="h-4 w-4" /></span>
-                  <input id="rivalmap-ai-inline-question" name="rivalmap-ai-chat-query" type="text" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-form-type="other" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about a competitor, market, service line, hiring trend or risk…" className="min-w-0 flex-1 bg-transparent px-1.5 py-2.5 text-[13px] font-medium text-white outline-none placeholder:text-slate-400" />
-                  <button type="submit" aria-label="Send message to RivalMap AI" disabled={!question.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-violet-300/40 bg-slate-700 text-white transition hover:border-violet-200/80 hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-4 w-4" /></button>
+                  <input id="rivalmap-ai-inline-question" name="rivalmap-ai-chat-query" type="text" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} data-form-type="other" value={question} disabled={isSending} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about a competitor, market, service line, hiring trend or risk…" className="min-w-0 flex-1 bg-transparent px-1.5 py-2.5 text-[13px] font-medium text-white outline-none placeholder:text-slate-400" />
+                  <button type="submit" aria-label="Send message to RivalMap AI" disabled={!question.trim() || isSending} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-violet-300/40 bg-slate-700 text-white transition hover:border-violet-200/80 hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-4 w-4" /></button>
                 </div>
               </form>
-              <p className="mt-2 text-[9px] font-medium text-slate-400">Press Enter to send · Select an evidence card to inspect its source records</p>
+              <p className="mt-2 text-[9px] font-medium text-slate-400">{isSending ? "RivalMap AI is searching and analysing evidence…" : "Press Enter to send · Citation cards retain the source record and original URL"}</p>
             </div>
           </section>
 
@@ -403,7 +353,7 @@ export default function ExecutiveCopilot({
             <div className="mt-4 border-t border-slate-600/60 pt-3.5">
               <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Workspace</p>
               <p className="mt-1.5 text-[13px] font-semibold text-white">Bureau Veritas</p>
-              <p className="mt-1 text-[10px] font-medium text-slate-300">Current dashboard view</p>
+              <p className="mt-1 text-[10px] font-medium text-slate-300">Current workspace · all 12 pillars</p>
             </div>
 
             <div className="mt-4 border-t border-slate-600/60 pt-3.5">
@@ -425,22 +375,13 @@ export default function ExecutiveCopilot({
                 <span className="text-[10px] font-semibold text-emerald-300">{visibleReply.evidence.length} linked</span>
               </div>
               <div className="mt-2.5 space-y-2.5">
-                {visibleReply.evidence.slice(0, 3).map((signal) => (
-                  <button key={signal.id} type="button" onClick={() => { onSelectCompetitor(signal.company.name); onOpenExplorer(); }} className="group w-full rounded-xl border border-slate-500/55 border-l-2 border-l-cyan-300/50 bg-[#202d3e] p-3 text-left transition hover:border-cyan-200/70 hover:bg-[#26364a]">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-semibold text-slate-100">{signal.source?.name || "Source not specified"}</span>
-                      <span className="text-[9px] font-semibold text-emerald-200">{formatSignalDate(signal.date)}</span>
-                    </span>
-                    <span className="mt-1.5 block line-clamp-2 text-[11px] font-medium leading-relaxed text-slate-200">{signal.title}</span>
-                    <span className="mt-2 flex items-center justify-between gap-2 text-[10px] font-medium text-slate-300"><span>{signal.company.name}</span><ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:text-cyan-200" /></span>
-                  </button>
-                ))}
+                {visibleReply.evidence.slice(0, 3).map((citation) => evidenceButton(citation, true))}
                 {visibleReply.evidence.length === 0 && <p className="rounded-xl border border-dashed border-slate-500/70 px-3 py-4 text-[11px] font-medium leading-relaxed text-slate-300">Evidence links will appear here when records match your question.</p>}
               </div>
             </div>
 
             <div className="mt-4 rounded-xl border border-amber-300/25 bg-transparent p-3">
-              <p className="text-[10px] font-medium leading-[1.65] text-slate-300">Evidence mode · Answers summarize matching records and source metadata. Generated analysis requires a connected model provider.</p>
+              <p className="text-[10px] font-medium leading-[1.65] text-slate-300">RivalMap AI retrieves workspace records, cites the source passages it uses, and labels general industry context separately. Missing evidence is never treated as proof that an event did not happen.</p>
             </div>
           </aside>
         </div>
@@ -483,7 +424,7 @@ export default function ExecutiveCopilot({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <span className="hidden rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[8px] font-extrabold uppercase tracking-[0.12em] text-emerald-200 sm:inline-flex">Workspace context loaded</span>
+                <span className="hidden rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[8px] font-extrabold uppercase tracking-[0.12em] text-emerald-200 sm:inline-flex">Workspace isolation enforced</span>
                 <button type="button" onClick={() => setExpanded(false)} aria-label="Close RivalMap AI" className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-violet-100 transition hover:bg-white/10"><X className="h-4 w-4" /></button>
               </div>
             </header>
@@ -532,11 +473,12 @@ export default function ExecutiveCopilot({
                         data-form-type="other"
                         autoFocus
                         value={question}
+                        disabled={isSending}
                         onChange={(event) => setQuestion(event.target.value)}
                         placeholder="Which competitor is moving fastest? What risks need attention?"
                         className="min-w-0 flex-1 bg-transparent px-2 py-3 text-[11px] text-white outline-none placeholder:text-violet-100/35 sm:text-[12px]"
                       />
-                      <button type="submit" disabled={!question.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-300 text-violet-950 transition hover:bg-violet-200 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+                      <button type="submit" disabled={!question.trim() || isSending} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-300 text-violet-950 transition hover:bg-violet-200 disabled:opacity-40"><Send className="h-4 w-4" /></button>
                     </div>
                   </form>
                 </div>
@@ -561,7 +503,7 @@ export default function ExecutiveCopilot({
                 </div>
 
                 <div className="mt-6 rounded-[16px] border border-white/10 bg-white/[0.045] p-3.5">
-                  <p className="text-[9px] font-black uppercase tracking-[0.14em] text-violet-300">Loaded context</p>
+                  <p className="text-[9px] font-black uppercase tracking-[0.14em] text-violet-300">Dashboard snapshot</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     {[
                       ["Signals", intelligence.length],
@@ -577,7 +519,7 @@ export default function ExecutiveCopilot({
                   </div>
                 </div>
                 <div className="mt-auto rounded-xl border border-amber-200/15 bg-amber-300/[0.06] p-3">
-                  <p className="text-[8px] leading-relaxed text-amber-100/75">Evidence mode only. Responses summarize matching records and metadata; a connected generative model is required for true conversational AI and synthesized recommendations.</p>
+                  <p className="text-[8px] leading-relaxed text-amber-100/75">Answers come from the authenticated RivalMap AI service. Source-backed claims carry citations; general context is identified separately.</p>
                 </div>
               </aside>
             </div>
