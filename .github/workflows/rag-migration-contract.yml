@@ -6,13 +6,13 @@ on:
       - ai/rag-phase1-foundation
     paths:
       - 'backend/migrations/005_rag_foundation.sql'
-      - 'backend/tests/test_rag_migration_contract.py'
+      - 'backend/tests/**'
       - '.github/workflows/rag-migration-contract.yml'
   pull_request:
     branches: [main]
     paths:
       - 'backend/migrations/**'
-      - 'backend/tests/test_rag_migration_contract.py'
+      - 'backend/tests/**'
       - '.github/workflows/rag-migration-contract.yml'
 
 permissions:
@@ -33,5 +33,49 @@ jobs:
       - name: Install test runner
         run: python -m pip install --disable-pip-version-check pytest pglast
 
-      - name: Run RAG migration contract checks
+      - name: Run static contract and PostgreSQL grammar checks
         run: python -m pytest backend/tests/test_rag_migration_contract.py -q
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: rivalmap_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rivalmap_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rivalmap_test
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Bootstrap disposable Supabase-compatible database
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f backend/tests/fixtures/rag_supabase_bootstrap.sql
+
+      - name: Apply RAG foundation migration
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f backend/migrations/005_rag_foundation.sql
+
+      - name: Verify runtime retrieval and tenant isolation
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -f backend/tests/fixtures/rag_runtime_assertions.sql
