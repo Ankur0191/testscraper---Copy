@@ -165,7 +165,7 @@ export default function ExecutiveCopilot({
     summary: "Ask about a tracked competitor, a market shift, financial performance, M&A activity, governance, hiring, technology, commercial opportunities, or emerging risks. RivalMap AI will search the indexed workspace and cite the records it uses.",
     evidence: [],
     mode: "general",
-    note: "The assistant searches the workspace corpus. General industry context is clearly separated when RivalMap evidence is unavailable.",
+    note: "The dashboard currently shows " + recentSignals.length.toLocaleString() + " recent records; retrieval searches the full indexed workspace corpus. General industry context is separated when RivalMap evidence is unavailable.",
   };
   const visibleReply = conversation[conversation.length - 1]?.reply || emptyReply;
 
