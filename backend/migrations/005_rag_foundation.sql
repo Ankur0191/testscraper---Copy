@@ -516,6 +516,7 @@ CREATE OR REPLACE FUNCTION public.rag_hybrid_search(
 RETURNS TABLE (
   chunk_id uuid,
   document_id uuid,
+  competitor_id uuid,
   title text,
   chunk_content text,
   source_table text,
@@ -637,6 +638,7 @@ AS $function$
   SELECT
     e.chunk_id,
     e.document_id,
+    e.competitor_id,
     e.title,
     e.content AS chunk_content,
     e.source_table,
