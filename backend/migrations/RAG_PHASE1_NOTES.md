@@ -54,4 +54,4 @@ Run the migration in a local Supabase environment, then verify:
 3. the private `ai` schema is not Data API-exposed;
 4. the retrieval function is executable only by `service_role`;
 5. a user from one organization cannot search or read conversations from another;
-6. a source deletion sets only `message_citations.chunk_id` to NULL without changing its organization ID.
+6. source/chunk deletion preserves citation snapshots and only nulls `message_citations.document_id` / `chunk_id`, never the organization ID.
