@@ -71,6 +71,8 @@ def _normalise(value: str) -> str:
 
 
 def resolve_competitor_id(row: dict[str, Any], spec: SourceSpec, competitors: list[dict[str, Any]]) -> str | None:
+    if spec.table == "competitors" and row.get("id"):
+        return str(row["id"])
     direct = row.get("competitor_id")
     if direct:
         return str(direct)
