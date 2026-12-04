@@ -99,44 +99,69 @@ class RagIndexer:
             raise ValueError("organization_id is required")
         competitors = self._competitors(organization_id)
         allowed_ids = {str(c["id"]) for c in competitors if c.get("id")}
-        counts = {"fetched": 0, "indexed": 0, "unchanged": 0, "skipped": 0, "chunks_created": 0, "jobs_queued": 0}
+        counts = {
+            "fetched": 0,
+            "indexed": 0,
+            "unchanged": 0,
+            "skipped": 0,
+            "chunks_created": 0,
+            "jobs_queued": 0,
+            "row_errors": 0,
+        }
         per_table: dict[str, dict[str, Any]] = {}
 
-        for spec in SOURCES:
-            table_counts = {"fetched": 0, "indexed": 0, "unchanged": 0, "skipped": 0}
-            try:
-                rows = self._rows(spec, organization_id, competitors)
-                for row in rows:
-                    table_counts["fetched"] += 1
-                    counts["fetched"] += 1
-                    competitor_id = resolve_competitor_id(row, spec, competitors)
-                    if competitor_id and competitor_id not in allowed_ids:
-                        table_counts["skipped"] += 1
-                        counts["skipped"] += 1
-                        continue
-                    if spec.scope in ("competitor", "company_ref") and not competitor_id:
-                        table_counts["skipped"] += 1
-                        counts["skipped"] += 1
-                        continue
-                    document = build_document(row, spec, competitor_id)
-                    if not document:
-                        table_counts["skipped"] += 1
-                        counts["skipped"] += 1
-                        continue
-                    changed, chunk_count, job_queued = self._persist_document(organization_id, spec, document)
-                    if changed:
-                        table_counts["indexed"] += 1
-                        counts["indexed"] += 1
-                    else:
-                        table_counts["unchanged"] += 1
-                        counts["unchanged"] += 1
-                    counts["chunks_created"] += chunk_count
-                    counts["jobs_queued"] += int(job_queued)
-            except Exception as exc:
-                # A missing optional table or source-specific API issue must not
-                # stop indexing the other pillars. Report table errors explicitly.
-                table_counts["error"] = str(exc)[:500]  # type: ignore[typeddict-item]
-            per_table[spec.table] = table_counts
+        # Reuse one database session for the full indexing run. Each document is
+        # still its own transaction so a single bad source row cannot abort the
+        # rest of the workspace corpus.
+        with connect() as connection:
+            for spec in SOURCES:
+                table_counts: dict[str, Any] = {
+                    "fetched": 0,
+                    "indexed": 0,
+                    "unchanged": 0,
+                    "skipped": 0,
+                    "row_errors": 0,
+                }
+                try:
+                    for row in self._rows(spec, organization_id, competitors):
+                        table_counts["fetched"] += 1
+                        counts["fetched"] += 1
+                        try:
+                            competitor_id = resolve_competitor_id(row, spec, competitors)
+                            if competitor_id and competitor_id not in allowed_ids:
+                                table_counts["skipped"] += 1
+                                counts["skipped"] += 1
+                                continue
+                            if spec.scope in ("competitor", "company_ref") and not competitor_id:
+                                table_counts["skipped"] += 1
+                                counts["skipped"] += 1
+                                continue
+                            document = build_document(row, spec, competitor_id)
+                            if not document:
+                                table_counts["skipped"] += 1
+                                counts["skipped"] += 1
+                                continue
+                            changed, chunk_count, job_queued = self._persist_document(
+                                connection, organization_id, spec, document
+                            )
+                            if changed:
+                                table_counts["indexed"] += 1
+                                counts["indexed"] += 1
+                            else:
+                                table_counts["unchanged"] += 1
+                                counts["unchanged"] += 1
+                            counts["chunks_created"] += chunk_count
+                            counts["jobs_queued"] += int(job_queued)
+                        except Exception as row_exc:
+                            # Retain diagnostics without exposing source values.
+                            table_counts["row_errors"] += 1
+                            counts["row_errors"] += 1
+                            table_counts["last_row_error"] = str(row_exc)[:300]
+                except Exception as exc:
+                    # A missing optional table or API permission issue must not
+                    # stop other adapters from indexing the remaining pillars.
+                    table_counts["error"] = str(exc)[:500]
+                per_table[spec.table] = table_counts
 
         return {
             "organization_id": organization_id,
@@ -145,115 +170,120 @@ class RagIndexer:
             "tables": per_table,
         }
 
-    def _persist_document(self, organization_id: str, spec: SourceSpec, doc: dict[str, Any]) -> tuple[bool, int, bool]:
-        with connect() as connection:
-            with connection.transaction():
-                with connection.cursor() as cursor:
+    def _persist_document(
+        self,
+        connection,
+        organization_id: str,
+        spec: SourceSpec,
+        doc: dict[str, Any],
+    ) -> tuple[bool, int, bool]:
+        with connection.transaction():
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO ai.rag_documents (
+                        organization_id, competitor_id, source_schema, source_table,
+                        source_record_id, document_type, title, content, source_name,
+                        source_type, canonical_url, source_published_at,
+                        source_date_status, source_reliability, confidence, importance,
+                        content_hash, metadata, is_active, indexed_at
+                    )
+                    VALUES (
+                        %s, %s, 'public', %s, %s, %s, %s, %s, %s,
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, true, now()
+                    )
+                    ON CONFLICT (organization_id, source_schema, source_table, source_record_id)
+                    DO UPDATE SET
+                        competitor_id = EXCLUDED.competitor_id,
+                        document_type = EXCLUDED.document_type,
+                        title = EXCLUDED.title,
+                        content = EXCLUDED.content,
+                        source_name = EXCLUDED.source_name,
+                        source_type = EXCLUDED.source_type,
+                        canonical_url = EXCLUDED.canonical_url,
+                        source_published_at = EXCLUDED.source_published_at,
+                        source_date_status = EXCLUDED.source_date_status,
+                        source_reliability = EXCLUDED.source_reliability,
+                        confidence = EXCLUDED.confidence,
+                        importance = EXCLUDED.importance,
+                        content_hash = EXCLUDED.content_hash,
+                        metadata = EXCLUDED.metadata,
+                        is_active = true,
+                        indexed_at = now()
+                    WHERE ai.rag_documents.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                    RETURNING id
+                    """,
+                    (
+                        organization_id, doc["competitor_id"], spec.table,
+                        doc["source_record_id"], spec.table, doc["title"], doc["content"],
+                        doc["source_name"], doc["source_type"], doc["canonical_url"],
+                        _timestamp(doc["source_published_at"]), doc["source_date_status"],
+                        _normalised_score(doc["source_reliability"]), _normalised_score(doc["confidence"]),
+                        _number(doc["importance"]), doc["content_hash"], jsonb(doc["metadata"]),
+                    ),
+                )
+                saved = cursor.fetchone()
+                changed = saved is not None
+                if changed:
+                    document_id = saved["id"]
+                else:
                     cursor.execute(
                         """
-                        INSERT INTO ai.rag_documents (
-                            organization_id, competitor_id, source_schema, source_table,
-                            source_record_id, document_type, title, content, source_name,
-                            source_type, canonical_url, source_published_at,
-                            source_date_status, source_reliability, confidence, importance,
-                            content_hash, metadata, is_active, indexed_at
-                        )
-                        VALUES (
-                            %s, %s, 'public', %s, %s, %s, %s, %s, %s,
-                            %s, %s, %s, %s, %s, %s, %s, %s, %s, true, now()
-                        )
-                        ON CONFLICT (organization_id, source_schema, source_table, source_record_id)
-                        DO UPDATE SET
-                            competitor_id = EXCLUDED.competitor_id,
-                            document_type = EXCLUDED.document_type,
-                            title = EXCLUDED.title,
-                            content = EXCLUDED.content,
-                            source_name = EXCLUDED.source_name,
-                            source_type = EXCLUDED.source_type,
-                            canonical_url = EXCLUDED.canonical_url,
-                            source_published_at = EXCLUDED.source_published_at,
-                            source_date_status = EXCLUDED.source_date_status,
-                            source_reliability = EXCLUDED.source_reliability,
-                            confidence = EXCLUDED.confidence,
-                            importance = EXCLUDED.importance,
-                            content_hash = EXCLUDED.content_hash,
-                            metadata = EXCLUDED.metadata,
-                            is_active = true,
-                            indexed_at = now()
-                        WHERE ai.rag_documents.content_hash IS DISTINCT FROM EXCLUDED.content_hash
-                        RETURNING id
+                        SELECT id FROM ai.rag_documents
+                        WHERE organization_id = %s AND source_schema = 'public'
+                          AND source_table = %s AND source_record_id = %s
+                        """,
+                        (organization_id, spec.table, doc["source_record_id"]),
+                    )
+                    existing = cursor.fetchone()
+                    if not existing:
+                        raise RuntimeError("RAG document disappeared after its upsert.")
+                    document_id = existing["id"]
+
+                cursor.execute(
+                    "DELETE FROM ai.document_pillars WHERE organization_id = %s AND document_id = %s",
+                    (organization_id, document_id),
+                )
+                for pillar in doc["pillar_slugs"]:
+                    cursor.execute(
+                        """
+                        INSERT INTO ai.document_pillars (organization_id, document_id, pillar_slug, assigned_by, confidence)
+                        VALUES (%s, %s, %s, 'rule', 0.80)
+                        ON CONFLICT DO NOTHING
+                        """,
+                        (organization_id, document_id, pillar),
+                    )
+
+                if not changed:
+                    return False, 0, False
+
+                cursor.execute(
+                    "DELETE FROM ai.rag_chunks WHERE organization_id = %s AND document_id = %s",
+                    (organization_id, document_id),
+                )
+                chunks = split_chunks(doc["content"])
+                for index, chunk in enumerate(chunks):
+                    cursor.execute(
+                        """
+                        INSERT INTO ai.rag_chunks (
+                            organization_id, document_id, chunk_index, content, content_hash,
+                            embedding_model, metadata
+                        ) VALUES (%s, %s, %s, %s, %s, 'text-embedding-3-small', %s)
                         """,
                         (
-                            organization_id, doc["competitor_id"], spec.table,
-                            doc["source_record_id"], spec.table, doc["title"], doc["content"],
-                            doc["source_name"], doc["source_type"], doc["canonical_url"],
-                            _timestamp(doc["source_published_at"]), doc["source_date_status"],
-                            _normalised_score(doc["source_reliability"]), _normalised_score(doc["confidence"]),
-                            _number(doc["importance"]), doc["content_hash"], jsonb(doc["metadata"]),
+                            organization_id, document_id, index, chunk,
+                            __import__("hashlib").sha256(chunk.encode("utf-8")).hexdigest(),
+                            jsonb({"source_table": spec.table, "chunk_index": index}),
                         ),
                     )
-                    saved = cursor.fetchone()
-                    changed = saved is not None
-                    if changed:
-                        document_id = saved["id"]
-                    else:
-                        cursor.execute(
-                            """
-                            SELECT id FROM ai.rag_documents
-                            WHERE organization_id = %s AND source_schema = 'public'
-                              AND source_table = %s AND source_record_id = %s
-                            """,
-                            (organization_id, spec.table, doc["source_record_id"]),
-                        )
-                        existing = cursor.fetchone()
-                        if not existing:
-                            raise RuntimeError("RAG document disappeared after its upsert.")
-                        document_id = existing["id"]
-
-                    cursor.execute(
-                        "DELETE FROM ai.document_pillars WHERE organization_id = %s AND document_id = %s",
-                        (organization_id, document_id),
-                    )
-                    for pillar in doc["pillar_slugs"]:
-                        cursor.execute(
-                            """
-                            INSERT INTO ai.document_pillars (organization_id, document_id, pillar_slug, assigned_by, confidence)
-                            VALUES (%s, %s, %s, 'rule', 0.80)
-                            ON CONFLICT DO NOTHING
-                            """,
-                            (organization_id, document_id, pillar),
-                        )
-
-                    if not changed:
-                        return False, 0, False
-
-                    cursor.execute(
-                        "DELETE FROM ai.rag_chunks WHERE organization_id = %s AND document_id = %s",
-                        (organization_id, document_id),
-                    )
-                    chunks = split_chunks(doc["content"])
-                    for index, chunk in enumerate(chunks):
-                        cursor.execute(
-                            """
-                            INSERT INTO ai.rag_chunks (
-                                organization_id, document_id, chunk_index, content, content_hash,
-                                embedding_model, metadata
-                            ) VALUES (%s, %s, %s, %s, %s, 'text-embedding-3-small', %s)
-                            """,
-                            (
-                                organization_id, document_id, index, chunk,
-                                __import__("hashlib").sha256(chunk.encode("utf-8")).hexdigest(),
-                                jsonb({"source_table": spec.table, "chunk_index": index}),
-                            ),
-                        )
-                    cursor.execute(
-                        """
-                        INSERT INTO ai.embedding_jobs (organization_id, document_id, job_type, content_hash)
-                        VALUES (%s, %s, 'index_document', %s)
-                        ON CONFLICT DO NOTHING
-                        RETURNING id
-                        """,
-                        (organization_id, document_id, doc["content_hash"]),
-                    )
-                    job_queued = cursor.fetchone() is not None
-                    return True, len(chunks), job_queued
+                cursor.execute(
+                    """
+                    INSERT INTO ai.embedding_jobs (organization_id, document_id, job_type, content_hash)
+                    VALUES (%s, %s, 'index_document', %s)
+                    ON CONFLICT DO NOTHING
+                    RETURNING id
+                    """,
+                    (organization_id, document_id, doc["content_hash"]),
+                )
+                job_queued = cursor.fetchone() is not None
+                return True, len(chunks), job_queued
