@@ -32,6 +32,13 @@ def test_private_schema_and_service_role_only_grants():
     assert "grant select, insert, update, delete on all tables in schema ai to service_role" in SQL_LOWER
 
 
+def test_rag_document_competitor_is_tenant_scoped():
+    assert "competitors_org_id_id_rag_uq" in SQL_LOWER
+    assert "rag_documents_competitor_tenant_fk" in SQL_LOWER
+    assert "references public.competitors (organization_id, id)" in SQL_LOWER
+    assert "on delete set null (competitor_id)" in SQL_LOWER
+
+
 def test_vector_and_hybrid_search_contract():
     assert "create extension if not exists vector with schema extensions" in SQL_LOWER
     assert "extensions.vector(1536)" in SQL_LOWER
