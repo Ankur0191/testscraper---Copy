@@ -109,7 +109,7 @@ export default function ExecutiveCopilot({
           heading: "Searching RivalMap intelligence",
           summary: "Retrieving workspace evidence across the 12 intelligence pillars and preparing the analysis.",
           evidence: [],
-          mode: "general",
+          mode: "general" as const,
         },
       },
     ].slice(-6));
