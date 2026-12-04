@@ -91,7 +91,7 @@ class RagIndexer:
         competitors = self._competitors(organization_id)
         allowed_ids = {str(c["id"]) for c in competitors if c.get("id")}
         counts = {"fetched": 0, "indexed": 0, "unchanged": 0, "skipped": 0, "chunks_created": 0, "jobs_queued": 0}
-        per_table: dict[str, dict[str, int]] = {}
+        per_table: dict[str, dict[str, Any]] = {}
 
         for spec in SOURCES:
             table_counts = {"fetched": 0, "indexed": 0, "unchanged": 0, "skipped": 0}
