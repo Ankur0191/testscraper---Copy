@@ -579,7 +579,7 @@ AS $function$
     WHERE p_query_embedding IS NOT NULL
       AND e.embedding IS NOT NULL
     ORDER BY e.embedding OPERATOR(extensions.<=>) p_query_embedding
-    LIMIT LEAST(GREATEST(COALESCE(p_match_count, 12), 1) * 4, 100)
+    LIMIT LEAST(GREATEST(COALESCE(p_match_count, 12), 1), 25) * 4
   ),
   keyword_ranked AS (
     SELECT
@@ -611,13 +611,13 @@ AS $function$
     FROM (
       SELECT
         s.chunk_id,
-        COALESCE(p_semantic_weight, 0.65)::double precision
+        GREATEST(0.0, LEAST(COALESCE(p_semantic_weight, 0.65), 1.0))::double precision
           / (60.0 + s.rank_position) AS contribution
       FROM semantic_ranked AS s
       UNION ALL
       SELECT
         k.chunk_id,
-        COALESCE(p_keyword_weight, 0.35)::double precision
+        GREATEST(0.0, LEAST(COALESCE(p_keyword_weight, 0.35), 1.0))::double precision
           / (60.0 + k.rank_position) AS contribution
       FROM keyword_ranked AS k
     ) AS ranked
