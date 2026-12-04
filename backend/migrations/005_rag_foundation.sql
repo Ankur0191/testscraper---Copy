@@ -32,6 +32,11 @@ GRANT USAGE ON SCHEMA ai TO service_role;
 GRANT USAGE ON SCHEMA extensions TO service_role;
 
 -- ---------------------------------------------------------------------------
+-- A composite unique index allows RAG documents to enforce that their
+-- optional competitor belongs to the same tenant as the document.
+CREATE UNIQUE INDEX IF NOT EXISTS competitors_org_id_id_rag_uq
+  ON public.competitors (organization_id, id);
+
 -- Document registry: one canonical indexed document per source record.
 -- source_record_id is text intentionally: most sources use UUIDs, but some
 -- historical source identifiers are slugs or external IDs.
@@ -39,7 +44,7 @@ GRANT USAGE ON SCHEMA extensions TO service_role;
 CREATE TABLE IF NOT EXISTS ai.rag_documents (
   id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id       uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-  competitor_id         uuid REFERENCES public.competitors(id) ON DELETE SET NULL,
+  competitor_id         uuid,
   source_schema         text NOT NULL DEFAULT 'public',
   source_table          text NOT NULL,
   source_record_id      text NOT NULL,
@@ -67,7 +72,11 @@ CREATE TABLE IF NOT EXISTS ai.rag_documents (
 
   CONSTRAINT rag_documents_source_identity_uq
     UNIQUE (organization_id, source_schema, source_table, source_record_id),
-  CONSTRAINT rag_documents_org_id_uq UNIQUE (organization_id, id)
+  CONSTRAINT rag_documents_org_id_uq UNIQUE (organization_id, id),
+  CONSTRAINT rag_documents_competitor_tenant_fk
+    FOREIGN KEY (organization_id, competitor_id)
+    REFERENCES public.competitors (organization_id, id)
+    ON DELETE SET NULL (competitor_id)
 );
 
 CREATE INDEX IF NOT EXISTS rag_documents_org_competitor_idx
