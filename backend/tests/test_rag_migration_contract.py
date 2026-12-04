@@ -111,6 +111,17 @@ def test_hybrid_search_filters_by_tenant_before_ranking():
     assert "p_competitor_ids" in eligible_cte
 
 
+def test_local_dev_bootstrap_parses_with_postgres_parser():
+    from pglast import parse_sql
+
+    local_bootstrap = (
+        Path(__file__).resolve().parent
+        / "fixtures"
+        / "rag_local_dev_bootstrap.sql"
+    )
+    parse_sql(local_bootstrap.read_text(encoding="utf-8"))
+
+
 def test_migration_and_hybrid_sql_parse_with_postgres_parser():
     from pglast import parse_sql
 
