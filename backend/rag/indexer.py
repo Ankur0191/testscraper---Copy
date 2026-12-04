@@ -176,6 +176,82 @@ class RagIndexer:
                 break
             offset += PAGE_SIZE
 
+    def preview_organization(self, organization_id: str) -> dict[str, Any]:
+        """Read-only corpus estimate; never opens PostgreSQL or calls OpenAI."""
+        if not organization_id:
+            raise ValueError("organization_id is required")
+        competitors = self._competitors(organization_id)
+        allowed_ids = {str(c["id"]) for c in competitors if c.get("id")}
+        totals = {
+            "fetched": 0,
+            "documents": 0,
+            "skipped": 0,
+            "row_errors": 0,
+            "characters": 0,
+            "words": 0,
+            "estimated_chunks": 0,
+        }
+        per_table: dict[str, dict[str, Any]] = {}
+
+        for spec in SOURCES:
+            table_counts: dict[str, Any] = {
+                "fetched": 0,
+                "documents": 0,
+                "skipped": 0,
+                "row_errors": 0,
+                "characters": 0,
+                "words": 0,
+                "estimated_chunks": 0,
+            }
+            try:
+                for row in self._rows(spec, organization_id, competitors):
+                    table_counts["fetched"] += 1
+                    totals["fetched"] += 1
+                    try:
+                        competitor_id = resolve_competitor_id(row, spec, competitors)
+                        if competitor_id and competitor_id not in allowed_ids:
+                            table_counts["skipped"] += 1
+                            totals["skipped"] += 1
+                            continue
+                        if spec.scope in ("competitor", "company_ref", "technology_evidence") and not competitor_id:
+                            table_counts["skipped"] += 1
+                            totals["skipped"] += 1
+                            continue
+                        document = build_document(row, spec, competitor_id)
+                        if not document:
+                            table_counts["skipped"] += 1
+                            totals["skipped"] += 1
+                            continue
+                        content = document["content"]
+                        word_count = len(content.split())
+                        chunk_count = len(split_chunks(content))
+                        char_count = len(content)
+                        table_counts["documents"] += 1
+                        table_counts["characters"] += char_count
+                        table_counts["words"] += word_count
+                        table_counts["estimated_chunks"] += chunk_count
+                        totals["documents"] += 1
+                        totals["characters"] += char_count
+                        totals["words"] += word_count
+                        totals["estimated_chunks"] += chunk_count
+                    except Exception as row_exc:
+                        table_counts["row_errors"] += 1
+                        totals["row_errors"] += 1
+                        table_counts["last_row_error"] = str(row_exc)[:300]
+            except Exception as exc:
+                table_counts["error"] = str(exc)[:500]
+            per_table[spec.table] = table_counts
+
+        return {
+            "dry_run": True,
+            "database_writes": 0,
+            "openai_api_calls": 0,
+            "organization_id": organization_id,
+            "competitors_seen": len(competitors),
+            "totals": totals,
+            "tables": per_table,
+        }
+
     def index_organization(self, organization_id: str) -> dict[str, Any]:
         if not organization_id:
             raise ValueError("organization_id is required")
