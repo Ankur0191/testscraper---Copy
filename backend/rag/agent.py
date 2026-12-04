@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 from typing import Any
-from uuid import UUID
 
 from openai import OpenAI
 
@@ -46,6 +45,11 @@ def _source_payload(row: dict[str, Any], index: int) -> dict[str, Any]:
 
 def _retrieve(organization_id: str, message: str, pillars: list[str] | None, competitor_ids: list[str] | None, client: OpenAI) -> list[dict[str, Any]]:
     embed_model = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small").strip()
+    if embed_model != "text-embedding-3-small":
+        raise RagAgentError(
+            "The Phase 1 vector column is 1536 dimensions; use text-embedding-3-small "
+            "until a separately reviewed migration changes the vector dimensions."
+        )
     embedding_response = client.embeddings.create(model=embed_model, input=message)
     query_embedding = vector_literal(embedding_response.data[0].embedding)
     with connect() as connection:
@@ -185,6 +189,8 @@ def answer_chat(
     answer = (getattr(response, "output_text", None) or "").strip()
     if not answer:
         raise RagAgentError("The model returned an empty response.")
+    if citations and "general context" in answer.lower():
+        mode = "mixed"
     usage = getattr(response, "usage", None)
     input_tokens = getattr(usage, "input_tokens", None) if usage else None
     output_tokens = getattr(usage, "output_tokens", None) if usage else None
