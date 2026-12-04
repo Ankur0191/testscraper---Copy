@@ -31,7 +31,6 @@ try:
 except ImportError:
     _FASTAPI_AVAILABLE = False
 
-from dispatcher import build_competitor_config, registry, run_engine
 from supabase_client import get_supabase
 from rag.api import router as rag_router
 
@@ -129,6 +128,8 @@ def health() -> dict[str, str]:
 @app.get("/engines", dependencies=[Depends(verify_api_key)])
 def list_engines() -> dict[str, list[str]]:
     """List all registered engine IDs."""
+    from dispatcher import registry
+
     return {"engines": registry.all_ids()}
 
 
@@ -139,6 +140,8 @@ def scrape_all(competitor_id: str) -> dict[str, Any]:
 
     organization_id is resolved from the DB — never from the request.
     """
+    from dispatcher import build_competitor_config, registry, run_engine
+
     competitor = _fetch_competitor(competitor_id)
     org_id     = competitor["organization_id"]
     config     = build_competitor_config(competitor)
@@ -172,6 +175,8 @@ def scrape_engine(competitor_id: str, engine_id: str) -> dict[str, Any]:
     Returns 400 if the engine_id is not registered.
     organization_id is resolved from the DB — never from the request.
     """
+    from dispatcher import registry, build_competitor_config, run_engine
+
     # Validate engine_id before hitting the DB
     if engine_id not in registry.all_ids():
         raise HTTPException(
