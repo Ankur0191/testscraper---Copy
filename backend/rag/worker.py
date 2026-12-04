@@ -239,11 +239,11 @@ def process_jobs(
         for start in range(0, len(chunks), chunk_batch_size):
             items = chunks[start:start + chunk_batch_size]
             try:
+                summary["api_requests"] += 1
                 response = client.embeddings.create(
                     model=model,
                     input=[item["content"] for item in items],
                 )
-                summary["api_requests"] += 1
                 ordered = sorted(response.data, key=lambda item: item.index)
                 if len(ordered) != len(items):
                     raise ValueError(
