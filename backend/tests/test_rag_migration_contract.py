@@ -137,3 +137,28 @@ def test_migration_and_hybrid_sql_parse_with_postgres_parser():
         "$function$;", 1
     )[0]
     parse_sql(function_body)
+
+STORAGE_MIGRATION = (
+    Path(__file__).resolve().parents[1]
+    / "migrations"
+    / "006_rag_storage_profile_exact_scan.sql"
+)
+STORAGE_SQL = STORAGE_MIGRATION.read_text(encoding="utf-8")
+STORAGE_SQL_LOWER = STORAGE_SQL.lower()
+
+
+def test_storage_profile_only_drops_hnsw_index_and_keeps_vectors():
+    assert STORAGE_SQL_LOWER.lstrip().startswith("--")
+    assert "begin;" in STORAGE_SQL_LOWER
+    assert STORAGE_SQL_LOWER.rstrip().endswith("commit;")
+    assert "drop index if exists ai.rag_chunks_embedding_hnsw_idx" in STORAGE_SQL_LOWER
+    assert "drop table" not in STORAGE_SQL_LOWER
+    assert "delete from" not in STORAGE_SQL_LOWER
+    assert "truncate" not in STORAGE_SQL_LOWER
+    assert "drop column" not in STORAGE_SQL_LOWER
+
+
+def test_storage_migration_parses_with_postgres_parser():
+    from pglast import parse_sql
+
+    parse_sql(STORAGE_SQL)

@@ -1,19 +1,25 @@
-"""Promote an already-embedded local RAG corpus to the hosted TICRivalmap DB.
+"""Promote an already-embedded local RAG corpus to hosted TICRivalmap.
 
-This copies stored embeddings; it never calls OpenAI and never re-indexes the
-canonical public intelligence source tables.
+The transfer copies all documents, pillar links, chunk text and stored vectors.
+It intentionally does not copy completed embedding-job history: the hosted chat
+runtime does not read those historical worker rows. It also expects the hosted
+storage-profile migration to remove the HNSW index; exact vector scans remain
+available and preserve all embeddings.
+
+No OpenAI calls are made and canonical public intelligence tables are read-only.
 
 Environment:
   SUPABASE_DB_URL   Local source DB (the current Docker pilot database).
   RAG_TARGET_DB_URL Hosted TICRivalmap PostgreSQL session-pooler URL.
 
 First run without --apply to inspect counts and projected database size.
-The hosted 005_rag_foundation migration must already be applied before --apply.
+The hosted 005 and 006 migrations must be applied before --apply.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any, Callable
@@ -26,6 +32,7 @@ from psycopg.types.json import Jsonb
 ORG_ID_DEFAULT = "00000000-0000-0000-0000-000000000001"
 BATCH_SIZE = 250
 FREE_PLAN_HEADROOM_BYTES = 450 * 1024 * 1024
+STORAGE_ESTIMATE_HEADROOM = 1.15
 
 DOCUMENT_COLUMNS = (
     "id", "organization_id", "competitor_id", "source_schema", "source_table",
@@ -43,11 +50,6 @@ CHUNK_COLUMNS = (
     "content_hash", "embedding", "embedding_model", "embedding_created_at",
     "metadata", "created_at", "updated_at",
 )
-JOB_COLUMNS = (
-    "id", "organization_id", "document_id", "job_type", "content_hash", "status",
-    "attempt_count", "max_attempts", "run_after", "locked_at", "locked_by",
-    "last_error", "payload", "started_at", "completed_at", "created_at", "updated_at",
-)
 
 
 def _connect_source(url: str) -> psycopg.Connection:
@@ -58,16 +60,15 @@ def _connect_source(url: str) -> psycopg.Connection:
 
 def _connect_target(url: str) -> psycopg.Connection:
     connection = psycopg.connect(url, row_factory=dict_row, autocommit=True)
-    # The target URL must use Supabase's Session Pooler (or a direct connection),
-    # not transaction mode: rag.db and this promotion keep SET ROLE session-scoped.
+    # Session mode is required because the runtime uses session-level SET ROLE.
     connection.execute("SET ROLE service_role")
     return connection
 
 
-def _relation_size(connection: psycopg.Connection, table: str) -> int:
+def _relation_size(connection: psycopg.Connection, relation: str) -> int:
     row = connection.execute(
         "SELECT pg_total_relation_size(%s::regclass) AS bytes",
-        (f"ai.{table}",),
+        (relation,),
     ).fetchone()
     return int(row["bytes"])
 
@@ -98,16 +99,29 @@ def _source_stats(connection: psycopg.Connection, organization_id: str) -> dict[
         WHERE organization_id = %s
         GROUP BY status
         ORDER BY status
-        """,
-        (organization_id,),
-    ).fetchall()
+        """
+    , (organization_id,)).fetchall()
+
     table_sizes = {
-        table: _relation_size(connection, table)
-        for table in ("rag_documents", "document_pillars", "rag_chunks", "embedding_jobs")
+        table: _relation_size(connection, f"ai.{table}")
+        for table in ("rag_documents", "document_pillars", "rag_chunks")
     }
-    db_size = connection.execute(
+    embedding_jobs_bytes = _relation_size(connection, "ai.embedding_jobs")
+    hnsw_index_bytes = int(connection.execute(
+        """
+        SELECT COALESCE(pg_relation_size(
+            to_regclass('ai.rag_chunks_embedding_hnsw_idx')
+        ), 0) AS bytes
+        """
+    ).fetchone()["bytes"])
+    database_bytes = int(connection.execute(
         "SELECT pg_database_size(current_database()) AS bytes"
-    ).fetchone()["bytes"]
+    ).fetchone()["bytes"])
+
+    copy_payload_bytes = sum(table_sizes.values()) - hnsw_index_bytes
+    if copy_payload_bytes < 0:
+        raise RuntimeError("The HNSW index size exceeds the measured RAG table sizes.")
+
     return {
         "documents": int(docs),
         "pillar_links": int(pillars),
@@ -117,8 +131,11 @@ def _source_stats(connection: psycopg.Connection, organization_id: str) -> dict[
         "embedding_jobs": {row["status"]: int(row["n"]) for row in jobs},
         "embedding_jobs_total": sum(int(row["n"]) for row in jobs),
         "table_sizes_bytes": table_sizes,
-        "rag_tables_total_bytes": sum(table_sizes.values()),
-        "database_size_bytes": int(db_size),
+        "embedding_jobs_history_bytes_not_copied": embedding_jobs_bytes,
+        "hnsw_index_bytes_not_copied": hnsw_index_bytes,
+        "raw_rag_storage_bytes": sum(table_sizes.values()) + embedding_jobs_bytes,
+        "copy_payload_bytes_without_hnsw_or_job_history": copy_payload_bytes,
+        "database_size_bytes": database_bytes,
     }
 
 
@@ -138,9 +155,14 @@ def _target_stats(
     size = int(connection.execute(
         "SELECT pg_database_size(current_database()) AS bytes"
     ).fetchone()["bytes"])
+    hnsw_exists = connection.execute(
+        "SELECT to_regclass('ai.rag_chunks_embedding_hnsw_idx') IS NOT NULL AS exists"
+    ).fetchone()["exists"]
+
     if not ready:
         return {
             "schema_ready": False,
+            "hnsw_index_exists": bool(hnsw_exists),
             "database_size_bytes": size,
             "existing_rows": None,
         }
@@ -165,6 +187,7 @@ def _target_stats(
     }
     return {
         "schema_ready": True,
+        "hnsw_index_exists": bool(hnsw_exists),
         "database_size_bytes": size,
         "existing_rows": counts,
     }
@@ -206,25 +229,32 @@ def promote(organization_id: str, *, apply: bool) -> dict[str, Any]:
     if not source_url.startswith(("postgres://", "postgresql://")):
         raise RuntimeError("SUPABASE_DB_URL must point to the local source PostgreSQL database.")
     if not target_url.startswith(("postgres://", "postgresql://")):
-        raise RuntimeError(
-            "RAG_TARGET_DB_URL must point to the hosted TICRivalmap PostgreSQL Session Pooler."
-        )
+        raise RuntimeError("RAG_TARGET_DB_URL must point to hosted TICRivalmap Session Pooler.")
 
     with _connect_source(source_url) as source, _connect_target(target_url) as target:
         source_stats = _source_stats(source, organization_id)
         target_stats = _target_stats(target, organization_id)
 
-        projected_bytes = (
-            target_stats["database_size_bytes"] + source_stats["rag_tables_total_bytes"]
+        estimate_payload = math.ceil(
+            source_stats["copy_payload_bytes_without_hnsw_or_job_history"]
+            * STORAGE_ESTIMATE_HEADROOM
         )
+        projected_bytes = target_stats["database_size_bytes"] + estimate_payload
         report = {
             "organization_id": organization_id,
             "mode": "apply" if apply else "dry_run",
             "source": source_stats,
             "target": target_stats,
+            "estimated_copy_payload_with_15pct_headroom_bytes": estimate_payload,
+            "estimated_copy_payload_with_15pct_headroom_mb": round(
+                estimate_payload / (1024 * 1024), 2
+            ),
             "projected_target_database_bytes": projected_bytes,
             "projected_target_database_mb": round(projected_bytes / (1024 * 1024), 2),
-            "free_plan_safety_ceiling_mb": round(FREE_PLAN_HEADROOM_BYTES / (1024 * 1024), 2),
+            "free_plan_safety_ceiling_mb": round(
+                FREE_PLAN_HEADROOM_BYTES / (1024 * 1024), 2
+            ),
+            "embedding_jobs_history_copied": 0,
             "openai_api_calls": 0,
             "canonical_source_table_writes": 0,
         }
@@ -233,13 +263,18 @@ def promote(organization_id: str, *, apply: bool) -> dict[str, Any]:
             raise RuntimeError("Source corpus still has chunks without embeddings; promotion stopped.")
         if not target_stats["schema_ready"]:
             report["ready_to_promote"] = False
+            report["blocker"] = "Hosted ai schema is missing. Apply migration 005 first."
+            if apply:
+                raise RuntimeError(report["blocker"])
+            return report
+        if target_stats["hnsw_index_exists"]:
+            report["ready_to_promote"] = False
             report["blocker"] = (
-                "Hosted ai schema is missing. Apply migrations/005_rag_foundation.sql first."
+                "Hosted HNSW index still exists. Apply migration 006 storage profile first."
             )
             if apply:
                 raise RuntimeError(report["blocker"])
             return report
-
         if any(int(value) > 0 for value in target_stats["existing_rows"].values()):
             report["ready_to_promote"] = False
             report["blocker"] = (
@@ -249,11 +284,10 @@ def promote(organization_id: str, *, apply: bool) -> dict[str, Any]:
             if apply:
                 raise RuntimeError(report["blocker"])
             return report
-
         if projected_bytes > FREE_PLAN_HEADROOM_BYTES:
             report["ready_to_promote"] = False
             report["blocker"] = (
-                "Projected database size exceeds the 450 MB safety ceiling. "
+                "Projected database size exceeds the 450 MiB safety ceiling. "
                 "No rows were copied; review storage before proceeding."
             )
             if apply:
@@ -315,23 +349,6 @@ def promote(organization_id: str, *, apply: bool) -> dict[str, Any]:
                 %s, %s, %s, %s, %s, %s, %s::extensions.vector, %s, %s, %s, %s, %s
             ) ON CONFLICT DO NOTHING
         """
-        job_sql = """
-            SELECT id, organization_id, document_id, job_type, content_hash, status,
-                   attempt_count, max_attempts, run_after, locked_at, locked_by,
-                   last_error, payload, started_at, completed_at, created_at, updated_at
-            FROM ai.embedding_jobs
-            WHERE organization_id = %s
-            ORDER BY id
-        """
-        job_insert = """
-            INSERT INTO ai.embedding_jobs (
-                id, organization_id, document_id, job_type, content_hash, status,
-                attempt_count, max_attempts, run_after, locked_at, locked_by,
-                last_error, payload, started_at, completed_at, created_at, updated_at
-            ) VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-            ) ON CONFLICT DO NOTHING
-        """
 
         copied = {}
         with target.transaction():
@@ -365,17 +382,7 @@ def promote(organization_id: str, *, apply: bool) -> dict[str, Any]:
                         )
                         for key in CHUNK_COLUMNS
                     ),
-                    label="chunks with stored vectors",
-                )
-                copied["embedding_jobs"] = _copy_stream(
-                    source, target_cursor,
-                    source_sql=job_sql, target_sql=job_insert,
-                    organization_id=organization_id,
-                    transform=lambda row: tuple(
-                        _json_value(row, "payload") if key == "payload" else row[key]
-                        for key in JOB_COLUMNS
-                    ),
-                    label="embedding jobs",
+                    label="chunks with full-precision stored vectors",
                 )
 
         report["copied"] = copied
@@ -385,22 +392,23 @@ def promote(organization_id: str, *, apply: bool) -> dict[str, Any]:
             target_after["existing_rows"]["documents"] != source_stats["documents"]
             or target_after["existing_rows"]["chunks"] != source_stats["chunks"]
             or target_after["existing_rows"]["pillar_links"] != source_stats["pillar_links"]
-            or target_after["existing_rows"]["embedding_jobs"] != source_stats["embedding_jobs_total"]
+            or target_after["existing_rows"]["embedding_jobs"] != 0
+            or target_after["hnsw_index_exists"]
         ):
-            raise RuntimeError("Hosted row counts do not match the local source after promotion.")
+            raise RuntimeError("Hosted row counts or storage profile do not match the promoted corpus.")
 
         return report
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Copy the already-embedded local RAG corpus to hosted TICRivalmap."
+        description="Copy existing RAG documents and full-precision vectors to hosted TICRivalmap."
     )
     parser.add_argument("--organization-id", default=ORG_ID_DEFAULT)
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="Perform the copy. Without this flag, the script only reports sizes and row counts.",
+        help="Perform the copy. Without this flag, the command only reports counts and projected size.",
     )
     args = parser.parse_args()
     print(json.dumps(promote(args.organization_id, apply=args.apply), indent=2, default=str))
