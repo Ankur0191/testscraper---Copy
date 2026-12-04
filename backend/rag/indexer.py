@@ -124,10 +124,18 @@ class RagIndexer:
                     detection_id = str(detection.get("detection_id") or "")
                     if not detection_id:
                         continue
+                    evidence_items = evidence_by_detection.get(detection_id, [])
+                    evidence_items.sort(
+                        key=lambda item: (
+                            str(item.get("evidence_group") or ""),
+                            str(item.get("evidence_type") or ""),
+                            str(item.get("evidence_value") or ""),
+                        )
+                    )
                     yield {
                         **detection,
                         "id": detection_id,
-                        "evidence_items": evidence_by_detection.get(detection_id, []),
+                        "evidence_items": evidence_items,
                     }
 
             if len(detections) < PAGE_SIZE:
@@ -204,7 +212,7 @@ class RagIndexer:
                                 table_counts["skipped"] += 1
                                 counts["skipped"] += 1
                                 continue
-                            if spec.scope in ("competitor", "company_ref") and not competitor_id:
+                            if spec.scope in ("competitor", "company_ref", "technology_evidence") and not competitor_id:
                                 table_counts["skipped"] += 1
                                 counts["skipped"] += 1
                                 continue
