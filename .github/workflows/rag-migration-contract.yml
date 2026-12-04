@@ -1,0 +1,37 @@
+name: RAG migration contract
+
+on:
+  push:
+    branches:
+      - ai/rag-phase1-foundation
+    paths:
+      - 'backend/migrations/005_rag_foundation.sql'
+      - 'backend/tests/test_rag_migration_contract.py'
+      - '.github/workflows/rag-migration-contract.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/migrations/**'
+      - 'backend/tests/test_rag_migration_contract.py'
+      - '.github/workflows/rag-migration-contract.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  migration-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install test runner
+        run: python -m pip install --disable-pip-version-check pytest
+
+      - name: Run RAG migration contract checks
+        run: python -m pytest backend/tests/test_rag_migration_contract.py -q
