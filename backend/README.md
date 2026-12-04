@@ -43,17 +43,25 @@ The database connection switches to the `service_role` role before accessing the
 
 The RAG runtime requires `migrations/005_rag_foundation.sql` to have been applied to the target database. The migration creates a private `ai` schema and a service-role-only `public.rag_hybrid_search` RPC.
 
-**The migration is currently staged in PR #54 and has not been applied to TICRivalmap production.** First apply it to an isolated development database and complete the PostgreSQL/pgvector integration checks. Do not add `ai` to the Supabase Data API exposed schemas.
+**The migration is merged into `main` but has not been applied to TICRivalmap production.** Apply it only to an isolated development database and complete the PostgreSQL/pgvector integration checks. Do not add `ai` to the Supabase Data API exposed schemas.
 
 ## Index the current workspace corpus
 
-After the migration is installed in the approved target database:
+Run a read-only corpus preview first. It reads the tenant's source rows but does not connect to PostgreSQL, write any documents/jobs, or call OpenAI:
+
+```bash
+python index_rag.py --organization-id <WORKSPACE_UUID> --dry-run
+```
+
+Review the per-table document counts, words and estimated chunk counts. Only after a separate development database is provisioned and the preview is approved should you run:
 
 ```bash
 python index_rag.py --organization-id <WORKSPACE_UUID>
 ```
 
 The indexer reads a fixed whitelist of tenant-scoped source tables and creates/upserts document projections, pillar associations, chunks, and idempotent embedding jobs. It does not modify the original intelligence tables. Global news tables without tenant keys are deliberately excluded to avoid cross-tenant leakage. Technology coverage includes assets, scans, tenant-filtered current detections with their linked evidence grouped per detection, change history, and competitor summaries. The underlying evidence table has no tenant key; evidence is fetched only for detection IDs first obtained from the organization-filtered current-detections view.
+
+The canonical job source is `hiring_jobs`; `career_jobs` is excluded because every audited career-job URL was already present in `hiring_jobs`. The canonical news source is `developments`; `news_events` was excluded because its tenant-matched rows already had corresponding development records. This avoids double-indexing duplicate intelligence and paying to embed it twice.
 
 The indexer can be rerun: unchanged source projections do not create duplicate chunks or embedding jobs. Missing optional source tables are reported per table and do not stop the other adapters.
 
@@ -105,4 +113,4 @@ cd backend
 python -m pytest tests/test_rag_runtime.py tests/test_rag_migration_contract.py -q
 ```
 
-The branch workflow runs these tests without contacting OpenAI or the hosted database. A successful unit-test run does not mean the migration has been applied or that an end-to-end chat is live.
+The CI workflow runs these tests against a disposable PostgreSQL/pgvector service and without contacting OpenAI or the hosted TICRivalmap database. A successful test run does not mean the migration has been applied to the user's hosted database or that an end-to-end chat is live.
