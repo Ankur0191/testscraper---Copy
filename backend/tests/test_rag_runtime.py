@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+import pytest
+
+from rag.db import RagConfigurationError, get_database_url, vector_literal
+from rag.indexer import split_chunks
+from rag.sources import PILLAR_SLUGS, SOURCES, build_document, classify_pillars, resolve_competitor_id
+
+
+def test_all_canonical_tic_pillars_are_supported():
+    assert len(PILLAR_SLUGS) == 12
+    assert len(set(PILLAR_SLUGS)) == 12
+
+
+def test_source_adapters_only_use_known_public_tic_tables():
+    tables = {source.table for source in SOURCES}
+    assert {
+        "competitors", "developments", "financial_facts", "news_items",
+        "hiring_jobs", "career_jobs", "technology_intelligence_findings",
+        "industrial_facilities", "social_posts", "business_model_canvases",
+    }.issubset(tables)
+
+
+def test_dynamic_classifier_assigns_ma_commercial_client_and_threat_pillars():
+    pillars = classify_pillars(
+        ("market-competitive",),
+        {
+            "title": "Acquisition and joint venture announcement",
+            "summary": "New customer contract after a cyber security incident",
+        },
+    )
+    assert "market-competitive" in pillars
+    assert "ma-intelligence" in pillars
+    assert "commercial-intelligence" in pillars
+    assert "business-clients-intelligence" in pillars
+    assert "threat-predictive-ai" in pillars
+
+
+def test_company_reference_only_resolves_to_current_workspace_competitors():
+    source = next(spec for spec in SOURCES if spec.table == "developments")
+    competitors = [
+        {"id": "comp-a", "name": "Bureau Veritas", "slug": "bureau-veritas"},
+        {"id": "comp-b", "name": "SGS", "slug": "sgs"},
+    ]
+    assert resolve_competitor_id({"company_id": "comp-a"}, source, competitors) == "comp-a"
+    assert resolve_competitor_id({"company_id": "sgs"}, source, competitors) == "comp-b"
+    assert resolve_competitor_id({"company_id": "outside-tenant"}, source, competitors) is None
+
+
+def test_document_projection_hashes_only_the_canonical_projection():
+    source = next(spec for spec in SOURCES if spec.table == "technology_intelligence_findings")
+    row = {
+        "id": "finding-1",
+        "item_name": "Cloud platform",
+        "description": "A technology finding",
+        "category": "cloud",
+        "confidence": 0.9,
+        "source_url": "https://example.com",
+        "source_published_at": "2026-12-01T00:00:00Z",
+    }
+    first = build_document(row, source, "competitor-1")
+    second = build_document({**row, "unused_field": "irrelevant"}, source, "competitor-1")
+    changed = build_document({**row, "description": "A materially changed finding"}, source, "competitor-1")
+    assert first is not None and second is not None and changed is not None
+    assert first["content_hash"] == second["content_hash"]
+    assert first["content_hash"] != changed["content_hash"]
+    assert first["competitor_id"] == "competitor-1"
+    assert "technology-intelligence" in first["pillar_slugs"]
+
+
+def test_chunker_has_overlap_without_empty_chunks(monkeypatch):
+    import rag.indexer as indexer
+
+    monkeypatch.setattr(indexer, "CHUNK_WORDS", 5)
+    monkeypatch.setattr(indexer, "CHUNK_OVERLAP_WORDS", 1)
+    chunks = split_chunks("one two three four five six seven eight nine ten")
+    assert chunks == ["one two three four five", "five six seven eight nine", "nine ten"]
+    assert all(chunk.strip() for chunk in chunks)
+
+
+def test_database_url_fails_closed_when_not_configured(monkeypatch):
+    monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
+    with pytest.raises(RagConfigurationError):
+        get_database_url()
+
+
+def test_database_url_requires_postgres_scheme(monkeypatch):
+    monkeypatch.setenv("SUPABASE_DB_URL", "https://not-a-postgres-url")
+    with pytest.raises(RagConfigurationError):
+        get_database_url()
+
+
+def test_vector_literal_enforces_the_phase_one_dimension():
+    assert vector_literal([0.0] * 1536).startswith("[0,0")
+    with pytest.raises(ValueError):
+        vector_literal([0.0] * 3)
