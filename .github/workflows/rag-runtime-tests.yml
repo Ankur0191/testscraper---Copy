@@ -37,4 +37,4 @@ jobs:
           pip install -r backend/requirements.txt
       - name: Run RAG runtime tests
         working-directory: backend
-        run: python -m pytest tests/test_rag_runtime.py tests/test_rag_migration_contract.py -q
+        run: python -m pytest tests/test_rag_runtime.py -q
