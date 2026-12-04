@@ -57,11 +57,11 @@ export async function sendRivalMapChat(
 
   let response: Response;
   try {
-    response = await fetch(\`\${getApiBaseUrl()}/ai/chat\`, {
+    response = await fetch(getApiBaseUrl() + "/ai/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: \`Bearer \${token}\`,
+        Authorization: "Bearer " + token,
       },
       body: JSON.stringify(body),
       cache: "no-store",
@@ -79,7 +79,7 @@ export async function sendRivalMapChat(
       ? payload.detail
       : response.status === 401
         ? "Your session has expired. Please sign in again."
-        : \`RivalMap AI returned an error (\${response.status}).\`;
+        : "RivalMap AI returned an error (" + response.status + ").";
     throw new Error(detail);
   }
   if (!payload.answer || typeof payload.answer !== "string") {
