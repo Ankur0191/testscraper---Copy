@@ -1,0 +1,8 @@
+# Deliberately excludes Playwright and scraping-only packages.
+# Used by the single-runner RAG quality gate to reduce CI install time.
+fastapi>=0.110,<1
+supabase>=2.0,<3
+pytest>=8.0,<9
+openai>=3.63,<4
+psycopg[binary]>=3.3.9,<4
+pglast>=6,<8
