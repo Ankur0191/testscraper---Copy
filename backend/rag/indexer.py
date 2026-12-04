@@ -53,6 +53,18 @@ def _normalised_score(value: Any) -> float | None:
     return score if 0 <= score <= 1 else None
 
 
+def _job_url_key(value: Any) -> str | None:
+    if not value:
+        return None
+    return str(value).strip().rstrip("/").lower() or None
+
+
+def _development_event_key(row: dict[str, Any]) -> tuple[str, str] | None:
+    company = str(row.get("company_id") or row.get("company_name") or "").strip().lower()
+    title = " ".join(str(row.get("title") or "").lower().split())
+    return (company, title) if company and title else None
+
+
 class RagIndexer:
     def __init__(self, supabase_client=None):
         self.supabase = supabase_client or get_supabase()
@@ -176,6 +188,104 @@ class RagIndexer:
                 break
             offset += PAGE_SIZE
 
+    def preview_organization(self, organization_id: str) -> dict[str, Any]:
+        """Read-only corpus estimate; never opens PostgreSQL or calls OpenAI."""
+        if not organization_id:
+            raise ValueError("organization_id is required")
+        competitors = self._competitors(organization_id)
+        allowed_ids = {str(c["id"]) for c in competitors if c.get("id")}
+        totals = {
+            "fetched": 0,
+            "documents": 0,
+            "skipped": 0,
+            "row_errors": 0,
+            "characters": 0,
+            "words": 0,
+            "estimated_chunks": 0,
+        }
+        per_table: dict[str, dict[str, Any]] = {}
+        seen_hiring_job_urls: set[str] = set()
+        seen_development_events: set[tuple[str, str]] = set()
+
+        for spec in SOURCES:
+            table_counts: dict[str, Any] = {
+                "fetched": 0,
+                "documents": 0,
+                "skipped": 0,
+                "row_errors": 0,
+                "characters": 0,
+                "words": 0,
+                "estimated_chunks": 0,
+            }
+            try:
+                for row in self._rows(spec, organization_id, competitors):
+                    table_counts["fetched"] += 1
+                    totals["fetched"] += 1
+                    try:
+                        if spec.table == "career_jobs":
+                            job_url = _job_url_key(row.get("canonical_url"))
+                            if job_url and job_url in seen_hiring_job_urls:
+                                table_counts["skipped"] += 1
+                                totals["skipped"] += 1
+                                continue
+                        if spec.table == "news_events":
+                            event_key = _development_event_key(row)
+                            if event_key and event_key in seen_development_events:
+                                table_counts["skipped"] += 1
+                                totals["skipped"] += 1
+                                continue
+                        competitor_id = resolve_competitor_id(row, spec, competitors)
+                        if competitor_id and competitor_id not in allowed_ids:
+                            table_counts["skipped"] += 1
+                            totals["skipped"] += 1
+                            continue
+                        if spec.scope in ("competitor", "company_ref", "technology_evidence") and not competitor_id:
+                            table_counts["skipped"] += 1
+                            totals["skipped"] += 1
+                            continue
+                        document = build_document(row, spec, competitor_id)
+                        if not document:
+                            table_counts["skipped"] += 1
+                            totals["skipped"] += 1
+                            continue
+                        content = document["content"]
+                        word_count = len(content.split())
+                        chunk_count = len(split_chunks(content))
+                        char_count = len(content)
+                        table_counts["documents"] += 1
+                        table_counts["characters"] += char_count
+                        table_counts["words"] += word_count
+                        table_counts["estimated_chunks"] += chunk_count
+                        totals["documents"] += 1
+                        totals["characters"] += char_count
+                        totals["words"] += word_count
+                        totals["estimated_chunks"] += chunk_count
+                        if spec.table == "hiring_jobs":
+                            job_url = _job_url_key(row.get("canonical_url"))
+                            if job_url:
+                                seen_hiring_job_urls.add(job_url)
+                        if spec.table == "developments":
+                            event_key = _development_event_key(row)
+                            if event_key:
+                                seen_development_events.add(event_key)
+                    except Exception as row_exc:
+                        table_counts["row_errors"] += 1
+                        totals["row_errors"] += 1
+                        table_counts["last_row_error"] = str(row_exc)[:300]
+            except Exception as exc:
+                table_counts["error"] = str(exc)[:500]
+            per_table[spec.table] = table_counts
+
+        return {
+            "dry_run": True,
+            "database_writes": 0,
+            "openai_api_calls": 0,
+            "organization_id": organization_id,
+            "competitors_seen": len(competitors),
+            "totals": totals,
+            "tables": per_table,
+        }
+
     def index_organization(self, organization_id: str) -> dict[str, Any]:
         if not organization_id:
             raise ValueError("organization_id is required")
@@ -191,6 +301,8 @@ class RagIndexer:
             "row_errors": 0,
         }
         per_table: dict[str, dict[str, Any]] = {}
+        seen_hiring_job_urls: set[str] = set()
+        seen_development_events: set[tuple[str, str]] = set()
 
         # Reuse one database session for the full indexing run. Each document is
         # still its own transaction so a single bad source row cannot abort the
@@ -209,6 +321,18 @@ class RagIndexer:
                         table_counts["fetched"] += 1
                         counts["fetched"] += 1
                         try:
+                            if spec.table == "career_jobs":
+                                job_url = _job_url_key(row.get("canonical_url"))
+                                if job_url and job_url in seen_hiring_job_urls:
+                                    table_counts["skipped"] += 1
+                                    counts["skipped"] += 1
+                                    continue
+                            if spec.table == "news_events":
+                                event_key = _development_event_key(row)
+                                if event_key and event_key in seen_development_events:
+                                    table_counts["skipped"] += 1
+                                    counts["skipped"] += 1
+                                    continue
                             competitor_id = resolve_competitor_id(row, spec, competitors)
                             if competitor_id and competitor_id not in allowed_ids:
                                 table_counts["skipped"] += 1
@@ -234,6 +358,14 @@ class RagIndexer:
                                 counts["unchanged"] += 1
                             counts["chunks_created"] += chunk_count
                             counts["jobs_queued"] += int(job_queued)
+                            if spec.table == "hiring_jobs":
+                                job_url = _job_url_key(row.get("canonical_url"))
+                                if job_url:
+                                    seen_hiring_job_urls.add(job_url)
+                            if spec.table == "developments":
+                                event_key = _development_event_key(row)
+                                if event_key:
+                                    seen_development_events.add(event_key)
                         except Exception as row_exc:
                             # Retain diagnostics without exposing source values.
                             table_counts["row_errors"] += 1
