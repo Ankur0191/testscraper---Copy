@@ -26,7 +26,7 @@ def test_migration_is_transactional_and_additive():
 def test_private_schema_and_service_role_only_grants():
     assert "create schema if not exists ai" in SQL_LOWER
     assert "revoke all on schema ai from public, anon, authenticated" in SQL_LOWER
-    assert "grant usage, create on schema ai to service_role" in SQL_LOWER
+    assert "grant usage on schema ai to service_role" in SQL_LOWER
     assert "revoke all privileges on all tables in schema ai from public, anon, authenticated" in SQL_LOWER
     assert "grant select, insert, update, delete on all tables in schema ai to service_role" in SQL_LOWER
 
@@ -86,6 +86,7 @@ def test_every_ai_table_has_rls_and_tenant_columns():
 
 def test_composite_citation_fk_preserves_tenant_id():
     assert "on delete set null (chunk_id)" in SQL_LOWER
+    assert "on delete set null (document_id)" in SQL_LOWER
     assert "message_citations_chunk_tenant_fk" in SQL_LOWER
 
 
