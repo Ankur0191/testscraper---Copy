@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,6 +24,36 @@ def run_sql_file(connection: psycopg.Connection, relative_path: str) -> None:
     print(f"PASS: {relative_path}")
 
 
+def validate_local_dev_database(database_url: str) -> None:
+    """Apply the same migration to the minimal local Docker bootstrap."""
+    params = conninfo_to_dict(database_url)
+    params["dbname"] = "rivalmap_rag_local_dev"
+    local_url = make_conninfo(**params)
+
+    with psycopg.connect(database_url, autocommit=True) as admin:
+        admin.execute("DROP DATABASE IF EXISTS rivalmap_rag_local_dev WITH (FORCE)")
+        admin.execute("CREATE DATABASE rivalmap_rag_local_dev")
+
+    with psycopg.connect(local_url, autocommit=True) as connection:
+        run_sql_file(connection, "tests/fixtures/rag_local_dev_bootstrap.sql")
+        run_sql_file(connection, "migrations/005_rag_foundation.sql")
+        connection.execute("SET ROLE service_role")
+        row = connection.execute(
+            """
+            SELECT
+                has_schema_privilege(current_user, 'ai', 'USAGE') AS can_use_ai,
+                has_function_privilege(
+                    current_user,
+                    'public.rag_hybrid_search(uuid,extensions.vector,text,text[],uuid[],integer,real,real)',
+                    'EXECUTE'
+                ) AS can_retrieve
+            """
+        ).fetchone()
+        if not row["can_use_ai"] or not row["can_retrieve"]:
+            raise RuntimeError("The local pilot service_role permissions are incomplete.")
+        print("PASS: local Docker bootstrap, migration, and service_role access")
+
+
 def main() -> None:
     database_url = os.environ.get("DATABASE_URL", "").strip()
     if not database_url.startswith(("postgres://", "postgresql://")):
@@ -34,7 +65,8 @@ def main() -> None:
         run_sql_file(connection, "migrations/005_rag_foundation.sql")
         run_sql_file(connection, "tests/fixtures/rag_runtime_assertions.sql")
 
-    print("PASS: PostgreSQL 17 + pgvector integration and tenant-isolation assertions")
+    validate_local_dev_database(database_url)
+    print("PASS: PostgreSQL 17 + pgvector integration, local bootstrap, and tenant-isolation assertions")
 
 
 if __name__ == "__main__":
