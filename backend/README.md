@@ -43,7 +43,7 @@ The database connection switches to the `service_role` role before accessing the
 
 The RAG runtime requires `migrations/005_rag_foundation.sql` to have been applied to the target database. The migration creates a private `ai` schema and a service-role-only `public.rag_hybrid_search` RPC.
 
-**The migration is merged into `main` but has not been applied to TICRivalmap production.** The current local corpus is not visible to a deployed API. Before enabling hosted chat, apply this additive migration to the existing TICRivalmap project after reviewing the production change. It creates only the private `ai` schema, RAG tables/indexes and the backend-only retrieval function; it does not rewrite the canonical intelligence tables. Do not add `ai` to the Supabase Data API exposed schemas.
+Migration 005 has been applied to the existing TICRivalmap project. It creates only the private `ai` schema, RAG tables/indexes and the backend-only retrieval function; it does not rewrite canonical intelligence tables. The follow-up migration 006 removes only the HNSW vector index for the initial Free-tier pilot; full-precision embeddings and exact vector retrieval remain. Do not add `ai` to the Supabase Data API exposed schemas.
 
 ## Local development database (no Supabase compute charge)
 
@@ -184,7 +184,7 @@ After deployment, check `GET /health` and `/docs` on the backend URL. Then open 
 
 The current 14,249 RAG documents and 14,251 already-embedded chunks are in the local Docker database. A deployed Vercel API cannot connect to the developer laptop's `127.0.0.1:54329`. Do not re-index or call the embedding worker again for this corpus.
 
-The hosted TICRivalmap database must first have `005_rag_foundation.sql` applied. Before doing that, check the current database size and plan headroom. The Free plan database quota is 500 MB; the promotion script enforces a conservative 450 MB projected-size ceiling and refuses to mix into an already-populated target workspace.
+The hosted TICRivalmap database must first have `005_rag_foundation.sql` applied. Before doing that, check current database size and plan headroom. The Free plan database quota is 500 MB; the promotion script enforces a conservative 450 MiB projected-size ceiling with an additional 15% payload allowance. Migration 006 removes the 110 MB-class HNSW index from the hosted pilot, preserving every vector but using exact vector scans. Completed embedding-job history is not copied because the chat runtime does not use it.
 
 For the one-time promotion, keep local `SUPABASE_DB_URL` pointed at Docker and set `RAG_TARGET_DB_URL` to the hosted Session Pooler URL. Run a read-only size/count preflight:
 
@@ -192,12 +192,12 @@ For the one-time promotion, keep local `SUPABASE_DB_URL` pointed at Docker and s
 python promote_local_rag_to_hosted.py
 ```
 
-Review `projected_target_database_mb`, `ready_to_promote`, and `blocker`. If the script reports the target schema is missing, apply `migrations/005_rag_foundation.sql` to the existing TICRivalmap project using the Supabase migration workflow, then rerun the preflight. Only after reviewing the projected size and explicitly approving the hosted copy, run:
+Review `projected_target_database_mb`, `ready_to_promote`, and `blocker`. Migration 005 must exist, and migration 006 (`migrations/006_rag_storage_profile_exact_scan.sql`) must have removed the hosted HNSW index. Apply migration 006 to the existing TICRivalmap project if it has not yet been applied, then rerun the preflight. Only after reviewing the projected size and explicitly approving the hosted copy, run:
 
 ```powershell
 python promote_local_rag_to_hosted.py --apply
 ```
 
-This copies the existing document projections, pillar links, stored vectors and completed job history. It does not call OpenAI, re-embed chunks, or write to canonical public intelligence source tables. Keep both database URLs out of Git and chat. Once promotion is verified, set the backend Vercel `SUPABASE_DB_URL` to the same hosted Session Pooler URL. The one-time `RAG_TARGET_DB_URL` is not required by the running API.
+This copies all existing document projections, pillar links, chunk text and full-precision stored vectors. It deliberately omits completed embedding-job history and the HNSW index to conserve database storage. It does not call OpenAI, re-embed chunks, or write to canonical public intelligence source tables. Exact vector retrieval remains available; approximate HNSW indexing can be reconsidered after measuring hosted query latency and storage headroom. Keep both database URLs out of Git and chat. Once promotion is verified, set the backend Vercel `SUPABASE_DB_URL` to the same hosted Session Pooler URL. The one-time `RAG_TARGET_DB_URL` is not required by the running API.
 
 No new Supabase project or hosted development branch is required for this approach.
