@@ -36,6 +36,12 @@ def test_dynamic_classifier_assigns_ma_commercial_client_and_threat_pillars():
     assert "threat-predictive-ai" in pillars
 
 
+def test_competitor_profile_uses_its_own_id_as_competitor_scope():
+    source = next(spec for spec in SOURCES if spec.table == "competitors")
+    competitors = [{"id": "comp-a", "name": "Bureau Veritas", "slug": "bureau-veritas"}]
+    assert resolve_competitor_id({"id": "comp-a", "name": "Bureau Veritas"}, source, competitors) == "comp-a"
+
+
 def test_company_reference_only_resolves_to_current_workspace_competitors():
     source = next(spec for spec in SOURCES if spec.table == "developments")
     competitors = [
