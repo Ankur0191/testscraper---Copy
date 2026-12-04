@@ -19,11 +19,14 @@ def test_source_adapters_only_use_known_public_tic_tables():
     tables = {source.table for source in SOURCES}
     assert {
         "competitors", "developments", "financial_facts", "news_items",
-        "hiring_jobs", "career_jobs", "technology_intelligence_findings",
+        "hiring_jobs", "technology_intelligence_findings",
         "industrial_facilities", "social_posts", "business_model_canvases",
         "technology_assets", "technology_scans", "technology_change_history",
         "technology_competitor_current_summary", "technology_evidence",
     }.issubset(tables)
+    # These tables are duplicate projections of canonical indexed sources.
+    assert "career_jobs" not in tables
+    assert "news_events" not in tables
 
 
 def test_technology_view_adapters_use_stable_source_record_ids():
@@ -83,13 +86,6 @@ def test_company_reference_only_resolves_to_current_workspace_competitors():
     ]
     assert resolve_competitor_id({"company_id": "comp-a"}, source, competitors) == "comp-a"
     assert resolve_competitor_id({"company_id": "sgs"}, source, competitors) == "comp-b"
-    assert resolve_competitor_id({"company_id": "outside-tenant"}, source, competitors) is None
-
-
-def test_career_jobs_resolve_company_refs_within_the_current_workspace():
-    source = next(spec for spec in SOURCES if spec.table == "career_jobs")
-    competitors = [{"id": "comp-a", "name": "Bureau Veritas", "slug": "bureau-veritas"}]
-    assert resolve_competitor_id({"company_id": "comp-a"}, source, competitors) == "comp-a"
     assert resolve_competitor_id({"company_id": "outside-tenant"}, source, competitors) is None
 
 
@@ -224,3 +220,84 @@ def test_pillar_filter_rejects_unknown_slugs():
     with pytest.raises(HTTPException) as error:
         _validate_filters("org-a", ["not-a-tic-pillar"], [])
     assert error.value.status_code == 422
+
+
+
+class PreviewQuery:
+    def __init__(self, rows):
+        self.rows = list(rows)
+
+    def select(self, *_args, **_kwargs):
+        return self
+
+    def eq(self, column, value):
+        self.rows = [row for row in self.rows if str(row.get(column)) == str(value)]
+        return self
+
+    def in_(self, column, values):
+        allowed = {str(value) for value in values}
+        self.rows = [row for row in self.rows if str(row.get(column)) in allowed]
+        return self
+
+    def order(self, *_args, **_kwargs):
+        return self
+
+    def range(self, start, end):
+        self.rows = self.rows[start:end + 1]
+        return self
+
+    def execute(self):
+        from types import SimpleNamespace
+        return SimpleNamespace(data=self.rows)
+
+
+class PreviewSupabase:
+    def __init__(self, tables):
+        self.tables = tables
+
+    def table(self, name):
+        return PreviewQuery(self.tables.get(name, []))
+
+
+def test_dry_run_previews_documents_and_chunks_without_database_or_openai(monkeypatch):
+    import rag.indexer as indexer_module
+
+    organization_id = "org-a"
+    competitor_id = "comp-a"
+    fake = PreviewSupabase({
+        "competitors": [{
+            "id": competitor_id,
+            "organization_id": organization_id,
+            "name": "Bureau Veritas",
+            "slug": "bureau-veritas",
+        }],
+        "developments": [{
+            "id": "dev-1",
+            "company_id": "bureau-veritas",
+            "title": "New laboratory opening",
+            "summary": "Bureau Veritas opened a new laboratory.",
+        }],
+        "hiring_jobs": [{
+            "id": "job-1",
+            "organization_id": organization_id,
+            "competitor_id": competitor_id,
+            "title": "Laboratory Manager",
+            "description": "Manage laboratory operations.",
+        }],
+        "technology_current_detections": [],
+    })
+
+    def no_database_connection():
+        raise AssertionError("dry-run must not open PostgreSQL")
+
+    monkeypatch.setattr(indexer_module, "connect", no_database_connection)
+    result = indexer_module.RagIndexer(fake).preview_organization(organization_id)
+
+    assert result["dry_run"] is True
+    assert result["database_writes"] == 0
+    assert result["openai_api_calls"] == 0
+    assert result["competitors_seen"] == 1
+    assert result["totals"]["documents"] == 3
+    assert result["totals"]["estimated_chunks"] == 3
+    assert result["tables"]["developments"]["documents"] == 1
+    assert result["tables"]["hiring_jobs"]["documents"] == 1
