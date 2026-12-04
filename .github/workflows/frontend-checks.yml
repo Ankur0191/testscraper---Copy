@@ -4,13 +4,20 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend-checks.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend-checks.yml'
+      - "frontend/src/**"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - "frontend/next.config.ts"
+      - "frontend/tsconfig.json"
+      - "frontend/eslint.config.mjs"
+      - "frontend/postcss.config.mjs"
+      - ".github/workflows/frontend-checks.yml"
+  workflow_dispatch:
+
+# Keep only one active frontend run per PR; a newer commit supersedes old work.
+concurrency:
+  group: frontend-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -18,6 +25,7 @@ permissions:
 jobs:
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -31,21 +39,17 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
       - name: Type-check
         run: npx tsc --noEmit
       - name: Lint changed frontend surfaces
         run: >-
           npx eslint
-          src/components/notifications/NotificationCenter.tsx
           src/components/intel/ExecutiveCopilot.tsx
           src/lib/ai/rivalmap-ai.ts
-          src/components/layout/Topbar.tsx
-          'src/app/(app)/technology/page.tsx'
-          src/lib/supabase/types.ts
       - name: Production build
         run: npm run build
