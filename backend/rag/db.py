@@ -43,6 +43,7 @@ def connect() -> Iterator["psycopg.Connection"]:
         get_database_url(),
         connect_timeout=int(os.getenv("RAG_DB_CONNECT_TIMEOUT", "10")),
         row_factory=dict_row,
+        autocommit=True,
     )
     try:
         # The Phase 1 ai schema is granted to service_role only. The backend
