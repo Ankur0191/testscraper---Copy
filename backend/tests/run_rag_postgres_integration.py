@@ -51,7 +51,40 @@ def validate_local_dev_database(database_url: str) -> None:
         ).fetchone()
         if not row[0] or not row[1]:
             raise RuntimeError("The local pilot service_role permissions are incomplete.")
-        print("PASS: local Docker bootstrap, migration, and service_role access")
+
+        # Exercise the same minimal reference-row writes used by the local
+        # workspace sync script. No production source rows are copied here.
+        connection.execute(
+            """
+            INSERT INTO public.organizations (id, name, slug)
+            VALUES ('30000000-0000-0000-0000-000000000001', 'Local Pilot', 'local-pilot')
+            ON CONFLICT (id) DO NOTHING
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO public.competitors (id, organization_id, name)
+            VALUES (
+              '40000000-0000-0000-0000-000000000001',
+              '30000000-0000-0000-0000-000000000001',
+              'Local Competitor'
+            ) ON CONFLICT (organization_id, id) DO NOTHING
+            """
+        )
+        connection.execute(
+            "INSERT INTO auth.users (id) VALUES ('50000000-0000-0000-0000-000000000001') ON CONFLICT DO NOTHING"
+        )
+        connection.execute(
+            """
+            INSERT INTO public.organization_members (organization_id, user_id, role)
+            VALUES (
+              '30000000-0000-0000-0000-000000000001',
+              '50000000-0000-0000-0000-000000000001',
+              'owner'
+            ) ON CONFLICT (organization_id, user_id) DO NOTHING
+            """
+        )
+        print("PASS: local Docker bootstrap, migration, service_role access, and reference seeding")
 
 
 def main() -> None:
