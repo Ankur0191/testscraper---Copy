@@ -51,7 +51,7 @@ SOURCES = (
     SourceSpec("governance_executives", "organization", ("name",), ("role", "sub_role", "since"), ("governance-intelligence", "corporate-intelligence"), url_field="profile_url"),
     SourceSpec("governance_shareholders", "organization", ("name",), ("percentage", "previous_percentage", "as_of_date"), ("governance-intelligence", "corporate-intelligence"), date_field="as_of_date"),
     SourceSpec("hiring_jobs", "organization", ("title",), ("description", "location", "city", "country", "department", "job_category", "employment_type", "work_arrangement", "company_name", "company_verified"), ("business-insights", "corporate-intelligence"), date_field="posted_at", url_field="canonical_url", source_name_field="source_portal"),
-    SourceSpec("career_jobs", "organization", ("title",), ("description", "location", "employment_type", "work_arrangement", "department", "seniority", "company_name", "company_domain", "source_type"), ("business-insights", "corporate-intelligence"), date_field="posted_at", url_field="canonical_url", source_name_field="source_type"),
+    SourceSpec("career_jobs", "organization", ("title",), ("description", "location", "employment_type", "work_arrangement", "department", "seniority", "company_name", "company_domain", "source_type"), ("business-insights", "corporate-intelligence"), date_field="posted_at", url_field="canonical_url", source_name_field="source_type", competitor_field="company_id"),
     SourceSpec("industrial_facilities", "organization", ("canonical_name",), ("normalized_name", "facility_type", "address", "city", "region", "country", "discovery_status"), ("business-insights", "corporate-intelligence"), date_field="last_verified_at", url_field="source_url", source_name_field="source_title"),
     SourceSpec("technology_intelligence_findings", "organization", ("item_name",), ("pillar", "category", "description", "manufacturer", "model", "operational_role", "location", "evidence_type", "status", "extra"), ("technology-intelligence",), date_field="source_published_at", url_field="source_url", source_name_field="source_title"),
     SourceSpec("social_posts", "organization", ("post_text",), ("platform", "author_username", "tracked_handle", "post_type", "language", "public_metrics"), ("digital-social-intelligence", "business-insights"), date_field="published_at", url_field="post_url", source_name_field="platform"),
@@ -76,7 +76,11 @@ def resolve_competitor_id(row: dict[str, Any], spec: SourceSpec, competitors: li
     direct = row.get("competitor_id")
     if direct:
         return str(direct)
-    ref = row.get(spec.competitor_field or "") if spec.scope == "company_ref" else None
+    ref = (
+        row.get(spec.competitor_field or "")
+        if spec.competitor_field not in (None, "competitor_id")
+        else None
+    )
     if ref:
         ref_text = str(ref)
         for competitor in competitors:
@@ -128,9 +132,8 @@ def build_document(row: dict[str, Any], spec: SourceSpec, competitor_id: str | N
         rendered = _string(value).strip()
         if rendered and rendered not in {"{}", "[]"}:
             sections.append(f"{field.replace('_', ' ').title()}: {rendered}")
-    content = "\n".join(sections)
-    if not content:
-        content = title
+    body = "\n".join(sections)
+    content = f"Title: {title}" + (f"\n{body}" if body else "")
     content = content[:24000]
     date_value = row.get(spec.date_field) if spec.date_field else None
     url_value = row.get(spec.url_field) if spec.url_field else None
@@ -152,6 +155,8 @@ def build_document(row: dict[str, Any], spec: SourceSpec, competitor_id: str | N
         {
             "title": title,
             "content": content,
+            "competitor_id": competitor_id,
+            "pillar_slugs": classify_pillars(spec.pillars, row),
             "metadata": metadata,
             "source_name": source_value,
             "canonical_url": url_value,
