@@ -197,14 +197,21 @@ BEGIN
   -- Deleting an indexed source retains the citation snapshot and tenant key.
   DELETE FROM ai.rag_documents WHERE id = v_doc_a;
 
-  SELECT count(*), max(source_snapshot)
-  INTO v_citation_count, v_source_snapshot
+  SELECT count(*)
+  INTO v_citation_count
   FROM ai.message_citations
   WHERE organization_id = v_org_a
     AND message_id = v_answer_message
     AND citation_index = 1
     AND document_id IS NULL
     AND chunk_id IS NULL;
+
+  SELECT source_snapshot
+  INTO v_source_snapshot
+  FROM ai.message_citations
+  WHERE organization_id = v_org_a
+    AND message_id = v_answer_message
+    AND citation_index = 1;
 
   IF v_citation_count <> 1
      OR v_source_snapshot->>'source' <> 'SGS Careers' THEN
