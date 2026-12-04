@@ -49,7 +49,7 @@ def validate_local_dev_database(database_url: str) -> None:
                 ) AS can_retrieve
             """
         ).fetchone()
-        if not row["can_use_ai"] or not row["can_retrieve"]:
+        if not row[0] or not row[1]:
             raise RuntimeError("The local pilot service_role permissions are incomplete.")
         print("PASS: local Docker bootstrap, migration, and service_role access")
 
