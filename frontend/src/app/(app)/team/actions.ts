@@ -301,4 +301,4 @@ export async function updateWorkspaceMember(input: {
 
   if (error) fail("Member access could not be updated: " + error.message);
   return { success: true };
-}\n
+}
