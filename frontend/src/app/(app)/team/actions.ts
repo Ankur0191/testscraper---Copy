@@ -156,7 +156,7 @@ export async function createWorkspaceAccount(input: {
     .select("id, invited_user_id")
     .eq("organization_id", tenant.id)
     .eq("email", email)
-    .eq("status", "pending")
+    .in("status", ["pending", "cancelled"])
     .maybeSingle();
 
   if (inviteLookupError) fail("Existing account records could not be checked: " + inviteLookupError.message);
