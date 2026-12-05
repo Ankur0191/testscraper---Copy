@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import IntelHeader from "@/components/intel/IntelHeader";
 import IntelFilters from "@/components/intel/IntelFilters";
 import { FilterState } from "@/lib/types";
-import { FINANCIALS_2025 } from "@/data/mockFinancials";
+import type { CompetitorFinancials } from "@/data/mockFinancials";
+import { loadFinancialUniverse } from "@/lib/financial-currency/financialData";
+import { useOrgContext } from "@/lib/context/OrgContext";
+import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import { useFinancialCurrency } from "@/lib/financial-currency/FinancialCurrencyContext";
 import {
   TrendingUp,
@@ -27,7 +30,7 @@ const MARGIN_METRICS = [
   { key: "ebitMargin", label: "EBIT Margin" },
 ];
 
-function getMargin(f: (typeof FINANCIALS_2025)[0]): number | null {
+function getMargin(f: CompetitorFinancials): number | null {
   for (const m of MARGIN_METRICS) {
     const val = (f as any)[m.key];
     if (val !== null && val !== undefined) return val;
@@ -35,7 +38,7 @@ function getMargin(f: (typeof FINANCIALS_2025)[0]): number | null {
   return null;
 }
 
-function getMarginLabel(f: (typeof FINANCIALS_2025)[0]): string {
+function getMarginLabel(f: CompetitorFinancials): string {
   for (const m of MARGIN_METRICS) {
     const val = (f as any)[m.key];
     if (val !== null && val !== undefined) return m.label;
@@ -76,6 +79,35 @@ function MarginBar({ value }: { value: number | null }) {
 
 export default function FinancialsPage() {
   const { formatMetric } = useFinancialCurrency();
+  const { organizationId } = useOrgContext();
+  const [financials, setFinancials] = useState<CompetitorFinancials[]>([]);
+  const [loadingFinancials, setLoadingFinancials] = useState(true);
+  const [financialsError, setFinancialsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      if (!SUPABASE_CONFIGURED || !organizationId) {
+        setFinancialsError("Supabase workspace context is unavailable. Financial records could not be loaded.");
+        setLoadingFinancials(false);
+        return;
+      }
+      try {
+        const rows = await loadFinancialUniverse(createClient(), organizationId);
+        if (cancelled) return;
+        setFinancials(rows);
+        setFinancialsError(null);
+      } catch (error) {
+        if (cancelled) return;
+        setFinancialsError(error instanceof Error ? error.message : "Could not load financial records from Supabase.");
+      } finally {
+        if (!cancelled) setLoadingFinancials(false);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [organizationId]);
+
   const [filters, setFilters] = useState<FilterState>({
     competitor: [],
     signal: [],
@@ -86,14 +118,14 @@ export default function FinancialsPage() {
   });
 
   const [openingSlug, setOpeningSlug] = useState<string | null>(null);
-  const openingCompetitor = FINANCIALS_2025.find((company) => company.slug === openingSlug);
+  const openingCompetitor = financials.find((company) => company.slug === openingSlug);
 
   const filtered = useMemo(() => {
-    return FINANCIALS_2025.filter((f) => {
+    return financials.filter((f) => {
       if (filters.competitor.length > 0 && !filters.competitor.includes(f.name)) return false;
       return true;
     });
-  }, [filters]);
+  }, [filters, financials]);
 
   const totalRevCount = filtered.filter((f) => f.revenue !== null).length;
   const avgMargin =
@@ -113,9 +145,12 @@ export default function FinancialsPage() {
         timeFilter={filters.time}
         setTimeFilter={(t) => setFilters((f) => ({ ...f, time: t }))}
         title="Financial Intelligence"
-        subtitle="FY2025 verified financial data across the TIC competitive landscape."
+        subtitle="Verified financial disclosures and market data across the TIC competitive landscape."
       />
       <IntelFilters filters={filters} setFilters={setFilters} />
+
+      {loadingFinancials && <div className="px-6 py-4 text-[12px] font-semibold text-slate-500">Loading financial disclosures from Supabase…</div>}
+      {financialsError && <div className="mx-6 my-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] font-semibold text-amber-900">{financialsError}</div>}
 
       {openingSlug && (
         <div className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[2px]" role="status" aria-live="polite">
@@ -190,11 +225,11 @@ export default function FinancialsPage() {
               Competitive Universe
             </h2>
             <p className="text-[12px] text-gray-500 font-medium mt-0.5">
-              Click any company to explore detailed financials, charts, and intelligence
+              Click any company to explore its connected financial disclosures, charts, ratios, and sources
             </p>
           </div>
           <div className="text-[12px] font-bold text-gray-400 uppercase tracking-widest bg-gray-100 px-3 py-1.5 rounded-full">
-            {filtered.length} Companies · FY2025
+            {filtered.length} Companies · Latest disclosed period
           </div>
         </div>
 
@@ -256,7 +291,7 @@ export default function FinancialsPage() {
                   {/* Primary Revenue Metric */}
                   <div className="mb-5 rounded-xl border border-slate-100 bg-gradient-to-r from-violet-50/80 to-cyan-50/70 px-4 py-3.5">
                     <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-slate-500">
-                      Revenue · FY2025
+                      Revenue · {comp.period}
                     </p>
                     {hasFullData ? (
                       <p className="text-[24px] font-black tracking-tight text-slate-950">
@@ -324,13 +359,18 @@ export default function FinancialsPage() {
               </a>
             );
           })}
+          {!loadingFinancials && !financialsError && filtered.length === 0 && (
+            <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+              <p className="text-[15px] font-extrabold text-slate-800">No financial coverage found</p>
+              <p className="mt-1 text-[12px] text-slate-500">No normalized financial facts are connected to this workspace yet.</p>
+            </div>
+          )}
         </div>
 
         {/* Source Attribution */}
         <div className="mt-10 border-t border-gray-200 pt-6">
           <p className="text-[11px] text-gray-400 font-medium">
-            All financial data is sourced from official company annual reports, investor relations pages, regulatory filings, and verified third-party analyses (where indicated).
-            Data reflects fiscal year 2025. Figures are in reported currencies — no cross-currency normalization applied.
+            Company metrics are loaded from the TIC workspace financial_facts and financial_sources tables. Original reported currencies are retained; display conversion uses the global currency selector.
           </p>
         </div>
       </div>
