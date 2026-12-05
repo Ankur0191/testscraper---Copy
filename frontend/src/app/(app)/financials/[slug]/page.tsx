@@ -698,13 +698,13 @@ export default function CompetitorFinancialPage() {
 
   return (
     <>
-      <style>{\`
+      <style>{`
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes modalIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
         .animate-fadein { animation: fadeIn 0.28s ease forwards; }
         .animate-modal-in { animation: modalIn 0.2s ease forwards; }
         .financial-scroll { scroll-margin-top: 112px; }
-      \`}</style>
+      `}</style>
 
       {/* Financial workspace only. The global AppShell, top bar, sidebar and notification control are untouched. */}
       <div className="min-h-full bg-[#F5F7FB]">
