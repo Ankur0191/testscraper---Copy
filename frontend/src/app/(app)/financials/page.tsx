@@ -128,16 +128,10 @@ export default function FinancialsPage() {
   }, [filters, financials]);
 
   const totalRevCount = filtered.filter((f) => f.revenue !== null).length;
-  const avgMargin =
-    filtered
-      .map((f) => getMargin(f))
-      .filter((v): v is number => v !== null)
-      .reduce((a, b, _, arr) => a + b / arr.length, 0);
-  const avgGrowth =
-    filtered
-      .map((f) => f.revenueGrowth ?? f.organicGrowth)
-      .filter((v): v is number => v !== null)
-      .reduce((a, b, _, arr) => a + b / arr.length, 0);
+  const marginValues = filtered.map((f) => getMargin(f)).filter((v): v is number => v !== null);
+  const growthValues = filtered.map((f) => f.revenueGrowth ?? f.organicGrowth).filter((v): v is number => v !== null);
+  const avgMargin = marginValues.length ? marginValues.reduce((a, b) => a + b, 0) / marginValues.length : Number.NaN;
+  const avgGrowth = growthValues.length ? growthValues.reduce((a, b) => a + b, 0) / growthValues.length : Number.NaN;
 
   return (
     <div className="flex flex-col min-h-full bg-[#F8F9FC]">
