@@ -53,7 +53,7 @@ function saveDefault(slug: string, chartKey: string, type: "bar" | "pie") {
 }
 
 // ─── Tooltip ──────────────────────────────────────────────────────────────────
-function ChartTooltip({ active, payload, label, suffix = "" }: any) {
+function ChartTooltip({ active, payload, label, suffix = "", currencyValue = suffix === "M" }: any) {
   const { currency } = useFinancialCurrency();
   const symbol = new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 })
     .formatToParts(0).find((part) => part.type === "currency")?.value ?? currency + " ";
@@ -70,8 +70,8 @@ function ChartTooltip({ active, payload, label, suffix = "" }: any) {
           <span className="font-extrabold text-white">
             {typeof p.value === "number"
               ? p.value >= 1000
-                ? `${symbol}${(p.value / 1000).toFixed(1)}B`
-                : `${symbol}${p.value.toLocaleString("en-US", { maximumFractionDigits: 1 })}${suffix}`
+                ? `${currencyValue ? symbol : ""}${(p.value / 1000).toFixed(1)}B`
+                : `${currencyValue ? symbol : ""}${p.value.toLocaleString("en-US", { maximumFractionDigits: 1 })}${suffix}`
               : "—"}
           </span>
         </div>
@@ -80,7 +80,8 @@ function ChartTooltip({ active, payload, label, suffix = "" }: any) {
   );
 }
 function PctTooltip(props: any) { return <ChartTooltip {...props} suffix="%" />; }
-function RevTooltip(props: any) { return <ChartTooltip {...props} suffix="M" />; }
+function RevTooltip(props: any) { return <ChartTooltip {...props} suffix="M" currencyValue />; }
+function CountTooltip(props: any) { return <ChartTooltip {...props} suffix="" currencyValue={false} />; }
 
 // ─── Pie label ────────────────────────────────────────────────────────────────
 const RADIAN = Math.PI / 180;
@@ -434,7 +435,7 @@ const axisStyle = { fontSize: 11, fontWeight: 700, fill: "#9ca3af", fontFamily: 
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 export default function CompetitorFinancialPage() {
-  const { currency, convertAmount, formatMetric: displayMetric, formatMillions: displayMillions } = useFinancialCurrency();
+  const { convertAmount, formatMetric: displayMetric, formatMillions: displayMillions } = useFinancialCurrency();
   const params = useParams();
   const slug = params?.slug as string;
   const comp = getFinancialsBySlug(slug);
@@ -1167,7 +1168,7 @@ export default function CompetitorFinancialPage() {
                             <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" horizontal={false} />
                             <XAxis type="number" tick={{ ...axisStyle, fontSize: 9 }} axisLine={false} tickLine={false} tickFormatter={(v) => (v / 1000).toFixed(0) + "K"} />
                             <YAxis type="category" dataKey="name" tick={{ ...axisStyle, fontSize: 9 }} width={82} axisLine={false} tickLine={false} />
-                            <Tooltip content={<RevTooltip />} cursor={{ fill: "#f8fafc" }} />
+                            <Tooltip content={<CountTooltip />} cursor={{ fill: "#f8fafc" }} />
                             <Bar dataKey="value" name="Employees" radius={[0, 5, 5, 0]}>
                               {employeeData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? INDIGO : "#cbd5e1"} opacity={entry.isCurrent ? 1 : 0.72} />)}
                             </Bar>
@@ -1181,7 +1182,7 @@ export default function CompetitorFinancialPage() {
                             <Pie data={employeeData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={104} label={PieLabel} labelLine={false}>
                               {employeeData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? INDIGO : PEER_COLORS[index % PEER_COLORS.length]} />)}
                             </Pie>
-                            <Tooltip content={<RevTooltip />} />
+                            <Tooltip content={<CountTooltip />} />
                             <Legend iconSize={8} />
                           </PieChart>
                         </ResponsiveContainer>
