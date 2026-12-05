@@ -1,608 +1,303 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { createClient } from "@/lib/supabase/client";
-import {
-  UserPlus, Crown, Shield, User, Eye,
-  Check, X, Mail, Trash2, Clock, Lock,
-  ChevronDown, ChevronUp, BarChart3, Newspaper,
-  Building2, Briefcase, Tag, Globe, FileText, Users,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import RivalMapLoader from "@/components/ui/RivalMapLoader";
+import { useEffect, useState } from "react";
+import { BadgeCheck, BriefcaseBusiness, CheckCircle2, Crown, Eye, LoaderCircle, LockKeyhole, Mail, RefreshCw, Shield, Trash2, UserPlus, Users, X } from "lucide-react";
+import { cancelWorkspaceInvitation, createWorkspaceInvitation, getTeamPageData, updateWorkspaceMember } from "./actions";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-type Role = "owner" | "admin" | "member" | "viewer";
-
-const PILLARS = [
-  { id: "financial",  label: "Financial",              icon: BarChart3,  desc: "Revenue, margins, financial reports"   },
-  { id: "news",       label: "News & M&A",             icon: Newspaper,  desc: "Press releases, M&A activity"          },
-  { id: "governance", label: "Leadership & Governance", icon: Building2, desc: "Board members, executives"             },
-  { id: "linkedin",   label: "LinkedIn",               icon: Briefcase,  desc: "LinkedIn company intelligence"         },
-  { id: "pricing",    label: "Pricing",                icon: Tag,        desc: "Pricing data and changes"              },
-  { id: "expansion",  label: "Expansion & Geo",        icon: Globe,      desc: "Geographic expansion signals"          },
-  { id: "reports",    label: "Reports",                icon: FileText,   desc: "Generated analysis reports"            },
-] as const;
-
-type PillarId = typeof PILLARS[number]["id"];
-type PillarAccess = "full" | "read" | "none";
-
-interface Member {
-  id: string;
-  role: Role;
-  joined_at: string;
-  user_id: string;
-  profiles: { full_name: string | null; avatar_url: string | null } | null;
-  email?: string;
-  pillar_access?: Record<PillarId, PillarAccess>;
-}
-
-interface Invite {
-  id: string;
-  email: string;
-  role: Role;
-  created_at: string;
-  pillar_access?: Record<PillarId, PillarAccess>;
-}
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const ROLE_CONFIG: Record<Role, {
-  label: string; icon: React.ElementType; color: string;
-  bg: string; border: string; description: string;
-}> = {
-  owner:  { label: "Owner",  icon: Crown,  color: "text-amber-600", bg: "bg-amber-50",      border: "border-amber-200",      description: "Full access — billing, org settings, delete org" },
-  admin:  { label: "Admin",  icon: Shield, color: "text-[#A05AFF]", bg: "bg-[#A05AFF]/5",   border: "border-[#A05AFF]/20",   description: "Manage competitors, team members, and intelligence" },
-  member: { label: "Member", icon: User,   color: "text-blue-600",  bg: "bg-blue-50",       border: "border-blue-200",       description: "Add/edit intelligence, run scraping, view all data" },
-  viewer: { label: "Viewer", icon: Eye,    color: "text-gray-500",  bg: "bg-gray-50",       border: "border-gray-200",       description: "Read-only access to all intelligence" },
+type Role = "admin" | "member" | "viewer";
+type Level = "none" | "read" | "contribute" | "admin";
+type Pillar = "financial" | "news" | "governance" | "linkedin" | "pricing" | "expansion" | "reports";
+type Access = Record<Pillar, Level>;
+type Member = {
+  id: string; userId: string; name: string; email: string; avatarUrl: string | null;
+  role: "owner" | Role; title: string; pillarAccess: Partial<Access>; joinedAt: string; isCurrentUser: boolean;
 };
-const ROLE_ORDER: Role[] = ["owner", "admin", "member", "viewer"];
+type Invite = {
+  id: string; email: string; fullName: string; title: string; role: Role;
+  pillarAccess: Partial<Access>; createdAt: string; expiresAt: string;
+};
+type Data = { workspaceName: string; members: Member[]; invitations: Invite[] };
+type Draft = { role: Role; title: string; pillarAccess: Access };
 
-const ACCESS_STYLES: Record<PillarAccess, string> = {
-  full: "bg-[#A05AFF]/10 border-[#A05AFF]/30 text-[#A05AFF]",
-  read: "bg-blue-50 border-blue-200 text-blue-600",
-  none: "bg-gray-50 border-gray-200 text-gray-400",
+const PILLARS: Array<{ code: Pillar; name: string; desc: string }> = [
+  { code: "financial", name: "Financial", desc: "Revenue, margins and financial reports" },
+  { code: "news", name: "News & M&A", desc: "Press releases, deals and company activity" },
+  { code: "governance", name: "Leadership & Governance", desc: "Board, executives and shareholders" },
+  { code: "linkedin", name: "Workforce & Hiring", desc: "Jobs, hiring patterns and workforce signals" },
+  { code: "pricing", name: "Pricing", desc: "Pricing data and commercial changes" },
+  { code: "expansion", name: "Expansion & Strategy", desc: "Geographic moves and strategic activity" },
+  { code: "reports", name: "Reports & Analysis", desc: "Generated analysis and work products" },
+];
+const LEVELS: Array<{ value: Level; label: string }> = [
+  { value: "none", label: "No access" }, { value: "read", label: "Read only" },
+  { value: "contribute", label: "Create & edit" }, { value: "admin", label: "Full control" },
+];
+const ROLES: Array<{ value: Role; label: string }> = [
+  { value: "admin", label: "Admin" }, { value: "member", label: "Member" }, { value: "viewer", label: "Viewer" },
+];
+const EMPTY: Access = {
+  financial: "none", news: "none", governance: "none", linkedin: "none",
+  pricing: "none", expansion: "none", reports: "none",
 };
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function getInitials(name: string | null, email?: string): string {
-  if (name) {
-    const p = name.trim().split(/\s+/);
-    return p.length >= 2 ? (p[0][0] + p[p.length - 1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
-  }
-  return (email ?? "?").slice(0, 2).toUpperCase();
+function normalize(access?: Partial<Access>): Access { return { ...EMPTY, ...(access ?? {}) }; }
+function dateLabel(value: string) {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
+}
+function toDrafts(members: Member[]): Record<string, Draft> {
+  return Object.fromEntries(members.map((m) => [m.id, {
+    role: m.role === "owner" ? "member" : m.role,
+    title: m.title || "",
+    pillarAccess: normalize(m.pillarAccess),
+  }]));
 }
 
-function defaultAccess(role: Role): Record<PillarId, PillarAccess> {
-  const level: PillarAccess = role === "viewer" ? "read" : "full";
-  return Object.fromEntries(PILLARS.map(p => [p.id, level])) as Record<PillarId, PillarAccess>;
-}
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function RoleBadge({ role }: { role: Role }) {
-  const cfg = ROLE_CONFIG[role];
-  const Icon = cfg.icon;
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border", cfg.bg, cfg.border, cfg.color)}>
-      <Icon className="w-3 h-3" />{cfg.label}
-    </span>
-  );
-}
-
-function PillarGrid({
-  access, onChange, disabled,
-}: {
-  access: Record<PillarId, PillarAccess>;
-  onChange?: (pa: Record<PillarId, PillarAccess>) => void;
-  disabled?: boolean;
+function PillarGrid({ value, onChange, disabled = false }: {
+  value: Access; onChange: (next: Access) => void; disabled?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-      {PILLARS.map(pillar => {
-        const Icon = pillar.icon;
-        const current = access[pillar.id] ?? "read";
-        return (
-          <div key={pillar.id} className="flex items-center justify-between gap-3 bg-gray-50/80 rounded-xl px-3.5 py-3 border border-gray-100">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-white border border-gray-200 flex items-center justify-center shrink-0">
-                <Icon className="w-3.5 h-3.5 text-gray-500" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[12px] font-bold text-gray-800">{pillar.label}</p>
-                <p className="text-[10px] text-gray-400 truncate">{pillar.desc}</p>
-              </div>
-            </div>
-            {disabled ? (
-              <span className={cn("text-[11px] font-bold px-2.5 py-1 rounded-lg border shrink-0", ACCESS_STYLES[current])}>
-                {current === "full" ? "Full" : current === "read" ? "Read" : "None"}
-              </span>
-            ) : (
-              <select
-                value={current}
-                onChange={e => onChange?.({ ...access, [pillar.id]: e.target.value as PillarAccess })}
-                className={cn("text-[11px] font-bold rounded-lg border px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-[#A05AFF]/30 transition-all cursor-pointer shrink-0", ACCESS_STYLES[current])}
-              >
-                <option value="full">Full Access</option>
-                <option value="read">Read Only</option>
-                <option value="none">No Access</option>
-              </select>
-            )}
-          </div>
-        );
-      })}
+    <div className="grid gap-2 sm:grid-cols-2">
+      {PILLARS.map((p) => (
+        <label key={p.code} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50/80 px-3 py-2.5">
+          <span className="min-w-0">
+            <span className="block text-xs font-bold text-gray-800">{p.name}</span>
+            <span className="mt-0.5 block truncate text-[10px] text-gray-400">{p.desc}</span>
+          </span>
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            <select aria-label={p.name + " access"} value={p.code === "pricing" ? "none" : value[p.code]}
+              disabled={disabled || p.code === "pricing"}
+              onChange={(e) => onChange({ ...value, [p.code]: e.target.value as Level })}
+              className="max-w-[142px] rounded-lg border border-gray-200 bg-white px-2 py-2 text-[11px] font-bold text-gray-700 outline-none focus:border-violet-400 disabled:cursor-not-allowed disabled:opacity-60">
+              {(p.code === "financial" || p.code === "linkedin"
+                ? LEVELS.filter((o) => o.value === "none" || o.value === "read")
+                : p.code === "pricing"
+                  ? LEVELS.filter((o) => o.value === "none")
+                  : LEVELS
+              ).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            {p.code === "pricing" && <span className="text-[9px] font-semibold text-gray-400">Not connected</span>}
+          </span>
+        </label>
+      ))}
     </div>
   );
 }
-
-function MemberPillarPanel({
-  memberId, role, access, canManage,
-}: {
-  memberId: string; role: Role;
-  access: Record<PillarId, PillarAccess>; canManage: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [localAccess, setLocalAccess] = useState(access);
-
-  if (role === "owner" || role === "admin") {
-    return <p className="text-[11px] text-gray-400 flex items-center gap-1.5 mt-1"><Lock className="w-3 h-3" />Full access to all pillars</p>;
-  }
-
-  return (
-    <div className="mt-2">
-      <button
-        onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1.5 text-[12px] font-bold text-gray-500 hover:text-[#A05AFF] transition-colors"
-      >
-        <Lock className="w-3.5 h-3.5" />
-        Pillar Permissions
-        {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        <span className="text-[10px] font-normal text-gray-400 ml-1">
-          ({Object.values(localAccess).filter(v => v === "full").length} full, {Object.values(localAccess).filter(v => v === "read").length} read)
-        </span>
-      </button>
-      {open && (
-        <div className="mt-3">
-          <PillarGrid
-            access={localAccess}
-            onChange={canManage ? setLocalAccess : undefined}
-            disabled={!canManage}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function TeamPage() {
-  const [members, setMembers] = useState<Member[]>([]);
-  const [invites, setInvites] = useState<Invite[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [currentRole, setCurrentRole] = useState<Role | null>(null);
-  const [orgId, setOrgId] = useState<string | null>(null);
+  const [data, setData] = useState<Data | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [loading, setLoading] = useState(true);
-
-  // ── Invite form state ──────────────────────────────────────────────────────
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<Role>("member");
-  const [inviteAccess, setInviteAccess] = useState<Record<PillarId, PillarAccess>>(defaultAccess("member"));
-  const [inviting, setInviting] = useState(false);
-  const [inviteError, setInviteError] = useState<string | null>(null);
-  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
-
-  // Reset pillar access when role changes
-  useEffect(() => { setInviteAccess(defaultAccess(inviteRole)); }, [inviteRole]);
-
-  useEffect(() => { loadTeam(); }, []);
+  const [saving, setSaving] = useState(false);
+  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [title, setTitle] = useState("");
+  const [role, setRole] = useState<Role>("member");
+  const [inviteAccess, setInviteAccess] = useState<Access>({ ...EMPTY });
+  const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   async function loadTeam() {
     setLoading(true);
     try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      setCurrentUserId(user.id);
-
-      type MyRow = { organization_id: string; role: string };
-      const { data: myMember } = await (supabase
-        .from("organization_members")
-        .select("organization_id, role")
-        .eq("user_id", user.id)
-        .limit(1)
-        .maybeSingle() as unknown as Promise<{ data: MyRow | null; error: unknown }>);
-
-      if (myMember) {
-        setOrgId(myMember.organization_id);
-        setCurrentRole(myMember.role as Role);
-
-        const { data: allMembers } = await (supabase
-          .from("organization_members")
-          .select("id, role, joined_at, user_id, profiles ( full_name, avatar_url )")
-          .eq("organization_id", myMember.organization_id)
-          .order("joined_at", { ascending: true }) as unknown as Promise<{ data: Member[] | null; error: unknown }>);
-        setMembers((allMembers ?? []) as unknown as Member[]);
-
-        try {
-          const { data: pending } = await (supabase
-            .from("organization_invites")
-            .select("id, email, role, created_at, pillar_access")
-            .eq("organization_id", myMember.organization_id)
-            .eq("status", "pending")
-            .order("created_at", { ascending: false }) as unknown as Promise<{ data: Invite[] | null; error: unknown }>);
-          setInvites(pending ?? []);
-        } catch { /* invites table may not exist */ }
-      } else {
-        // No org record — treat as owner of their own workspace
-        setCurrentRole("owner");
-      }
-    } finally {
-      setLoading(false);
-    }
+      const result = await getTeamPageData() as Data;
+      setData(result);
+      setDrafts(toDrafts(result.members));
+    } catch (err) {
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Team data could not be loaded." });
+    } finally { setLoading(false); }
   }
+  useEffect(() => { void loadTeam(); }, []);
 
-  async function handleInvite(e: React.FormEvent) {
-    e.preventDefault();
-    if (!inviteEmail.trim()) return;
-    setInviting(true);
-    setInviteError(null);
-    setInviteSuccess(null);
-
+  async function invite(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setSaving(true); setNotice(null);
     try {
-      if (!orgId) {
-        // No org yet — show a clear message rather than silently failing
-        setInviteError("Your workspace hasn't been fully set up yet. Apply the DB migrations first, then try again.");
-        return;
-      }
-
-      const supabase = createClient();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error } = await (supabase.from("organization_invites").insert({
-        organization_id: orgId,
-        email: inviteEmail.trim().toLowerCase(),
-        role: inviteRole,
-        invited_by: currentUserId,
-        pillar_access: inviteAccess,
-      } as any) as unknown as Promise<{ error: { code: string; message: string } | null }>);
-
-      if (error) {
-        if (error.code === "23505") setInviteError("An invite for this email is already pending.");
-        else if (error.code === "42P01") setInviteError("Invite system not configured — apply the DB migrations first.");
-        else setInviteError(error.message);
-      } else {
-        setInviteSuccess(`Invite sent to ${inviteEmail.trim()}`);
-        setInviteEmail("");
-        setInviteRole("member");
-        setInviteAccess(defaultAccess("member"));
-        await loadTeam();
-      }
-    } finally {
-      setInviting(false);
-    }
+      const result = await createWorkspaceInvitation({ email, fullName, title, role, pillarAccess: inviteAccess });
+      setNotice({ kind: "success", text: "Secure setup email sent to " + result.email + ". They will set their own password before accessing RivalMap." });
+      setEmail(""); setFullName(""); setTitle(""); setRole("member"); setInviteAccess({ ...EMPTY });
+      await loadTeam();
+    } catch (err) {
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Invitation could not be sent." });
+    } finally { setSaving(false); }
   }
 
-  async function updateRole(memberId: string, newRole: Role) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const supabase = createClient() as any;
-    await supabase.from("organization_members").update({ role: newRole }).eq("id", memberId);
-    await loadTeam();
+  async function saveMember(member: Member) {
+    const draft = drafts[member.id]; if (!draft) return;
+    setSaving(true); setNotice(null);
+    try {
+      await updateWorkspaceMember({ memberId: member.id, role: draft.role, title: draft.title, pillarAccess: draft.pillarAccess });
+      setNotice({ kind: "success", text: "Access updated for " + member.name + "." });
+      await loadTeam();
+    } catch (err) {
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Member access could not be updated." });
+    } finally { setSaving(false); }
   }
 
-  async function removeMember(memberId: string) {
-    if (!confirm("Remove this team member?")) return;
-    await createClient().from("organization_members").delete().eq("id", memberId);
-    await loadTeam();
+  async function revoke(id: string) {
+    setSaving(true); setNotice(null);
+    try {
+      await cancelWorkspaceInvitation(id);
+      setNotice({ kind: "success", text: "Invitation revoked. Its setup link can no longer grant workspace access." });
+      await loadTeam();
+    } catch (err) {
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Invitation could not be revoked." });
+    } finally { setSaving(false); }
   }
 
-  async function cancelInvite(inviteId: string) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const supabase = createClient() as any;
-    await supabase.from("organization_invites").update({ status: "cancelled" }).eq("id", inviteId);
-    await loadTeam();
-  }
-
-  // canManage: owners and admins can manage. If no org record exists,
-  // the current user is treated as owner of their own workspace.
-  const canManage = currentRole === "owner" || currentRole === "admin";
-
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-5xl px-6 py-8">
-        <RivalMapLoader
-          variant="panel"
-          title="Loading your workspace team"
-          subtitle="Checking member roles, invitations and access permissions."
-        />
+  if (loading && !data) return (
+    <div className="mx-auto max-w-6xl px-5 py-16">
+      <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-6 text-sm font-semibold text-gray-500">
+        <LoaderCircle className="h-5 w-5 animate-spin text-violet-600" /> Loading workspace members and permissions…
       </div>
-    );
-  }
+    </div>
+  );
 
   return (
-    <div className="px-6 py-8 max-w-4xl mx-auto space-y-8">
-
-      {/* ── Header ── */}
-      <div>
-        <h1 className="text-[28px] font-extrabold text-gray-900 tracking-tight">Team Access</h1>
-        <p className="text-[14px] text-gray-500 font-medium mt-1">
-          Invite colleagues and control which intelligence pillars they can access.
-        </p>
-      </div>
-
-      {/* ── Role reference ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {ROLE_ORDER.map(role => {
-          const cfg = ROLE_CONFIG[role];
-          const Icon = cfg.icon;
-          return (
-            <div key={role} className={cn("p-4 rounded-2xl border", cfg.bg, cfg.border)}>
-              <div className={cn("flex items-center gap-1.5 font-extrabold text-[13px] mb-1.5", cfg.color)}>
-                <Icon className="w-3.5 h-3.5" />{cfg.label}
-              </div>
-              <p className="text-[11px] text-gray-500 leading-relaxed">{cfg.description}</p>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* ── Success / error feedback ── */}
-      {inviteSuccess && (
-        <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-3.5">
-          <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-          <p className="text-[13px] font-bold text-emerald-700">{inviteSuccess}</p>
-          <button onClick={() => setInviteSuccess(null)} className="ml-auto text-emerald-400 hover:text-emerald-600">
-            <X className="w-4 h-4" />
-          </button>
+    <div className="mx-auto max-w-6xl space-y-7 px-5 py-8 sm:px-7">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-600">Workspace administration</p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-gray-950">Team & access</h1>
+          <p className="mt-2 text-sm text-gray-500">{data?.workspaceName ?? "Workspace"} · Create executive accounts and control intelligence access.</p>
         </div>
-      )}
+        <button type="button" onClick={() => void loadTeam()} disabled={loading || saving}
+          className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50">
+          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+        </button>
+      </header>
 
-      {/* ── INVITE FORM — always visible ── */}
-      <div className="bg-white rounded-3xl border-2 border-[#A05AFF]/20 shadow-sm overflow-hidden">
-        {/* Form header */}
-        <div className="px-7 py-5 border-b border-gray-100 bg-gradient-to-r from-[#A05AFF]/5 to-[#4BCBEB]/5 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#A05AFF]/10 flex items-center justify-center shrink-0">
-            <UserPlus className="w-4.5 h-4.5 text-[#A05AFF]" />
-          </div>
-          <div>
-            <h2 className="text-[15px] font-extrabold text-gray-900">Invite Team Member</h2>
-            <p className="text-[12px] text-gray-500">Enter their email, choose a role, then configure per-pillar access</p>
-          </div>
+      {notice && <div role="status" className={"flex items-start gap-2 rounded-xl border px-4 py-3 text-sm font-semibold " + (notice.kind === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700")}>
+        {notice.kind === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <X className="mt-0.5 h-4 w-4 shrink-0" />}<span>{notice.text}</span>
+      </div>}
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+          <div className="mb-1.5 flex items-center gap-2 text-sm font-extrabold text-amber-700"><Crown className="h-4 w-4" /> Owner</div>
+          <p className="text-[11px] leading-relaxed text-gray-500">Exclusive workspace ownership and authority to appoint or revoke executives.</p>
         </div>
+        <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4">
+          <div className="mb-1.5 flex items-center gap-2 text-sm font-extrabold text-violet-700"><Shield className="h-4 w-4" /> Admin</div>
+          <p className="text-[11px] leading-relaxed text-gray-500">Administrative product role. Pillar data access is separately configurable.</p>
+        </div>
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4">
+          <div className="mb-1.5 flex items-center gap-2 text-sm font-extrabold text-blue-700"><BriefcaseBusiness className="h-4 w-4" /> Executive</div>
+          <p className="text-[11px] leading-relaxed text-gray-500">Titles such as CFO, CSO, CIO, CTO, COO, CMO or CRO with tailored pillar access.</p>
+        </div>
+        <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
+          <div className="mb-1.5 flex items-center gap-2 text-sm font-extrabold text-gray-600"><Eye className="h-4 w-4" /> Viewer</div>
+          <p className="text-[11px] leading-relaxed text-gray-500">Read-only or selected access, based on the permissions you assign.</p>
+        </div>
+      </section>
 
-        <form onSubmit={handleInvite} className="px-7 py-6 space-y-6">
-          {/* Email + Role row */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1 relative">
-              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-              <input
-                id="invite-email"
-                type="email"
-                required
-                value={inviteEmail}
-                onChange={e => setInviteEmail(e.target.value)}
-                placeholder="colleague@company.com"
-                disabled={inviting}
-                className="w-full pl-10 pr-4 py-3 text-[13px] rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#A05AFF] focus:outline-none focus:ring-2 focus:ring-[#A05AFF]/20 transition-all font-medium text-gray-900 placeholder:text-gray-400"
-              />
-            </div>
-            <div className="flex gap-3">
-              <select
-                id="invite-role"
-                value={inviteRole}
-                onChange={e => setInviteRole(e.target.value as Role)}
-                disabled={inviting}
-                className="px-4 py-3 text-[13px] rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#A05AFF] focus:outline-none font-bold text-gray-700 transition-all"
-              >
-                <option value="admin">Admin</option>
-                <option value="member">Member</option>
-                <option value="viewer">Viewer</option>
+      <section className="overflow-hidden rounded-3xl border border-violet-200 bg-white shadow-sm">
+        <div className="flex items-center gap-3 border-b border-gray-100 bg-gradient-to-r from-violet-50 to-cyan-50 px-6 py-5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700"><UserPlus className="h-5 w-5" /></div>
+          <div><h2 className="text-base font-extrabold text-gray-900">Create an executive account</h2><p className="mt-0.5 text-xs text-gray-500">Set their designation, application role and pillar permissions before sending a secure setup email.</p></div>
+        </div>
+        <form onSubmit={invite} className="space-y-5 p-6">
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className="block">
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Work email</span>
+              <span className="relative block"><Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="colleague@company.com" disabled={saving}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-3 text-sm font-medium text-gray-900 outline-none focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+              </span>
+            </label>
+            <label className="block"><span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Full name</span>
+              <input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Jane Smith" disabled={saving}
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-medium text-gray-900 outline-none focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+            </label>
+            <label className="block"><span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Executive title / designation</span>
+              <input required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Chief Strategy Officer (CSO)" disabled={saving}
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-medium text-gray-900 outline-none focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+            </label>
+            <label className="block"><span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Application role</span>
+              <select value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={saving}
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-bold text-gray-800 outline-none focus:border-violet-400 focus:bg-white">
+                {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
               </select>
-              <button
-                id="invite-submit"
-                type="submit"
-                disabled={inviting || !inviteEmail.trim()}
-                className="flex items-center gap-2 px-5 py-3 bg-[#A05AFF] text-white text-[13px] font-bold rounded-xl hover:bg-[#A05AFF]/90 transition-all disabled:opacity-50 shadow-sm whitespace-nowrap"
-              >
-                {inviting ? <RivalMapLoader variant="inline" title="Sending invitation" /> : <UserPlus className="w-4 h-4" />}
-                Send Invite
-              </button>
-            </div>
+              <span className="mt-1 block text-[10px] text-gray-400">Owner access cannot be delegated.</span>
+            </label>
           </div>
 
-          {/* ── Pillar Access ── */}
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <Lock className="w-4 h-4 text-[#A05AFF]" />
-              <p className="text-[13px] font-extrabold text-gray-800">
-                Pillar Access
-                <span className="ml-2 text-[12px] font-normal text-gray-400">
-                  — set what this person can see and edit
-                </span>
-              </p>
+            <div className="mb-3 flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-violet-600" />
+              <div><p className="text-xs font-extrabold text-gray-800">Pillar-by-pillar permissions</p><p className="mt-0.5 text-[11px] text-gray-400">New invitations start with no access. Grant only the areas this person needs.</p></div>
             </div>
-
-            {inviteRole === "admin" ? (
-              <div className="bg-[#A05AFF]/5 border border-[#A05AFF]/15 rounded-xl px-4 py-3 flex items-center gap-2">
-                <Check className="w-4 h-4 text-[#A05AFF] shrink-0" />
-                <p className="text-[12px] font-semibold text-[#A05AFF]">
-                  Admins automatically receive <strong>Full Access</strong> to all pillars.
-                </p>
-              </div>
-            ) : (
-              <PillarGrid access={inviteAccess} onChange={setInviteAccess} />
-            )}
+            <PillarGrid value={inviteAccess} onChange={setInviteAccess} disabled={saving} />
           </div>
 
-          {/* Error */}
-          {inviteError && (
-            <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-              <X className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-              <p className="text-[12px] font-semibold text-red-700">{inviteError}</p>
-            </div>
-          )}
-
-          {/* Info banner when no org yet */}
-          {!orgId && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-              <p className="text-[12px] font-semibold text-amber-700">
-                ⚠️ Your workspace organisation record hasn't been created yet. Invites require the
-                <code className="mx-1 bg-amber-100 px-1 rounded text-[11px]">organization_invites</code>
-                table — apply your DB migrations to enable sending invites.
-              </p>
-            </div>
-          )}
+          <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3">
+            <p className="text-[11px] leading-relaxed text-blue-800"><strong>Permission levels:</strong> Read only = view. Create & edit = view, create and edit. Full control = view, create, edit, delete and manage. No access = blocked from that pillar's protected data.</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-5">
+            <p className="max-w-xl text-[11px] leading-relaxed text-gray-400">RivalMap sends a one-time invitation email. The recipient verifies their address and creates their own password; the Owner never sends a shared plaintext password.</p>
+            <button type="submit" disabled={saving || !email.trim() || !title.trim()}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 text-sm font-extrabold text-white shadow-sm hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50">
+              {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Send secure invitation
+            </button>
+          </div>
         </form>
-      </div>
+      </section>
 
-      {/* ── Pending Invites ── */}
-      {invites.length > 0 && (
-        <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="px-7 py-4 border-b border-gray-100 bg-amber-50/40 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-amber-500" />
-            <h2 className="text-[14px] font-extrabold text-gray-900">Pending Invites</h2>
-            <span className="text-[11px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full ml-1">
-              {invites.length}
-            </span>
-          </div>
-          <ul className="divide-y divide-gray-50">
-            {invites.map(inv => {
-              const pa: Record<PillarId, PillarAccess> = inv.pillar_access ?? defaultAccess(inv.role as Role);
-              return (
-                <li key={inv.id} className="px-7 py-5">
-                  <div className="flex items-center justify-between gap-4 mb-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 font-extrabold text-[13px] shrink-0">
-                        {inv.email[0].toUpperCase()}
-                      </div>
-                      <div>
-                        <p className="text-[13px] font-bold text-gray-800">{inv.email}</p>
-                        <p className="text-[11px] text-gray-400 mt-0.5">
-                          Invited as {inv.role} · {new Date(inv.created_at).toLocaleDateString()}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <RoleBadge role={inv.role as Role} />
-                      {canManage && (
-                        <button onClick={() => cancelInvite(inv.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="Cancel invite">
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {/* Pillar access preview */}
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {PILLARS.map(p => {
-                      const a = pa[p.id] ?? "read";
-                      if (a === "none") return null;
-                      return (
-                        <span key={p.id} className={cn("text-[10px] font-bold px-2 py-0.5 rounded-md border", ACCESS_STYLES[a])}>
-                          {p.label}: {a === "full" ? "Full" : "Read"}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+      <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+          <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-violet-600" /><h2 className="text-sm font-extrabold text-gray-900">Pending invitations</h2></div>
+          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-black text-amber-700">{data?.invitations.length ?? 0}</span>
         </div>
-      )}
+        {!data?.invitations.length ? <p className="px-6 py-8 text-center text-sm text-gray-400">No pending invitations.</p> :
+          <div className="divide-y divide-gray-100">{data.invitations.map((inv) => <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+            <div className="min-w-0"><p className="truncate text-sm font-bold text-gray-800">{inv.fullName || inv.email}</p>
+              <p className="mt-1 text-xs text-gray-500">{inv.email} · {inv.title} · {inv.role}</p>
+              <p className="mt-1 text-[10px] text-gray-400">Expires {dateLabel(inv.expiresAt)}</p></div>
+            <button type="button" onClick={() => void revoke(inv.id)} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Revoke</button>
+          </div>)}</div>}
+      </section>
 
-      {/* ── Team Members ── */}
-      <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="px-7 py-4 border-b border-gray-100 flex items-center gap-2">
-          <Users className="w-4 h-4 text-[#A05AFF]" />
-          <h2 className="text-[14px] font-extrabold text-gray-900">Team Members</h2>
-          <span className="text-[11px] font-bold bg-[#A05AFF]/10 text-[#A05AFF] px-2 py-0.5 rounded-full ml-1">
-            {members.length}
-          </span>
+      <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+        <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+          <div className="flex items-center gap-2"><Users className="h-4 w-4 text-violet-600" /><h2 className="text-sm font-extrabold text-gray-900">Active team members</h2></div>
+          <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black text-violet-700">{data?.members.length ?? 0}</span>
         </div>
-
-        {members.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center px-8">
-            <div className="w-16 h-16 bg-gray-50 border border-gray-200 rounded-2xl flex items-center justify-center mb-4">
-              <Users className="w-7 h-7 text-gray-300" />
-            </div>
-            <p className="text-[16px] font-extrabold text-gray-700 mb-1">No team members yet</p>
-            <p className="text-[13px] text-gray-400 max-w-xs leading-relaxed">
-              Use the invite form above to add colleagues and configure their pillar access.
-            </p>
-          </div>
-        ) : (
-          <ul className="divide-y divide-gray-50">
-            {members.map(m => {
-              const name = (m.profiles as any)?.full_name ?? null;
-              const initials = getInitials(name, m.email);
-              const isMe = m.user_id === currentUserId;
-              const isOwner = m.role === "owner";
-              const pa: Record<PillarId, PillarAccess> = m.pillar_access ?? defaultAccess(m.role as Role);
-              return (
-                <li key={m.id} className="px-7 py-5">
-                  <div className="flex items-start justify-between gap-4 mb-2">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#A05AFF] to-[#4BCBEB] text-white flex items-center justify-center font-extrabold text-[13px] shrink-0">
-                        {initials}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[14px] font-extrabold text-gray-900 flex items-center gap-2">
-                          {name ?? <span className="text-gray-400 italic font-medium text-[13px]">No name set</span>}
-                          {isMe && <span className="text-[10px] font-bold text-[#A05AFF] bg-[#A05AFF]/10 px-1.5 py-0.5 rounded tracking-wider">You</span>}
-                        </p>
-                        <p className="text-[11px] text-gray-400 mt-0.5">Joined {new Date(m.joined_at).toLocaleDateString()}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {canManage && !isMe && !isOwner ? (
-                        <select
-                          value={m.role}
-                          onChange={e => updateRole(m.id, e.target.value as Role)}
-                          className="text-[12px] font-bold rounded-xl border border-gray-200 bg-gray-50 px-3 py-1.5 focus:outline-none focus:border-[#A05AFF] transition-all"
-                        >
-                          <option value="admin">Admin</option>
-                          <option value="member">Member</option>
-                          <option value="viewer">Viewer</option>
-                        </select>
-                      ) : (
-                        <RoleBadge role={m.role as Role} />
-                      )}
-                      {canManage && !isMe && !isOwner && (
-                        <button onClick={() => removeMember(m.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors" title="Remove">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <MemberPillarPanel memberId={m.id} role={m.role as Role} access={pa} canManage={canManage && !isMe && !isOwner} />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      {/* ── Pillars legend ── */}
-      <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-7">
-        <p className="text-[12px] font-extrabold text-gray-500 uppercase tracking-widest mb-4">Intelligence Pillars</p>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {PILLARS.map(p => {
-            const Icon = p.icon;
-            return (
-              <div key={p.id} className="flex items-center gap-2.5 bg-gray-50 rounded-xl px-3.5 py-3 border border-gray-100">
-                <div className="w-8 h-8 rounded-xl bg-[#A05AFF]/10 flex items-center justify-center shrink-0">
-                  <Icon className="w-4 h-4 text-[#A05AFF]" />
+        {!data?.members.length ? <p className="px-6 py-8 text-center text-sm text-gray-400">No active team members are available.</p> :
+          <div className="divide-y divide-gray-100">{data.members.map((member) => {
+            const draft = drafts[member.id]; const isOwner = member.role === "owner";
+            return <div key={member.id} className="space-y-4 px-6 py-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex min-w-0 items-start gap-3">
+                  {member.avatarUrl ? <img src={member.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> :
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-500 text-xs font-black text-white">{member.name.split(/\s+/).slice(0,2).map((x) => x[0] ?? "").join("").toUpperCase()}</div>}
+                  <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-extrabold text-gray-900">{member.name}</p>
+                    {member.isCurrentUser && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[9px] font-black uppercase text-violet-700">You</span>}
+                    {isOwner && <Crown className="h-3.5 w-3.5 text-amber-500" />}</div>
+                    <p className="mt-0.5 truncate text-xs text-gray-500">{member.email}</p><p className="mt-1 text-[10px] text-gray-400">Joined {dateLabel(member.joinedAt)}</p></div>
                 </div>
-                <div>
-                  <p className="text-[12px] font-bold text-gray-800">{p.label}</p>
-                  <p className="text-[10px] text-gray-400 leading-snug">{p.desc}</p>
-                </div>
+                {isOwner ? <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1.5 text-[10px] font-extrabold text-amber-700"><Crown className="h-3 w-3" /> Workspace Owner</span> :
+                  <span className="rounded-full border border-violet-100 bg-violet-50 px-3 py-1.5 text-[10px] font-extrabold capitalize text-violet-700">{member.role}</span>}
               </div>
-            );
-          })}
-        </div>
-      </div>
+              {isOwner ? <p className="rounded-xl border border-amber-100 bg-amber-50/60 px-4 py-3 text-xs text-amber-800">The Owner has full access to every pillar and retains exclusive authority to appoint or revoke executives.</p> :
+                draft && <div className="space-y-4 rounded-2xl border border-gray-100 bg-gray-50/60 p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label><span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Designation</span>
+                      <input value={draft.title} disabled={saving} onChange={(e) => setDrafts((s) => ({ ...s, [member.id]: { ...draft, title: e.target.value } }))}
+                        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-semibold text-gray-800 outline-none focus:border-violet-400 disabled:opacity-60" /></label>
+                    <label><span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Application role</span>
+                      <select value={draft.role} disabled={saving} onChange={(e) => setDrafts((s) => ({ ...s, [member.id]: { ...draft, role: e.target.value as Role } }))}
+                        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-bold text-gray-800 outline-none focus:border-violet-400 disabled:opacity-60">
+                        {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}</select></label>
+                  </div>
+                  <PillarGrid value={draft.pillarAccess} disabled={saving} onChange={(pillarAccess) => setDrafts((s) => ({ ...s, [member.id]: { ...draft, pillarAccess } }))} />
+                  <div className="flex justify-end"><button type="button" onClick={() => void saveMember(member)} disabled={saving || !draft.title.trim()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-gray-700 disabled:opacity-50">
+                    {saving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <BadgeCheck className="h-3.5 w-3.5" />} Save access changes
+                  </button></div>
+                </div>}
+            </div>;
+          })}</div>}
+      </section>
+
+      <p className="flex items-start gap-2 text-[11px] leading-relaxed text-gray-400"><BadgeCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        Owner-only team administration. Financial and Workforce/Hiring are ingestion-managed and currently read-only. News, Governance, Expansion and Reports have write-capable data policies. Pricing is disabled until a Pricing dataset is connected.
+      </p>
     </div>
   );
 }

@@ -44,7 +44,27 @@ export type OrganizationMemberRow = {
   organization_id: string;
   user_id: string;      // → profiles.id → auth.users.id
   role: "owner" | "admin" | "member" | "viewer";
+  title: string | null;
+  pillar_access: Json;
+  permissions: Json;
   joined_at: string;
+};
+
+export type OrganizationInviteRow = {
+  id: string;
+  organization_id: string;
+  email: string;
+  full_name: string | null;
+  executive_title: string;
+  role: "admin" | "member" | "viewer";
+  pillar_access: Json;
+  permissions: Json;
+  invited_by: string;
+  invited_user_id: string | null;
+  status: "pending" | "accepted" | "cancelled" | "expired" | "failed";
+  created_at: string;
+  expires_at: string;
+  accepted_at: string | null;
 };
 
 // ── Competitors ────────────────────────────────────────────────────────────────
@@ -772,6 +792,7 @@ export type Database = {
       profiles:              { Row: Row<ProfileRow>;              Insert: Insert<ProfileRow>;              Update: Update<ProfileRow>; Relationships: [] };
       organizations:         { Row: Row<OrganizationRow>;         Insert: Insert<OrganizationRow>;         Update: Update<OrganizationRow>; Relationships: [] };
       organization_members:  { Row: Row<OrganizationMemberRow>;   Insert: Insert<OrganizationMemberRow>;   Update: Update<OrganizationMemberRow>; Relationships: [] };
+      organization_invites:  { Row: Row<OrganizationInviteRow>;   Insert: Insert<OrganizationInviteRow>;   Update: Update<OrganizationInviteRow>; Relationships: [] };
       competitors:           { Row: Row<CompetitorRow>;           Insert: Insert<CompetitorRow>;           Update: Update<CompetitorRow>; Relationships: [] };
       intelligence_sources:  { Row: Row<IntelligenceSourceRow>;   Insert: Insert<IntelligenceSourceRow>;   Update: Update<IntelligenceSourceRow>; Relationships: [] };
       intelligence_notifications: { Row: Row<IntelligenceNotificationRow>; Insert: Insert<IntelligenceNotificationRow>; Update: Update<IntelligenceNotificationRow>; Relationships: [] };
