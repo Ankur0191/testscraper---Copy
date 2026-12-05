@@ -64,11 +64,20 @@ function PillarGrid({ value, onChange, disabled = false }: {
             <span className="block text-xs font-bold text-gray-800">{p.name}</span>
             <span className="mt-0.5 block truncate text-[10px] text-gray-400">{p.desc}</span>
           </span>
-          <select aria-label={p.name + " access"} value={value[p.code]} disabled={disabled}
-            onChange={(e) => onChange({ ...value, [p.code]: e.target.value as Level })}
-            className="max-w-[142px] shrink-0 rounded-lg border border-gray-200 bg-white px-2 py-2 text-[11px] font-bold text-gray-700 outline-none focus:border-violet-400 disabled:opacity-60">
-            {LEVELS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            <select aria-label={p.name + " access"} value={p.code === "pricing" ? "none" : value[p.code]}
+              disabled={disabled || p.code === "pricing"}
+              onChange={(e) => onChange({ ...value, [p.code]: e.target.value as Level })}
+              className="max-w-[142px] rounded-lg border border-gray-200 bg-white px-2 py-2 text-[11px] font-bold text-gray-700 outline-none focus:border-violet-400 disabled:cursor-not-allowed disabled:opacity-60">
+              {(p.code === "financial" || p.code === "linkedin"
+                ? LEVELS.filter((o) => o.value === "none" || o.value === "read")
+                : p.code === "pricing"
+                  ? LEVELS.filter((o) => o.value === "none")
+                  : LEVELS
+              ).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            {p.code === "pricing" && <span className="text-[9px] font-semibold text-gray-400">Not connected</span>}
+          </span>
         </label>
       ))}
     </div>
@@ -287,7 +296,7 @@ export default function TeamPage() {
       </section>
 
       <p className="flex items-start gap-2 text-[11px] leading-relaxed text-gray-400"><BadgeCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        Owner-only team administration. Pillar levels are stored on the workspace membership and enforced for connected financial, news, governance, workforce, strategy and report datasets. Pricing can be assigned, but this deployment has no dedicated pricing source table yet.
+        Owner-only team administration. Financial and Workforce/Hiring are ingestion-managed and currently read-only. News, Governance, Expansion and Reports have write-capable data policies. Pricing is disabled until a Pricing dataset is connected.
       </p>
     </div>
   );
