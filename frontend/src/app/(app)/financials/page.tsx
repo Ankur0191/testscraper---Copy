@@ -17,8 +17,6 @@ import {
   CheckCircle2,
   Loader2,
 } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const MARGIN_METRICS = [
@@ -76,7 +74,6 @@ function MarginBar({ value }: { value: number | null }) {
 }
 
 export default function FinancialsPage() {
-  const router = useRouter();
   const [filters, setFilters] = useState<FilterState>({
     competitor: [],
     signal: [],
@@ -207,27 +204,14 @@ export default function FinancialsPage() {
             const hasFullData = comp.revenue !== null;
 
             return (
-              <Link
+              <a
                 key={comp.slug}
                 href={`/financials/${comp.slug}`}
-                onClick={(event) => {
-                  // Use an explicit router transition for normal left-clicks.
-                  // Keep the anchor's native behaviour for open-in-new-tab,
-                  // middle-click and modifier-click.
-                  if (
-                    event.defaultPrevented ||
-                    event.button !== 0 ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  ) {
-                    return;
-                  }
-
-                  event.preventDefault();
+                onClick={() => {
+                  // Show feedback, then let the browser perform a native
+                  // same-origin navigation. This avoids a stuck client route
+                  // transition while preserving open-in-new-tab behaviour.
                   setOpeningSlug(comp.slug);
-                  router.push(`/financials/${comp.slug}`);
                 }}
                 aria-busy={openingSlug === comp.slug}
                 className={cn(
@@ -335,7 +319,7 @@ export default function FinancialsPage() {
                     <ChevronRight className="h-4 w-4 text-slate-400 transition-all group-hover:translate-x-0.5 group-hover:text-violet-700" />
                   )}
                 </div>
-              </Link>
+              </a>
             );
           })}
         </div>
