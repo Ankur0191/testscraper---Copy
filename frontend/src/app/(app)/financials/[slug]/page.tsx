@@ -19,11 +19,10 @@ import {
 import {
   FINANCIALS_2025,
   getFinancialsBySlug,
-  formatMetric,
-  formatMillions,
   type CompetitorFinancials,
 } from "@/data/mockFinancials";
 import { cn } from "@/lib/utils";
+import { useFinancialCurrency } from "@/lib/financial-currency/FinancialCurrencyContext";
 
 // ─── Palette ──────────────────────────────────────────────────────────────────
 const BRAND  = "#A05AFF";
@@ -55,6 +54,9 @@ function saveDefault(slug: string, chartKey: string, type: "bar" | "pie") {
 
 // ─── Tooltip ──────────────────────────────────────────────────────────────────
 function ChartTooltip({ active, payload, label, suffix = "" }: any) {
+  const { currency } = useFinancialCurrency();
+  const symbol = new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 })
+    .formatToParts(0).find((part) => part.type === "currency")?.value ?? currency + " ";
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-[#1a1a2e] text-white rounded-2xl shadow-2xl px-5 py-3.5 text-[13px] border border-white/10 backdrop-blur-sm min-w-[160px]">
@@ -68,8 +70,8 @@ function ChartTooltip({ active, payload, label, suffix = "" }: any) {
           <span className="font-extrabold text-white">
             {typeof p.value === "number"
               ? p.value >= 1000
-                ? `${(p.value / 1000).toFixed(1)}B`
-                : `${p.value.toLocaleString("en-US", { maximumFractionDigits: 1 })}${suffix}`
+                ? `${symbol}${(p.value / 1000).toFixed(1)}B`
+                : `${symbol}${p.value.toLocaleString("en-US", { maximumFractionDigits: 1 })}${suffix}`
               : "—"}
           </span>
         </div>
@@ -219,6 +221,7 @@ function FullscreenModal({ title, subtitle, onClose, children }: {
 
 // ─── Peer flyout ──────────────────────────────────────────────────────────────
 function PeerFlyout({ peer, onClose }: { peer: CompetitorFinancials | null; onClose: () => void }) {
+  const { formatMetric } = useFinancialCurrency();
   if (!peer) return null;
   const margin =
     peer.adjustedOperatingMargin ?? peer.adjustedEbitdaMargin ?? peer.ebitdaMargin ?? peer.ebitMargin ?? null;
@@ -431,6 +434,7 @@ const axisStyle = { fontSize: 11, fontWeight: 700, fill: "#9ca3af", fontFamily: 
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 export default function CompetitorFinancialPage() {
+  const { currency, convertAmount, formatMetric: displayMetric, formatMillions: displayMillions } = useFinancialCurrency();
   const params = useParams();
   const slug = params?.slug as string;
   const comp = getFinancialsBySlug(slug);
@@ -475,14 +479,14 @@ export default function CompetitorFinancialPage() {
       .map((f, i) => ({
         name: f.name.replace("TÜV ", "TÜV\u00A0").replace("UL Solutions", "UL Sol.").replace("Bureau Veritas", "BV"),
         fullName: f.name,
-        value: f.revenue!.value!,
+        value: convertAmount(f.revenue!.value!, f.revenue!.currency) ?? f.revenue!.value!,
         currency: f.revenue!.currency,
         isCurrent: f.slug === slug,
         slug: f.slug,
         color: PEER_COLORS[i % PEER_COLORS.length],
       }))
       .sort((a, b) => b.value - a.value),
-  [slug]);
+  [slug, convertAmount]);
 
   const marginData = useMemo(() =>
     FINANCIALS_2025
@@ -520,14 +524,14 @@ export default function CompetitorFinancialPage() {
         return {
           name: f.name.replace("TÜV ", "TÜV\u00A0").replace("UL Solutions", "UL Sol.").replace("Bureau Veritas", "BV"),
           fullName: f.name,
-          value: fcf!.value!,
+          value: convertAmount(fcf!.value!, fcf!.currency) ?? fcf!.value!,
           isCurrent: f.slug === slug,
           slug: f.slug,
           color: PEER_COLORS[i % PEER_COLORS.length],
         };
       })
       .sort((a, b) => b.value - a.value),
-  [slug]);
+  [slug, convertAmount]);
 
   const employeeData = useMemo(() =>
     FINANCIALS_2025
@@ -546,14 +550,22 @@ export default function CompetitorFinancialPage() {
   // ── Radar data ────────────────────────────────────────────────────────────
   const radarData = useMemo(() => {
     if (!comp) return [];
-    const rev   = comp.revenue?.value ?? 0;
-    const maxRev = Math.max(...FINANCIALS_2025.map(f => f.revenue?.value ?? 0));
+    const rev = comp.revenue?.value == null ? 0 : (convertAmount(comp.revenue.value, comp.revenue.currency) ?? comp.revenue.value);
+    const maxRev = Math.max(...FINANCIALS_2025.map(f => {
+      if (f.revenue?.value == null) return 0;
+      return convertAmount(f.revenue.value, f.revenue.currency) ?? f.revenue.value;
+    }));
     const marg  = getMargin(comp) ?? 0;
     const maxMarg = Math.max(...FINANCIALS_2025.map(f => getMargin(f) ?? 0));
     const grw   = comp.revenueGrowth ?? comp.organicGrowth ?? 0;
     const maxGrw = Math.max(...FINANCIALS_2025.map(f => f.revenueGrowth ?? f.organicGrowth ?? 0));
-    const fcf   = (comp.freeCashFlow ?? comp.adjustedFreeCashFlow)?.value ?? 0;
-    const maxFcf = Math.max(...FINANCIALS_2025.map(f => (f.freeCashFlow ?? f.adjustedFreeCashFlow)?.value ?? 0));
+    const fcfMetric = comp.freeCashFlow ?? comp.adjustedFreeCashFlow;
+    const fcf = fcfMetric?.value == null ? 0 : (convertAmount(fcfMetric.value, fcfMetric.currency) ?? fcfMetric.value);
+    const maxFcf = Math.max(...FINANCIALS_2025.map(f => {
+      const metric = f.freeCashFlow ?? f.adjustedFreeCashFlow;
+      if (metric?.value == null) return 0;
+      return convertAmount(metric.value, metric.currency) ?? metric.value;
+    }));
     const emp   = comp.employees ?? 0;
     const maxEmp = Math.max(...FINANCIALS_2025.map(f => f.employees ?? 0));
     return [
@@ -563,22 +575,24 @@ export default function CompetitorFinancialPage() {
       { metric: "Cash Generation", score: maxFcf  ? Math.round((fcf  / maxFcf)  * 100) : 0 },
       { metric: "Workforce Scale", score: maxEmp  ? Math.round((emp  / maxEmp)  * 100) : 0 },
     ];
-  }, [comp, slug]);
+  }, [comp, slug, convertAmount]);
 
   // ── Waterfall ─────────────────────────────────────────────────────────────
   const profitWaterfall = useMemo(() => {
     if (!comp) return [];
+    const convertMetric = (metric: { value: number | null; currency?: string } | null | undefined) =>
+      metric?.value == null ? null : (convertAmount(metric.value, metric.currency) ?? metric.value);
     const rows = [
-      { name: "Revenue",           value: comp.revenue?.value ?? null,                          fill: BRAND  },
-      { name: "Adj. Op. Profit",   value: comp.adjustedOperatingProfit?.value ?? null,          fill: TEAL   },
-      { name: "EBIT / Op. Profit", value: (comp.operatingProfit ?? comp.ebit)?.value ?? null,   fill: GREEN  },
-      { name: "EBITDA",            value: (comp.ebitda ?? comp.adjustedEbitda)?.value ?? null,  fill: AMBER  },
-      { name: "Net Profit",        value: (comp.netProfitAttributable ?? comp.netProfit)?.value ?? null, fill: INDIGO },
-      { name: "Free Cash Flow",    value: (comp.freeCashFlow ?? comp.adjustedFreeCashFlow)?.value ?? null, fill: "#10B981" },
-      { name: "Op. Cash Flow",     value: comp.operatingCashFlow?.value ?? null,                fill: "#3B82F6" },
-    ].filter(r => r.value != null);
+      { name: "Revenue", value: convertMetric(comp.revenue), fill: BRAND },
+      { name: "Adj. Op. Profit", value: convertMetric(comp.adjustedOperatingProfit), fill: TEAL },
+      { name: "EBIT / Op. Profit", value: convertMetric(comp.operatingProfit ?? comp.ebit), fill: GREEN },
+      { name: "EBITDA", value: convertMetric(comp.ebitda ?? comp.adjustedEbitda), fill: AMBER },
+      { name: "Net Profit", value: convertMetric(comp.netProfitAttributable ?? comp.netProfit), fill: INDIGO },
+      { name: "Free Cash Flow", value: convertMetric(comp.freeCashFlow ?? comp.adjustedFreeCashFlow), fill: "#10B981" },
+      { name: "Op. Cash Flow", value: convertMetric(comp.operatingCashFlow), fill: "#3B82F6" },
+    ].filter((r) => r.value != null);
     return rows as { name: string; value: number; fill: string }[];
-  }, [comp]);
+  }, [comp, convertAmount]);
 
   // ── Rank computations ─────────────────────────────────────────────────────
   const revRank = useMemo(() => {
@@ -769,7 +783,7 @@ export default function CompetitorFinancialPage() {
                   <span className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-400">Revenue</span>
                   <BarChart3 className="h-4 w-4 text-violet-500" />
                 </div>
-                <p className="mt-2 text-[22px] font-black tracking-tight text-slate-950">{formatMetric(comp.revenue)}</p>
+                <p className="mt-2 text-[22px] font-black tracking-tight text-slate-950">{displayMetric(comp.revenue)}</p>
                 <p className="mt-1 text-[10px] font-semibold text-slate-400">{comp.period} reported</p>
               </div>
 
@@ -1239,7 +1253,7 @@ export default function CompetitorFinancialPage() {
                           {percentage && <p className="mt-0.5 text-[9px] text-slate-400">{percentage}% of revenue</p>}
                         </div>
                         <p className={cn("text-right text-[11px] font-extrabold tabular-nums text-slate-900 sm:text-[12px]", row.bold && "text-[13px] sm:text-[15px]")}>
-                          {formatMillions(row.metric ?? null)}
+                          {displayMillions(row.metric ?? null)}
                         </p>
                       </div>
                     );
