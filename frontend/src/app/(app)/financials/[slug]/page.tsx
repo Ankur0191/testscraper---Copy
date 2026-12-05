@@ -16,11 +16,10 @@ import {
   BarChart2, Maximize2, X, Download, Bookmark, BookmarkCheck,
   Trophy, Lightbulb, Info,
 } from "lucide-react";
-import {
-  FINANCIALS_2025,
-  getFinancialsBySlug,
-  type CompetitorFinancials,
-} from "@/data/mockFinancials";
+import type { CompetitorFinancials } from "@/data/mockFinancials";
+import { loadFinancialUniverse } from "@/lib/financial-currency/financialData";
+import { useOrgContext } from "@/lib/context/OrgContext";
+import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useFinancialCurrency } from "@/lib/financial-currency/FinancialCurrencyContext";
 
@@ -436,9 +435,37 @@ const axisStyle = { fontSize: 11, fontWeight: 700, fill: "#9ca3af", fontFamily: 
 // ─── Main page ────────────────────────────────────────────────────────────────
 export default function CompetitorFinancialPage() {
   const { convertAmount, formatMetric: displayMetric, formatMillions: displayMillions } = useFinancialCurrency();
+  const { organizationId } = useOrgContext();
   const params = useParams();
   const slug = params?.slug as string;
-  const comp = getFinancialsBySlug(slug);
+  const [financialUniverse, setFinancialUniverse] = useState<CompetitorFinancials[]>([]);
+  const [financialLoading, setFinancialLoading] = useState(true);
+  const [financialError, setFinancialError] = useState<string | null>(null);
+  const comp = financialUniverse.find((company) => company.slug === slug);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      if (!SUPABASE_CONFIGURED || !organizationId) {
+        setFinancialError("Supabase workspace context is unavailable. Financial disclosures could not be loaded.");
+        setFinancialLoading(false);
+        return;
+      }
+      try {
+        const rows = await loadFinancialUniverse(createClient(), organizationId);
+        if (cancelled) return;
+        setFinancialUniverse(rows);
+        setFinancialError(null);
+      } catch (error) {
+        if (cancelled) return;
+        setFinancialError(error instanceof Error ? error.message : "Could not load financial disclosures from Supabase.");
+      } finally {
+        if (!cancelled) setFinancialLoading(false);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [organizationId]);
 
   // ── Chart type state (initialized from localStorage) ─────────────────────
   const CHART_KEYS = ["revenue", "margin", "growth", "fcf", "workforce"] as const;
@@ -475,7 +502,7 @@ export default function CompetitorFinancialPage() {
     f.adjustedOperatingMargin ?? f.adjustedEbitdaMargin ?? f.ebitdaMargin ?? f.ebitMargin ?? null;
 
   const revenueData = useMemo(() =>
-    FINANCIALS_2025
+    financialUniverse
       .filter(f => f.revenue?.value != null)
       .map((f, i) => ({
         name: f.name.replace("TÜV ", "TÜV\u00A0").replace("UL Solutions", "UL Sol.").replace("Bureau Veritas", "BV"),
@@ -490,7 +517,7 @@ export default function CompetitorFinancialPage() {
   [slug, convertAmount]);
 
   const marginData = useMemo(() =>
-    FINANCIALS_2025
+    financialUniverse
       .map((f, i) => ({
         name: f.name.replace("TÜV ", "TÜV\u00A0").replace("UL Solutions", "UL Sol.").replace("Bureau Veritas", "BV"),
         fullName: f.name,
@@ -504,7 +531,7 @@ export default function CompetitorFinancialPage() {
   [slug]);
 
   const growthData = useMemo(() =>
-    FINANCIALS_2025
+    financialUniverse
       .map(f => ({
         name: f.name.replace("TÜV ", "TÜV\u00A0").replace("UL Solutions", "UL Sol.").replace("Bureau Veritas", "BV"),
         fullName: f.name,
@@ -518,7 +545,7 @@ export default function CompetitorFinancialPage() {
   [slug]);
 
   const fcfData = useMemo(() =>
-    FINANCIALS_2025
+    financialUniverse
       .filter(f => (f.freeCashFlow ?? f.adjustedFreeCashFlow)?.value != null)
       .map((f, i) => {
         const fcf = f.freeCashFlow ?? f.adjustedFreeCashFlow;
@@ -535,7 +562,7 @@ export default function CompetitorFinancialPage() {
   [slug, convertAmount]);
 
   const employeeData = useMemo(() =>
-    FINANCIALS_2025
+    financialUniverse
       .filter(f => f.employees != null)
       .map((f, i) => ({
         name: f.name.replace("TÜV ", "TÜV\u00A0").replace("UL Solutions", "UL Sol.").replace("Bureau Veritas", "BV"),
@@ -552,23 +579,23 @@ export default function CompetitorFinancialPage() {
   const radarData = useMemo(() => {
     if (!comp) return [];
     const rev = comp.revenue?.value == null ? 0 : (convertAmount(comp.revenue.value, comp.revenue.currency) ?? comp.revenue.value);
-    const maxRev = Math.max(...FINANCIALS_2025.map(f => {
+    const maxRev = Math.max(...financialUniverse.map(f => {
       if (f.revenue?.value == null) return 0;
       return convertAmount(f.revenue.value, f.revenue.currency) ?? f.revenue.value;
     }));
     const marg  = getMargin(comp) ?? 0;
-    const maxMarg = Math.max(...FINANCIALS_2025.map(f => getMargin(f) ?? 0));
+    const maxMarg = Math.max(...financialUniverse.map(f => getMargin(f) ?? 0));
     const grw   = comp.revenueGrowth ?? comp.organicGrowth ?? 0;
-    const maxGrw = Math.max(...FINANCIALS_2025.map(f => f.revenueGrowth ?? f.organicGrowth ?? 0));
+    const maxGrw = Math.max(...financialUniverse.map(f => f.revenueGrowth ?? f.organicGrowth ?? 0));
     const fcfMetric = comp.freeCashFlow ?? comp.adjustedFreeCashFlow;
     const fcf = fcfMetric?.value == null ? 0 : (convertAmount(fcfMetric.value, fcfMetric.currency) ?? fcfMetric.value);
-    const maxFcf = Math.max(...FINANCIALS_2025.map(f => {
+    const maxFcf = Math.max(...financialUniverse.map(f => {
       const metric = f.freeCashFlow ?? f.adjustedFreeCashFlow;
       if (metric?.value == null) return 0;
       return convertAmount(metric.value, metric.currency) ?? metric.value;
     }));
     const emp   = comp.employees ?? 0;
-    const maxEmp = Math.max(...FINANCIALS_2025.map(f => f.employees ?? 0));
+    const maxEmp = Math.max(...financialUniverse.map(f => f.employees ?? 0));
     return [
       { metric: "Revenue Scale",   score: maxRev  ? Math.round((rev  / maxRev)  * 100) : 0 },
       { metric: "Margin Quality",  score: maxMarg ? Math.round((marg / maxMarg) * 100) : 0 },
@@ -681,7 +708,7 @@ export default function CompetitorFinancialPage() {
     if (!data?.activePayload?.[0]) return;
     const entry = data.activePayload[0].payload;
     if (entry.isCurrent || !entry.slug) return;
-    const peer = FINANCIALS_2025.find(f => f.slug === entry.slug);
+    const peer = financialUniverse.find(f => f.slug === entry.slug);
     if (peer) setFlyoutPeer(peer);
   }
 
@@ -930,7 +957,7 @@ export default function CompetitorFinancialPage() {
 
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-[10px]">
                 <span className="font-semibold text-slate-400">Peer universe</span>
-                <span className="font-extrabold text-slate-800">{FINANCIALS_2025.length} companies</span>
+                <span className="font-extrabold text-slate-800">{financialUniverse.length} companies</span>
               </div>
             </aside>
           </section>
@@ -1381,7 +1408,7 @@ export default function CompetitorFinancialPage() {
               <Link href="/financials" className="text-[10px] font-extrabold text-violet-700 hover:text-violet-900">Back to all financials →</Link>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-2">
-              {FINANCIALS_2025.filter((company) => company.slug !== slug).map((company) => (
+              {financialUniverse.filter((company) => company.slug !== slug).map((company) => (
                 <Link
                   key={company.slug}
                   href={"/financials/" + company.slug}
