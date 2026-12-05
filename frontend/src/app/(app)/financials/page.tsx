@@ -18,6 +18,7 @@ import {
   Loader2,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const MARGIN_METRICS = [
@@ -75,6 +76,7 @@ function MarginBar({ value }: { value: number | null }) {
 }
 
 export default function FinancialsPage() {
+  const router = useRouter();
   const [filters, setFilters] = useState<FilterState>({
     competitor: [],
     signal: [],
@@ -117,7 +119,7 @@ export default function FinancialsPage() {
       <IntelFilters filters={filters} setFilters={setFilters} />
 
       {openingSlug && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[2px]" role="status" aria-live="polite">
+        <div className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[2px]" role="status" aria-live="polite">
           <div className="flex w-full max-w-sm items-center gap-4 rounded-2xl border border-white/70 bg-white p-5 shadow-[0_24px_80px_rgba(15,23,42,0.22)]">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -209,10 +211,23 @@ export default function FinancialsPage() {
                 key={comp.slug}
                 href={`/financials/${comp.slug}`}
                 onClick={(event) => {
-                  // Preserve modifier-click and open-in-new-tab behaviour.
-                  if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-                    setOpeningSlug(comp.slug);
+                  // Use an explicit router transition for normal left-clicks.
+                  // Keep the anchor's native behaviour for open-in-new-tab,
+                  // middle-click and modifier-click.
+                  if (
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return;
                   }
+
+                  event.preventDefault();
+                  setOpeningSlug(comp.slug);
+                  router.push(`/financials/${comp.slug}`);
                 }}
                 aria-busy={openingSlug === comp.slug}
                 className={cn(
