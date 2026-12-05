@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck, BriefcaseBusiness, CheckCircle2, Crown, Eye, LoaderCircle, LockKeyhole, Mail, RefreshCw, Shield, Trash2, UserPlus, Users, X } from "lucide-react";
-import { cancelWorkspaceInvitation, createWorkspaceInvitation, getTeamPageData, updateWorkspaceMember } from "./actions";
+import { BadgeCheck, BriefcaseBusiness, CheckCircle2, Copy, Crown, Eye, EyeOff, KeyRound, LoaderCircle, LockKeyhole, Mail, RefreshCw, Shield, UserPlus, Users, X } from "lucide-react";
+import { createWorkspaceAccount, getTeamPageData, updateWorkspaceMember } from "./actions";
 
 type Role = "admin" | "member" | "viewer";
 type Level = "none" | "read" | "contribute" | "admin";
@@ -12,11 +12,8 @@ type Member = {
   id: string; userId: string; name: string; email: string; avatarUrl: string | null;
   role: "owner" | Role; title: string; pillarAccess: Partial<Access>; joinedAt: string; isCurrentUser: boolean;
 };
-type Invite = {
-  id: string; email: string; fullName: string; title: string; role: Role;
-  pillarAccess: Partial<Access>; createdAt: string; expiresAt: string;
-};
-type Data = { workspaceName: string; members: Member[]; invitations: Invite[] };
+type Data = { workspaceName: string; members: Member[] };
+type CreatedCredentials = { email: string; password: string; fullName: string; title: string; role: Role };
 type Draft = { role: Role; title: string; pillarAccess: Access };
 
 const PILLARS: Array<{ code: Pillar; name: string; desc: string }> = [
@@ -93,7 +90,13 @@ export default function TeamPage() {
   const [fullName, setFullName] = useState("");
   const [title, setTitle] = useState("");
   const [role, setRole] = useState<Role>("member");
-  const [inviteAccess, setInviteAccess] = useState<Access>({ ...EMPTY });
+  const [accountAccess, setAccountAccess] = useState<Access>({ ...EMPTY });
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [credentialReceipt, setCredentialReceipt] = useState<CreatedCredentials | null>(null);
+  const [revealReceiptPassword, setRevealReceiptPassword] = useState(false);
+  const [credentialsCopied, setCredentialsCopied] = useState(false);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   async function loadTeam() {
@@ -108,16 +111,73 @@ export default function TeamPage() {
   }
   useEffect(() => { void loadTeam(); }, []);
 
-  async function invite(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); setSaving(true); setNotice(null);
+  async function createAccount(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setNotice(null);
+    if (password.length < 12 || password.length > 72) {
+      setNotice({ kind: "error", text: "Set a password between 12 and 72 characters." });
+      return;
+    }
+    if (password !== confirmPassword) {
+      setNotice({ kind: "error", text: "The passwords do not match." });
+      return;
+    }
+
+    setSaving(true);
     try {
-      const result = await createWorkspaceInvitation({ email, fullName, title, role, pillarAccess: inviteAccess });
-      setNotice({ kind: "success", text: "Secure setup email sent to " + result.email + ". They will set their own password before accessing RivalMap." });
-      setEmail(""); setFullName(""); setTitle(""); setRole("member"); setInviteAccess({ ...EMPTY });
+      const result = await createWorkspaceAccount({
+        email,
+        fullName,
+        title,
+        role,
+        password,
+        pillarAccess: accountAccess,
+      });
+
+      setCredentialReceipt({
+        email: result.email,
+        password,
+        fullName: result.fullName,
+        title: result.title,
+        role: result.role,
+      });
+      setRevealReceiptPassword(false);
+      setCredentialsCopied(false);
+      setNotice({
+        kind: "success",
+        text: "Account created for " + result.email + ". No email was sent. Share the credentials below yourself.",
+      });
+      setEmail("");
+      setFullName("");
+      setTitle("");
+      setRole("member");
+      setPassword("");
+      setConfirmPassword("");
+      setAccountAccess({ ...EMPTY });
       await loadTeam();
     } catch (err) {
-      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Invitation could not be sent." });
-    } finally { setSaving(false); }
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : "The account could not be created." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function copyCredentials() {
+    if (!credentialReceipt) return;
+    const text = [
+      "RivalMap login credentials",
+      "Name: " + credentialReceipt.fullName,
+      "Designation: " + credentialReceipt.title,
+      "Login email: " + credentialReceipt.email,
+      "Password: " + credentialReceipt.password,
+      "Login: https://demo.rivalmap.ai/login",
+    ].join("\\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCredentialsCopied(true);
+    } catch {
+      setNotice({ kind: "error", text: "Clipboard access was blocked. Select and copy the credentials manually." });
+    }
   }
 
   async function saveMember(member: Member) {
@@ -129,17 +189,6 @@ export default function TeamPage() {
       await loadTeam();
     } catch (err) {
       setNotice({ kind: "error", text: err instanceof Error ? err.message : "Member access could not be updated." });
-    } finally { setSaving(false); }
-  }
-
-  async function revoke(id: string) {
-    setSaving(true); setNotice(null);
-    try {
-      await cancelWorkspaceInvitation(id);
-      setNotice({ kind: "success", text: "Invitation revoked. Its setup link can no longer grant workspace access." });
-      await loadTeam();
-    } catch (err) {
-      setNotice({ kind: "error", text: err instanceof Error ? err.message : "Invitation could not be revoked." });
     } finally { setSaving(false); }
   }
 
@@ -191,9 +240,9 @@ export default function TeamPage() {
       <section className="overflow-hidden rounded-3xl border border-violet-200 bg-white shadow-sm">
         <div className="flex items-center gap-3 border-b border-gray-100 bg-gradient-to-r from-violet-50 to-cyan-50 px-6 py-5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700"><UserPlus className="h-5 w-5" /></div>
-          <div><h2 className="text-base font-extrabold text-gray-900">Create an executive account</h2><p className="mt-0.5 text-xs text-gray-500">Set their designation, application role and pillar permissions before sending a secure setup email.</p></div>
+          <div><h2 className="text-base font-extrabold text-gray-900">Create an executive account</h2><p className="mt-0.5 text-xs text-gray-500">Create their login, set their initial password and assign pillar permissions yourself.</p></div>
         </div>
-        <form onSubmit={invite} className="space-y-5 p-6">
+        <form onSubmit={createAccount} className="space-y-5 p-6">
           <div className="grid gap-3 md:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Work email</span>
@@ -217,41 +266,92 @@ export default function TeamPage() {
               </select>
               <span className="mt-1 block text-[10px] text-gray-400">Owner access cannot be delegated.</span>
             </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Initial password</span>
+              <span className="relative block">
+                <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <input type={showPassword ? "text" : "password"} required minLength={12} maxLength={72}
+                  autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Set a password (12–72 characters)" disabled={saving}
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-10 text-sm font-medium text-gray-900 outline-none focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+                <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700">
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </span>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">Confirm password</span>
+              <input type={showPassword ? "text" : "password"} required minLength={12} maxLength={72}
+                autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Enter the same password again" disabled={saving}
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-medium text-gray-900 outline-none focus:border-violet-400 focus:bg-white focus:ring-4 focus:ring-violet-100" />
+            </label>
           </div>
 
           <div>
             <div className="mb-3 flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-violet-600" />
-              <div><p className="text-xs font-extrabold text-gray-800">Pillar-by-pillar permissions</p><p className="mt-0.5 text-[11px] text-gray-400">New invitations start with no access. Grant only the areas this person needs.</p></div>
+              <div><p className="text-xs font-extrabold text-gray-800">Pillar-by-pillar permissions</p><p className="mt-0.5 text-[11px] text-gray-400">Choose exactly which intelligence areas this account can access.</p></div>
             </div>
-            <PillarGrid value={inviteAccess} onChange={setInviteAccess} disabled={saving} />
+            <PillarGrid value={accountAccess} onChange={setAccountAccess} disabled={saving} />
           </div>
 
           <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3">
             <p className="text-[11px] leading-relaxed text-blue-800"><strong>Permission levels:</strong> Read only = view. Create & edit = view, create and edit. Full control = view, create, edit, delete and manage. No access = blocked from that pillar's protected data.</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-5">
-            <p className="max-w-xl text-[11px] leading-relaxed text-gray-400">RivalMap sends a one-time invitation email. The recipient verifies their address and creates their own password; the Owner never sends a shared plaintext password.</p>
-            <button type="submit" disabled={saving || !email.trim() || !title.trim()}
+            <p className="max-w-xl text-[11px] leading-relaxed text-gray-500">No email is sent. You set the password here, create the account immediately, then copy and share the credentials with the colleague yourself.</p>
+            <button type="submit" disabled={saving || !email.trim() || !title.trim() || !password || !confirmPassword}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 text-sm font-extrabold text-white shadow-sm hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50">
-              {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Send secure invitation
+              {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Create account
             </button>
           </div>
         </form>
       </section>
 
-      <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-          <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-violet-600" /><h2 className="text-sm font-extrabold text-gray-900">Pending invitations</h2></div>
-          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-black text-amber-700">{data?.invitations.length ?? 0}</span>
-        </div>
-        {!data?.invitations.length ? <p className="px-6 py-8 text-center text-sm text-gray-400">No pending invitations.</p> :
-          <div className="divide-y divide-gray-100">{data.invitations.map((inv) => <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-            <div className="min-w-0"><p className="truncate text-sm font-bold text-gray-800">{inv.fullName || inv.email}</p>
-              <p className="mt-1 text-xs text-gray-500">{inv.email} · {inv.title} · {inv.role}</p>
-              <p className="mt-1 text-[10px] text-gray-400">Expires {dateLabel(inv.expiresAt)}</p></div>
-            <button type="button" onClick={() => void revoke(inv.id)} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Revoke</button>
-          </div>)}</div>}
-      </section>
+      {credentialReceipt && (
+        <section className="overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 bg-emerald-50/70 px-6 py-4">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-extrabold text-emerald-800">
+                <CheckCircle2 className="h-4 w-4" /> Account created — credentials ready
+              </div>
+              <p className="mt-1 text-xs text-emerald-700">No email was sent. Share these credentials directly with {credentialReceipt.fullName || "the account holder"}.</p>
+            </div>
+            <button type="button" onClick={() => setCredentialReceipt(null)}
+              className="rounded-lg px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100">Dismiss</button>
+          </div>
+          <div className="grid gap-4 p-6 md:grid-cols-2">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">Login email</p>
+              <p className="mt-1 break-all rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-semibold text-gray-800">{credentialReceipt.email}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">Password you set</p>
+              <div className="mt-1 flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                <input readOnly type={revealReceiptPassword ? "text" : "password"} value={credentialReceipt.password}
+                  className="min-w-0 flex-1 bg-transparent py-1 text-sm font-semibold tracking-wide text-gray-800 outline-none" />
+                <button type="button" onClick={() => setRevealReceiptPassword((v) => !v)}
+                  aria-label={revealReceiptPassword ? "Hide created password" : "Show created password"}
+                  className="rounded-md p-1.5 text-gray-500 hover:bg-gray-200">
+                  {revealReceiptPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">Designation & role</p>
+              <p className="mt-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm font-semibold text-gray-800">{credentialReceipt.title} · {credentialReceipt.role}</p>
+            </div>
+            <div className="flex items-end">
+              <button type="button" onClick={() => void copyCredentials()}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 text-sm font-extrabold text-white hover:bg-gray-700">
+                <Copy className="h-4 w-4" /> {credentialsCopied ? "Credentials copied" : "Copy credentials"}
+              </button>
+            </div>
+          </div>
+          <p className="px-6 pb-5 text-[10px] text-gray-400">Save or copy these now. The password is not stored in RivalMap's team records and this credential card disappears when dismissed or when you leave the page.</p>
+        </section>
+      )}
 
       <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">

@@ -27,7 +27,7 @@ const SUPABASE_CONFIGURED = !!(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
-const PUBLIC_PATHS = ["/login", "/signup", "/invite", "/auth", "/set-password"];
+const PUBLIC_PATHS = ["/login", "/signup", "/invite", "/auth"];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname.startsWith(p));

@@ -84,16 +84,11 @@ async function getOwnerContext() {
 export async function getTeamPageData() {
   const { admin, user, tenant } = await getOwnerContext();
 
-  const [membersResult, invitesResult, profilesResult, usersResult] = await Promise.all([
+  const [membersResult, profilesResult, usersResult] = await Promise.all([
     admin.from("organization_members")
       .select("id, user_id, role, title, pillar_access, permissions, joined_at")
       .eq("organization_id", tenant.id)
       .order("joined_at", { ascending: true }),
-    admin.from("organization_invites")
-      .select("id, email, full_name, executive_title, role, pillar_access, permissions, status, created_at, expires_at")
-      .eq("organization_id", tenant.id)
-      .eq("status", "pending")
-      .order("created_at", { ascending: false }),
     admin.from("profiles")
       .select("id, full_name, avatar_url")
       .order("created_at", { ascending: true }),
@@ -101,7 +96,6 @@ export async function getTeamPageData() {
   ]);
 
   if (membersResult.error) fail("Team members could not be loaded: " + membersResult.error.message);
-  if (invitesResult.error) fail("Pending invitations could not be loaded: " + invitesResult.error.message);
   if (profilesResult.error) fail("Member profiles could not be loaded: " + profilesResult.error.message);
   if (usersResult.error) fail("Member email addresses could not be loaded: " + usersResult.error.message);
 
@@ -128,154 +122,144 @@ export async function getTeamPageData() {
   return {
     workspaceName: tenant.name,
     members,
-    invitations: (invitesResult.data ?? []).map((row: any) => ({
-      id: row.id,
-      email: row.email,
-      fullName: row.full_name ?? "",
-      title: row.executive_title,
-      role: row.role,
-      pillarAccess: row.pillar_access ?? {},
-      permissions: row.permissions ?? {},
-      createdAt: row.created_at,
-      expiresAt: row.expires_at,
-    })),
   };
 }
 
-export async function createWorkspaceInvitation(input: {
+export async function createWorkspaceAccount(input: {
   email: string;
   fullName: string;
   title: string;
   role: AppRole;
+  password: string;
   pillarAccess: Record<string, unknown>;
 }) {
   const { admin, user, tenant } = await getOwnerContext();
   const email = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim();
   const title = input.title.trim();
+  const password = input.password;
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("Enter a valid work email address.");
   if (!title || title.length < 2 || title.length > 100) fail("Enter the executive title, such as CFO or Chief Strategy Officer.");
   if (!["admin", "member", "viewer"].includes(input.role)) fail("Choose Admin, Member, or Viewer. Owner access cannot be delegated.");
+  if (typeof password !== "string" || password.length < 12 || password.length > 72) {
+    fail("Set a password between 12 and 72 characters.");
+  }
 
   const { pillarAccess, permissions } = sanitizePillarAccess(input.pillarAccess);
 
-  const { data: existing, error: existingError } = await admin
+  // Look for a legacy pending invitation created by the previous email-based flow.
+  // If it belongs to the same auth user, the Owner can finish account setup here
+  // by replacing that invitation with a password set directly by the Owner.
+  const { data: legacyInvite, error: inviteLookupError } = await admin
     .from("organization_invites")
-    .select("id")
+    .select("id, invited_user_id")
     .eq("organization_id", tenant.id)
     .eq("email", email)
-    .eq("status", "pending")
+    .in("status", ["pending", "cancelled"])
     .maybeSingle();
 
-  if (existingError) fail("Existing invitations could not be checked: " + existingError.message);
-  if (existing) fail("A pending invitation already exists for this email. Revoke it before sending another.");
-
-  const { data: allMembers, error: membersError } = await admin
-    .from("organization_members")
-    .select("user_id")
-    .eq("organization_id", tenant.id);
-  if (membersError) fail("Existing workspace membership could not be checked.");
+  if (inviteLookupError) fail("Existing account records could not be checked: " + inviteLookupError.message);
 
   const { data: usersData, error: usersError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (usersError) fail("Existing accounts could not be checked: " + usersError.message);
+
   const existingUser = (usersData.users ?? []).find((row: any) => row.email?.toLowerCase() === email);
-  if (existingUser && (allMembers ?? []).some((row: any) => row.user_id === existingUser.id)) {
-    fail("This person is already a member of the workspace.");
-  }
+  let authUser: any = null;
+  let createdNewAuthUser = false;
+
   if (existingUser) {
-    fail("This email already has a RivalMap account. Ask them to sign in first; this secure email-invite flow is for new accounts.");
+    const { data: existingMember, error: memberLookupError } = await admin
+      .from("organization_members")
+      .select("id")
+      .eq("organization_id", tenant.id)
+      .eq("user_id", existingUser.id)
+      .maybeSingle();
+
+    if (memberLookupError) fail("Existing workspace membership could not be checked: " + memberLookupError.message);
+    if (existingMember) fail("This person already has access to this workspace.");
+
+    if (!legacyInvite || legacyInvite.invited_user_id !== existingUser.id) {
+      fail("This email already has a RivalMap account. Use a different email address; existing accounts are not reset from this form.");
+    }
+
+    const { data: updated, error: updateError } = await admin.auth.admin.updateUserById(existingUser.id, {
+      password,
+      email_confirm: true,
+      user_metadata: {
+        ...(existingUser.user_metadata ?? {}),
+        full_name: fullName || title,
+        executive_title: title,
+        organization_name: tenant.name,
+      },
+    });
+
+    if (updateError || !updated?.user) {
+      fail("The existing unaccepted account could not be configured: " + (updateError?.message ?? "Unknown Auth error."));
+    }
+    authUser = updated.user;
+  } else {
+    // Supabase Auth admin.createUser creates the account directly and does NOT
+    // send an invitation or confirmation email. The Owner supplies the password.
+    const { data: created, error: createError } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: {
+        full_name: fullName || title,
+        executive_title: title,
+        organization_name: tenant.name,
+      },
+    });
+
+    if (createError || !created?.user) {
+      fail("The account could not be created: " + (createError?.message ?? "Unknown Auth error."));
+    }
+    authUser = created.user;
+    createdNewAuthUser = true;
   }
 
-  const { data: invitation, error: insertError } = await admin
-    .from("organization_invites")
+  const { error: membershipError } = await admin
+    .from("organization_members")
     .insert({
       organization_id: tenant.id,
-      email,
-      full_name: fullName || null,
-      executive_title: title,
+      user_id: authUser.id,
       role: input.role,
+      title,
       pillar_access: pillarAccess,
       permissions,
-      invited_by: user.id,
-      status: "pending",
-    })
-    .select("id, expires_at")
-    .single();
+    });
 
-  if (insertError || !invitation) fail("The invitation could not be saved: " + (insertError?.message ?? "Unknown database error."));
-
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://demo.rivalmap.ai").replace(/\/$/, "");
-  const redirectTo = appUrl + "/auth/callback?next=%2Fset-password";
-  const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo,
-    data: {
-      full_name: fullName || title,
-      executive_title: title,
-      organization_name: tenant.name,
-    },
-  });
-
-  if (inviteError || !invited?.user) {
-    await admin.from("organization_invites")
-      .update({ status: "failed" })
-      .eq("id", invitation.id);
-    const rawMessage = inviteError?.message ?? "The Auth provider did not return an invited user.";
-    fail("Invitation email could not be sent: " + rawMessage);
+  if (membershipError) {
+    // Roll back a brand-new auth record if its workspace membership cannot be created.
+    if (createdNewAuthUser) {
+      await admin.auth.admin.deleteUser(authUser.id);
+    }
+    fail("The login account was created but workspace membership failed: " + membershipError.message);
   }
 
-  const { error: updateError } = await admin
-    .from("organization_invites")
-    .update({ invited_user_id: invited.user.id })
-    .eq("id", invitation.id);
+  await admin.from("profiles")
+    .update({ full_name: fullName || title })
+    .eq("id", authUser.id);
 
-  if (updateError) {
-    // The Supabase invitation email has already been sent. Keep the invite row pending
-    // so the recipient can still complete setup by their verified email address.
-    console.error("[Team] Could not store invited user id:", updateError.message);
+  if (legacyInvite) {
+    await admin.from("organization_invites")
+      .update({
+        status: "accepted",
+        invited_user_id: authUser.id,
+        accepted_at: new Date().toISOString(),
+      })
+      .eq("id", legacyInvite.id);
   }
 
   return {
     success: true,
     email,
+    fullName: fullName || title,
     title,
     role: input.role,
-    expiresAt: invitation.expires_at,
+    userId: authUser.id,
   };
-}
-
-export async function cancelWorkspaceInvitation(invitationId: string) {
-  const { admin, tenant } = await getOwnerContext();
-  if (!invitationId) fail("Choose an invitation to revoke.");
-
-  const { data: invitation, error: readError } = await admin
-    .from("organization_invites")
-    .select("id, invited_user_id, status")
-    .eq("organization_id", tenant.id)
-    .eq("id", invitationId)
-    .maybeSingle();
-
-  if (readError || !invitation || invitation.status !== "pending") {
-    fail("This pending invitation could not be found.");
-  }
-
-  const { error } = await admin
-    .from("organization_invites")
-    .update({ status: "cancelled" })
-    .eq("organization_id", tenant.id)
-    .eq("id", invitationId)
-    .eq("status", "pending");
-
-  if (error) fail("The invitation could not be revoked: " + error.message);
-
-  if (invitation.invited_user_id) {
-    const { data: authResult } = await admin.auth.admin.getUserById(invitation.invited_user_id);
-    if (authResult?.user && !authResult.user.email_confirmed_at) {
-      await admin.auth.admin.deleteUser(invitation.invited_user_id);
-    }
-  }
-
-  return { success: true };
 }
 
 export async function updateWorkspaceMember(input: {
@@ -316,46 +300,5 @@ export async function updateWorkspaceMember(input: {
     .eq("id", input.memberId);
 
   if (error) fail("Member access could not be updated: " + error.message);
-  return { success: true };
-}
-
-export async function completeWorkspaceInvitation(password: string) {
-  const session = await createServerSupabaseClient();
-  const { data: { user }, error: authError } = await session.auth.getUser();
-  if (authError || !user?.id || !user.email) fail("Open the invitation link from your email before setting a password.");
-
-  if (password.length < 12) fail("Use a password with at least 12 characters.");
-
-  const admin = await createServiceRoleClient() as any;
-  const email = user.email.toLowerCase();
-  const { data: invitation, error: invitationError } = await admin
-    .from("organization_invites")
-    .select("id, full_name, invited_user_id")
-    .eq("email", email)
-    .eq("status", "pending")
-    .gt("expires_at", new Date().toISOString())
-    .maybeSingle();
-
-  if (invitationError || !invitation) fail("No active invitation was found for this email. Ask the workspace Owner to send a fresh invitation.");
-  if (invitation.invited_user_id && invitation.invited_user_id !== user.id) {
-    fail("This invitation belongs to a different account.");
-  }
-
-  const { error: passwordError } = await session.auth.updateUser({ password });
-  if (passwordError) fail("Your password could not be set: " + passwordError.message);
-
-  const { error: completionError } = await admin.rpc("complete_workspace_invitation", {
-    p_invitation_id: invitation.id,
-    p_user_id: user.id,
-  });
-  if (completionError) fail("Your password was saved, but workspace access could not be activated: " + completionError.message);
-
-  if (invitation.full_name) {
-    await admin.from("profiles")
-      .update({ full_name: invitation.full_name })
-      .eq("id", user.id)
-      .is("full_name", null);
-  }
-
   return { success: true };
 }
