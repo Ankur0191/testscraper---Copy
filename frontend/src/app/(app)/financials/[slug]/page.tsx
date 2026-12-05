@@ -698,656 +698,686 @@ export default function CompetitorFinancialPage() {
 
   return (
     <>
-      {/* Global animation styles */}
-      <style>{`
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes modalIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
-        .animate-fadein { animation: fadeIn 0.3s ease forwards; }
+      <style>{\`
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes modalIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+        .animate-fadein { animation: fadeIn 0.28s ease forwards; }
         .animate-modal-in { animation: modalIn 0.2s ease forwards; }
-      `}</style>
+        .financial-scroll { scroll-margin-top: 112px; }
+      \`}</style>
 
-      <div className="flex flex-col min-h-full bg-[#F8F9FC]">
+      {/* Financial workspace only. The global AppShell, top bar, sidebar and notification control are untouched. */}
+      <div className="min-h-full bg-[#F5F7FB]">
+        {/* Company identity and executive summary */}
+        <section className="border-b border-slate-200 bg-white">
+          <div className="mx-auto max-w-[1600px] px-5 py-6 sm:px-7 xl:px-10 xl:py-7">
+            <div className="mb-5 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-400">
+              <Link href="/financials" className="inline-flex items-center gap-1.5 transition hover:text-violet-700">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Financial Intelligence
+              </Link>
+              <ChevronRight className="h-3 w-3 text-slate-300" />
+              <span className="font-bold text-slate-700">{comp.name}</span>
+            </div>
 
-        {/* ── Hero Header ──────────────────────────────────────────────────── */}
-        <div className="bg-white border-b border-gray-200 px-8 lg:px-12 py-8 shrink-0">
-          <div className="flex items-center gap-2 text-[12px] font-bold text-gray-400 mb-6">
-            <Link href="/financials" className="hover:text-[#A05AFF] flex items-center gap-1.5 transition-colors">
-              <ArrowLeft className="w-3.5 h-3.5" /> Financial Intelligence
-            </Link>
-            <ChevronRight className="w-3 h-3" />
-            <span className="text-gray-700">{comp.name}</span>
-          </div>
-
-          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-8">
-            <div className="flex-1">
-              <div className="flex items-center flex-wrap gap-3 mb-2">
-                <h1 className="text-[38px] font-extrabold text-gray-900 tracking-tight leading-none">{comp.name}</h1>
-                {comp.source.verified
-                  ? <span className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100"><CheckCircle2 className="w-3.5 h-3.5" /> Verified</span>
-                  : <span className="flex items-center gap-1.5 text-[11px] font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-100"><AlertCircle className="w-3.5 h-3.5" /> Estimated</span>
-                }
+            <div className="flex flex-col justify-between gap-6 xl:flex-row xl:items-end">
+              <div className="min-w-0 flex-1">
+                <div className="mb-2 flex flex-wrap items-center gap-2.5">
+                  <h1 className="text-[30px] font-black leading-tight tracking-[-0.04em] text-slate-950 sm:text-[36px]">
+                    {comp.name}
+                  </h1>
+                  {comp.source.verified ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Verified source
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-700">
+                      <AlertCircle className="h-3.5 w-3.5" /> Estimated data
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-500">
+                  <span className="font-semibold">{comp.period}</span>
+                  <span className="text-slate-300">/</span>
+                  <span>{comp.source.type}</span>
+                  <span className="text-slate-300">/</span>
+                  <span>Company financial profile</span>
+                </div>
+                {comp.source.note && (
+                  <div className="mt-4 flex max-w-3xl items-start gap-2 rounded-xl border border-amber-100 bg-amber-50/80 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-800">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{comp.source.note}</span>
+                  </div>
+                )}
               </div>
-              <p className="text-[15px] text-gray-500 font-medium mb-4">{comp.period} · {comp.source.type}</p>
-              {comp.source.note && (
-                <p className="text-[12px] text-amber-700 bg-amber-50 rounded-xl px-4 py-2 border border-amber-100 max-w-2xl">
-                  ⚠️ {comp.source.note}
+
+              <a
+                href={comp.source.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[11px] font-bold text-slate-600 shadow-sm transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open official source
+              </a>
+            </div>
+
+            {/* Executive KPI row: one place for the headline numbers */}
+            <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-400">Revenue</span>
+                  <BarChart3 className="h-4 w-4 text-violet-500" />
+                </div>
+                <p className="mt-2 text-[22px] font-black tracking-tight text-slate-950">{formatMetric(comp.revenue)}</p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-400">{comp.period} reported</p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-400">Revenue growth</span>
+                  <TrendingUp className="h-4 w-4 text-emerald-500" />
+                </div>
+                <p className={cn("mt-2 text-[22px] font-black tracking-tight", (comp.revenueGrowth ?? 0) >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                  {comp.revenueGrowth == null ? "—" : (comp.revenueGrowth > 0 ? "+" : "") + comp.revenueGrowth.toFixed(1) + "%"}
                 </p>
-              )}
-            </div>
-
-            {/* Hero KPI trio */}
-            <div className="flex items-stretch gap-4 shrink-0 flex-wrap">
-              <div className="text-center bg-gray-50 rounded-2xl px-7 py-5 border border-gray-100 min-w-[130px]">
-                <p className="text-[32px] font-extrabold text-gray-900 tracking-tight leading-none">{formatMetric(comp.revenue)}</p>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-2">Revenue</p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-400">Reported YoY</p>
               </div>
-              {margin != null && (
-                <div className="text-center rounded-2xl px-7 py-5 border min-w-[130px]" style={{ background: `${BRAND}08`, borderColor: `${BRAND}25` }}>
-                  <p className="text-[32px] font-extrabold tracking-tight leading-none" style={{ color: BRAND }}>{margin.toFixed(1)}%</p>
-                  <p className="text-[10px] font-bold uppercase tracking-widest mt-2" style={{ color: `${BRAND}99` }}>{marginLabel}</p>
+
+              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-400">Organic growth</span>
+                  <Activity className="h-4 w-4 text-cyan-500" />
                 </div>
-              )}
-              <div className="text-center bg-gray-50 rounded-2xl px-7 py-5 border border-gray-100 min-w-[130px]">
-                <p className="text-[32px] font-extrabold text-gray-900 tracking-tight leading-none">{comp.employees?.toLocaleString() ?? "—"}</p>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-2">Employees</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Growth strip */}
-          <div className="mt-6 flex items-center gap-10 flex-wrap">
-            {[
-              { v: comp.revenueGrowth, l: "Revenue Growth" },
-              { v: comp.organicGrowth, l: "Organic Growth" },
-              { v: comp.revenueGrowthConstantCurrency, l: "Const. Currency" },
-            ].filter(x => x.v != null).map(x => (
-              <div key={x.l} className="text-center">
-                <p className={cn("text-[26px] font-extrabold", (x.v ?? 0) >= 0 ? "text-emerald-500" : "text-red-500")}>
-                  {(x.v ?? 0) >= 0 ? "+" : ""}{x.v!.toFixed(1)}%
+                <p className="mt-2 text-[22px] font-black tracking-tight text-slate-950">
+                  {comp.organicGrowth == null ? "—" : (comp.organicGrowth > 0 ? "+" : "") + comp.organicGrowth.toFixed(1) + "%"}
                 </p>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">{x.l}</p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-400">Underlying growth</p>
               </div>
-            ))}
-            <a href={comp.source.url} target="_blank" rel="noreferrer"
-              className="ml-auto flex items-center gap-1.5 text-[12px] font-bold text-gray-400 hover:text-[#A05AFF] transition-colors">
-              <ExternalLink className="w-3.5 h-3.5" /> Source
-            </a>
-          </div>
-        </div>
 
-        {/* ── Page body ───────────────────────────────────────────────────── */}
-        <div className="flex-1 px-8 lg:px-12 py-10 space-y-10">
-
-          {/* ── KPI Cards ── */}
-          <div>
-            <SectionTitle title="Key Performance Indicators" sub={`${comp.name} · FY2025 verified data`} />
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5">
-              {comp.revenue && <KpiCard label="Revenue" value={formatMetric(comp.revenue)} sub={comp.revenueGrowth != null ? `${comp.revenueGrowth > 0 ? "+" : ""}${comp.revenueGrowth.toFixed(1)}% YoY` : undefined} trend={comp.revenueGrowth != null ? (comp.revenueGrowth >= 0 ? "up" : "down") : null} icon={BarChart3} accent={BRAND} />}
-              {margin != null && <KpiCard label={marginLabel} value={`${margin.toFixed(1)}%`} sub="Operating efficiency" icon={TrendingUp} accent={TEAL} />}
-              {(comp.freeCashFlow ?? comp.adjustedFreeCashFlow) && <KpiCard label="Free Cash Flow" value={formatMetric(comp.freeCashFlow ?? comp.adjustedFreeCashFlow)} icon={Zap} accent={GREEN} />}
-              {(comp.ebitda ?? comp.adjustedEbitda) && <KpiCard label={comp.adjustedEbitda ? "Adj. EBITDA" : "EBITDA"} value={formatMetric(comp.ebitda ?? comp.adjustedEbitda)} sub={(comp.ebitdaMargin ?? comp.adjustedEbitdaMargin) != null ? `${(comp.ebitdaMargin ?? comp.adjustedEbitdaMargin)!.toFixed(1)}% margin` : undefined} icon={Activity} accent={AMBER} />}
-              {(comp.netProfitAttributable ?? comp.netProfit) && <KpiCard label="Net Profit" value={formatMetric(comp.netProfitAttributable ?? comp.netProfit)} icon={DollarSign} accent={INDIGO} />}
-              {comp.operatingCashFlow && <KpiCard label="Operating Cash Flow" value={formatMetric(comp.operatingCashFlow)} icon={TrendingUp} accent="#3B82F6" />}
-              {(comp.netDebt ?? comp.netFinancialDebt) && <KpiCard label="Net Debt" value={formatMetric(comp.netDebt ?? comp.netFinancialDebt)} icon={BarChart3} accent={RED} />}
-              {comp.employees && <KpiCard label="Employees" value={comp.employees.toLocaleString()} icon={Users} accent="#7C3AED" />}
-              {(comp.ebit ?? comp.operatingProfit) && <KpiCard label="EBIT / Op. Profit" value={formatMetric(comp.ebit ?? comp.operatingProfit)} icon={Activity} accent="#0EA5E9" />}
-            </div>
-          </div>
-
-          {/* ── P&L Waterfall ── */}
-          {profitWaterfall.length >= 2 && (
-            <ChartCard
-              title="Income Cascade"
-              subtitle={`From Revenue down through each profit metric · ${comp.name} · FY2025`}
-              accent={BRAND}
-              chartKey="waterfall"
-              chartType={chartTypes.revenue}
-              showTypeToggle={false}
-              {...sharedCardProps}
-            >
-              <div style={{ width: "100%", height: 380 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={profitWaterfall} margin={{ top: 24, right: 24, left: 24, bottom: 16 }}>
-                    <CartesianGrid strokeDasharray="4 4" stroke="#f1f5f9" vertical={false} />
-                    <XAxis dataKey="name" tick={axisStyle} axisLine={false} tickLine={false} />
-                    <YAxis tick={axisStyle} axisLine={false} tickLine={false} tickFormatter={v => v >= 1000 ? `${(v / 1000).toFixed(0)}B` : `${v}M`} />
-                    <Tooltip content={<RevTooltip />} cursor={{ fill: "#f8fafc" }} />
-                    <Bar dataKey="value" name="Amount" radius={[8, 8, 0, 0]}>
-                      {profitWaterfall.map((entry, i) => (
-                        <Cell key={i} fill={entry.fill} />
-                      ))}
-                      <LabelList
-                        dataKey="value"
-                        position="top"
-                        formatter={(v: any) => typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)}B` : `${v.toLocaleString()}M`) : ""}
-                        style={{ fontSize: 11, fontWeight: 800, fill: "#374151" }}
-                      />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartCard>
-          )}
-
-          {/* ── Revenue vs Peers ── */}
-          <div className="relative" onClick={() => setFlyoutPeer(null)}>
-            <ChartCard
-              title="Revenue vs Peers"
-              subtitle="All TIC competitors · FY2025 · Click a peer bar to see quick stats"
-              accent={BRAND}
-              chartKey="revenue"
-              chartType={chartTypes.revenue}
-              rank={revRank ?? undefined}
-              rankTotal={revenueData.length}
-              insight={insights.revenue}
-              {...sharedCardProps}
-            >
-              {chartTypes.revenue === "bar" ? (
-                <div style={{ width: "100%", height: 420 }} className="relative">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={revenueData} margin={{ top: 24, right: 24, left: 24, bottom: 70 }} onClick={handleBarClick}>
-                      <defs>
-                        <linearGradient id="barCurrent" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor={BRAND} stopOpacity={1} />
-                          <stop offset="100%" stopColor="#6d28d9" stopOpacity={0.9} />
-                        </linearGradient>
-                        <linearGradient id="barPeer" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#d1d5db" stopOpacity={0.8} />
-                          <stop offset="100%" stopColor="#e5e7eb" stopOpacity={0.6} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="4 4" stroke="#f1f5f9" vertical={false} />
-                      <XAxis dataKey="name" tick={axisStyle} angle={-40} textAnchor="end" interval={0} height={70} axisLine={false} tickLine={false} />
-                      <YAxis tick={axisStyle} axisLine={false} tickLine={false} tickFormatter={v => v >= 1000 ? `${(v / 1000).toFixed(0)}B` : `${v}M`} />
-                      <Tooltip content={<RevTooltip />} cursor={{ fill: "#f8fafc" }} />
-                      <Bar dataKey="value" name="Revenue" radius={[8, 8, 0, 0]} style={{ cursor: "pointer" }}>
-                        {revenueData.map((entry, i) => (
-                          <Cell key={i} fill={entry.isCurrent ? "url(#barCurrent)" : "url(#barPeer)"}
-                            style={{ cursor: entry.isCurrent ? "default" : "pointer" }} />
-                        ))}
-                        <LabelList
-                          dataKey="value"
-                          position="top"
-                          formatter={(v: any) => typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)}B` : `${v.toLocaleString()}M`) : ""}
-                          style={{ fontSize: 10, fontWeight: 800, fill: "#6b7280" }}
-                        />
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                  {flyoutPeer && <PeerFlyout peer={flyoutPeer} onClose={() => setFlyoutPeer(null)} />}
+              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-400">{marginLabel}</span>
+                  <TrendingUp className="h-4 w-4 text-blue-500" />
                 </div>
-              ) : (
-                <div style={{ width: "100%", height: 420 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={revenueData}
-                        dataKey="value"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={160}
-                        labelLine={false}
-                        label={PieLabel}
-                      >
-                        {revenueData.map((entry, i) => (
-                          <Cell key={i}
-                            fill={entry.isCurrent ? BRAND : PEER_COLORS[i % PEER_COLORS.length]}
-                            stroke={entry.isCurrent ? "#fff" : "transparent"}
-                            strokeWidth={entry.isCurrent ? 3 : 0}
-                            opacity={entry.isCurrent ? 1 : 0.7}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<RevTooltip />} />
-                      <Legend
-                        formatter={(value) => <span style={{ fontSize: 11, fontWeight: 700, color: "#6b7280" }}>{value}</span>}
-                        iconSize={10}
-                        iconType="circle"
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
+                <p className="mt-2 text-[22px] font-black tracking-tight text-slate-950">{margin == null ? "—" : margin.toFixed(1) + "%"}</p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-400">Best available margin</p>
+              </div>
+
+              <div className="col-span-2 rounded-xl border border-slate-200 bg-white px-4 py-3.5 sm:col-span-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-400">Employees</span>
+                  <Users className="h-4 w-4 text-indigo-500" />
                 </div>
-              )}
-            </ChartCard>
-          </div>
-
-          {/* ── Margin vs Peers ── */}
-          {marginData.length > 1 && (
-            <div className="relative" onClick={() => setFlyoutPeer(null)}>
-              <ChartCard
-                title="Operating Margin vs Peers"
-                subtitle="Best available margin metric per company · FY2025 · Dashed line = 15% industry benchmark · Click a peer bar to see quick stats"
-                accent={TEAL}
-                chartKey="margin"
-                chartType={chartTypes.margin}
-                rank={marginRank ?? undefined}
-                rankTotal={marginData.length}
-                insight={insights.margin}
-                {...sharedCardProps}
-              >
-                {chartTypes.margin === "bar" ? (
-                  <div style={{ width: "100%", height: 400 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={marginData} margin={{ top: 24, right: 24, left: 10, bottom: 70 }} onClick={handleBarClick}>
-                        <defs>
-                          <linearGradient id="marginCurrent" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor={BRAND} stopOpacity={1} />
-                            <stop offset="100%" stopColor={TEAL} stopOpacity={0.9} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="4 4" stroke="#f1f5f9" vertical={false} />
-                        <XAxis dataKey="name" tick={axisStyle} angle={-40} textAnchor="end" interval={0} height={70} axisLine={false} tickLine={false} />
-                        <YAxis tick={axisStyle} axisLine={false} tickLine={false} tickFormatter={v => `${v}%`} domain={[0, 30]} />
-                        <Tooltip content={<PctTooltip />} cursor={{ fill: "#f8fafc" }} />
-                        <ReferenceLine y={15} stroke={TEAL} strokeDasharray="6 4" strokeWidth={2} label={{ value: "15% Benchmark", position: "right", fill: TEAL, fontSize: 11, fontWeight: 700 }} />
-                        <Bar dataKey="value" name="Margin" radius={[8, 8, 0, 0]} style={{ cursor: "pointer" }}>
-                          {marginData.map((entry, i) => (
-                            <Cell key={i} fill={entry.isCurrent ? "url(#marginCurrent)" : "#e5e7eb"}
-                              style={{ cursor: entry.isCurrent ? "default" : "pointer" }} />
-                          ))}
-                          <LabelList
-                            dataKey="value"
-                            position="top"
-                            formatter={(v: any) => typeof v === "number" ? `${v.toFixed(1)}%` : ""}
-                            style={{ fontSize: 10, fontWeight: 800, fill: "#6b7280" }}
-                          />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <div style={{ width: "100%", height: 400 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie data={marginData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={150} labelLine={false} label={PieLabel}>
-                          {marginData.map((entry, i) => (
-                            <Cell key={i}
-                              fill={entry.isCurrent ? BRAND : PEER_COLORS[i % PEER_COLORS.length]}
-                              stroke={entry.isCurrent ? "#fff" : "transparent"}
-                              strokeWidth={entry.isCurrent ? 3 : 0}
-                              opacity={entry.isCurrent ? 1 : 0.7}
-                            />
-                          ))}
-                        </Pie>
-                        <Tooltip content={<PctTooltip />} />
-                        <Legend formatter={(v) => <span style={{ fontSize: 11, fontWeight: 700, color: "#6b7280" }}>{v}</span>} iconSize={10} iconType="circle" />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </ChartCard>
-            </div>
-          )}
-
-          {/* ── Revenue Growth ── */}
-          {growthData.length > 1 && (
-            <ChartCard
-              title="Revenue Growth Comparison"
-              subtitle="Reported growth vs organic growth · FY2025 · Current company highlighted"
-              accent={GREEN}
-              chartKey="growth"
-              chartType={chartTypes.growth}
-              insight={insights.growth}
-              {...sharedCardProps}
-            >
-              {chartTypes.growth === "bar" ? (
-                <>
-                  <div className="flex items-center gap-6 px-4 mb-2">
-                    <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-sm" style={{ background: BRAND }} /><span className="text-[11px] font-bold text-gray-500">Reported Growth</span></div>
-                    <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-sm" style={{ background: TEAL }} /><span className="text-[11px] font-bold text-gray-500">Organic Growth</span></div>
-                  </div>
-                  <div style={{ width: "100%", height: 380 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={growthData} margin={{ top: 16, right: 24, left: 10, bottom: 70 }}>
-                        <CartesianGrid strokeDasharray="4 4" stroke="#f1f5f9" vertical={false} />
-                        <XAxis dataKey="name" tick={axisStyle} angle={-40} textAnchor="end" interval={0} height={70} axisLine={false} tickLine={false} />
-                        <YAxis tick={axisStyle} axisLine={false} tickLine={false} tickFormatter={v => `${v}%`} />
-                        <Tooltip content={<PctTooltip />} cursor={{ fill: "#f8fafc" }} />
-                        <ReferenceLine y={0} stroke="#d1d5db" strokeWidth={1.5} />
-                        <Bar dataKey="reported" name="Reported %" radius={[6, 6, 0, 0]} fill={BRAND} fillOpacity={0.85} />
-                        <Bar dataKey="organic" name="Organic %" radius={[6, 6, 0, 0]} fill={TEAL} fillOpacity={0.85} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </>
-              ) : (
-                <div style={{ width: "100%", height: 400 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={growthData.filter(d => d.reported != null).map(d => ({ ...d, value: Math.max(d.reported ?? 0, 0) }))}
-                        dataKey="value"
-                        nameKey="name"
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={150}
-                        labelLine={false}
-                        label={PieLabel}
-                      >
-                        {growthData.map((entry, i) => (
-                          <Cell key={i}
-                            fill={entry.isCurrent ? BRAND : PEER_COLORS[i % PEER_COLORS.length]}
-                            stroke={entry.isCurrent ? "#fff" : "transparent"}
-                            strokeWidth={entry.isCurrent ? 3 : 0}
-                            opacity={entry.isCurrent ? 1 : 0.7}
-                          />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<PctTooltip />} />
-                      <Legend formatter={(v) => <span style={{ fontSize: 11, fontWeight: 700, color: "#6b7280" }}>{v}</span>} iconSize={10} iconType="circle" />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </ChartCard>
-          )}
-
-          {/* ── Free Cash Flow ── */}
-          {fcfData.length > 1 && (
-            <div className="relative" onClick={() => setFlyoutPeer(null)}>
-              <ChartCard
-                title="Free Cash Flow vs Peers"
-                subtitle="Reported or adjusted FCF · FY2025 · Click a peer bar to see quick stats"
-                accent={GREEN}
-                chartKey="fcf"
-                chartType={chartTypes.fcf}
-                rank={fcfRank ?? undefined}
-                rankTotal={fcfData.length}
-                insight={insights.fcf}
-                {...sharedCardProps}
-              >
-                {chartTypes.fcf === "bar" ? (
-                  <div style={{ width: "100%", height: 380 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={fcfData} margin={{ top: 24, right: 24, left: 24, bottom: 70 }} onClick={handleBarClick}>
-                        <defs>
-                          <linearGradient id="fcfCurrent" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor={GREEN} stopOpacity={1} />
-                            <stop offset="100%" stopColor="#059669" stopOpacity={0.8} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="4 4" stroke="#f1f5f9" vertical={false} />
-                        <XAxis dataKey="name" tick={axisStyle} angle={-40} textAnchor="end" interval={0} height={70} axisLine={false} tickLine={false} />
-                        <YAxis tick={axisStyle} axisLine={false} tickLine={false} tickFormatter={v => v >= 1000 ? `${(v / 1000).toFixed(1)}B` : `${v}M`} />
-                        <Tooltip content={<RevTooltip />} cursor={{ fill: "#f8fafc" }} />
-                        <Bar dataKey="value" name="Free Cash Flow" radius={[8, 8, 0, 0]} style={{ cursor: "pointer" }}>
-                          {fcfData.map((entry, i) => (
-                            <Cell key={i} fill={entry.isCurrent ? "url(#fcfCurrent)" : "#e5e7eb"}
-                              style={{ cursor: entry.isCurrent ? "default" : "pointer" }} />
-                          ))}
-                          <LabelList
-                            dataKey="value"
-                            position="top"
-                            formatter={(v: any) => typeof v === "number" ? (v >= 1000 ? `${(v / 1000).toFixed(1)}B` : `${v}M`) : ""}
-                            style={{ fontSize: 10, fontWeight: 800, fill: "#6b7280" }}
-                          />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <div style={{ width: "100%", height: 380 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie data={fcfData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={150} labelLine={false} label={PieLabel}>
-                          {fcfData.map((entry, i) => (
-                            <Cell key={i}
-                              fill={entry.isCurrent ? GREEN : PEER_COLORS[i % PEER_COLORS.length]}
-                              stroke={entry.isCurrent ? "#fff" : "transparent"}
-                              strokeWidth={entry.isCurrent ? 3 : 0}
-                              opacity={entry.isCurrent ? 1 : 0.7}
-                            />
-                          ))}
-                        </Pie>
-                        <Tooltip content={<RevTooltip />} />
-                        <Legend formatter={(v) => <span style={{ fontSize: 11, fontWeight: 700, color: "#6b7280" }}>{v}</span>} iconSize={10} iconType="circle" />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </ChartCard>
-            </div>
-          )}
-
-          {/* ── Workforce ── */}
-          {employeeData.length > 1 && (
-            <div className="relative" onClick={() => setFlyoutPeer(null)}>
-              <ChartCard
-                title="Workforce Scale vs Peers"
-                subtitle="Employee headcount · FY2025 · Click a peer bar to see quick stats"
-                accent={INDIGO}
-                chartKey="workforce"
-                chartType={chartTypes.workforce}
-                rank={workforceRank ?? undefined}
-                rankTotal={employeeData.length}
-                {...sharedCardProps}
-              >
-                {chartTypes.workforce === "bar" ? (
-                  <div style={{ width: "100%", height: 360 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={employeeData} margin={{ top: 24, right: 24, left: 24, bottom: 70 }} layout="vertical" onClick={handleBarClick}>
-                        <CartesianGrid strokeDasharray="4 4" stroke="#f1f5f9" horizontal={false} />
-                        <XAxis type="number" tick={axisStyle} axisLine={false} tickLine={false} tickFormatter={v => `${(v / 1000).toFixed(0)}K`} />
-                        <YAxis type="category" dataKey="name" tick={{ ...axisStyle, fill: "#6b7280" }} width={90} axisLine={false} tickLine={false} />
-                        <Tooltip content={<RevTooltip />} cursor={{ fill: "#f8fafc" }} />
-                        <Bar dataKey="value" name="Employees" radius={[0, 8, 8, 0]} style={{ cursor: "pointer" }}>
-                          {employeeData.map((entry, i) => (
-                            <Cell key={i} fill={entry.isCurrent ? INDIGO : "#e5e7eb"} fillOpacity={entry.isCurrent ? 1 : 0.6}
-                              style={{ cursor: entry.isCurrent ? "default" : "pointer" }} />
-                          ))}
-                          <LabelList
-                            dataKey="value"
-                            position="right"
-                            formatter={(v: any) => typeof v === "number" ? `${v.toLocaleString()}` : ""}
-                            style={{ fontSize: 10, fontWeight: 800, fill: "#6b7280" }}
-                          />
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <div style={{ width: "100%", height: 400 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie data={employeeData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={160} labelLine={false} label={PieLabel}>
-                          {employeeData.map((entry, i) => (
-                            <Cell key={i}
-                              fill={entry.isCurrent ? INDIGO : PEER_COLORS[i % PEER_COLORS.length]}
-                              stroke={entry.isCurrent ? "#fff" : "transparent"}
-                              strokeWidth={entry.isCurrent ? 3 : 0}
-                              opacity={entry.isCurrent ? 1 : 0.7}
-                            />
-                          ))}
-                        </Pie>
-                        <Tooltip content={<RevTooltip />} />
-                        <Legend formatter={(v) => <span style={{ fontSize: 11, fontWeight: 700, color: "#6b7280" }}>{v}</span>} iconSize={10} iconType="circle" />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </ChartCard>
-            </div>
-          )}
-
-          {/* ── Radar ── */}
-          {radarData.length > 0 && radarData.some(d => d.score > 0) && (
-            <ChartCard
-              title="Competitive Profile Radar"
-              subtitle={`${comp.name} scored against the best-in-class peer in each dimension · FY2025`}
-              accent={BRAND}
-              chartKey="radar"
-              chartType="bar"
-              showTypeToggle={false}
-              {...sharedCardProps}
-            >
-              <div style={{ width: "100%", height: 420 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <RadarChart data={radarData} margin={{ top: 20, right: 60, left: 60, bottom: 20 }}>
-                    <PolarGrid stroke="#e5e7eb" strokeDasharray="3 3" />
-                    <PolarAngleAxis
-                      dataKey="metric"
-                      tick={{ fontSize: 12, fontWeight: 700, fill: "#6b7280", fontFamily: "inherit" }}
-                    />
-                    <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 9, fill: "#9ca3af" }} tickCount={5} />
-                    <Radar
-                      name={comp.name}
-                      dataKey="score"
-                      stroke={BRAND}
-                      fill={BRAND}
-                      fillOpacity={0.18}
-                      strokeWidth={3}
-                      dot={{ fill: BRAND, strokeWidth: 2, r: 5 }}
-                    />
-                    <Tooltip content={<PctTooltip />} />
-                  </RadarChart>
-                </ResponsiveContainer>
-              </div>
-              <p className="text-[11px] text-gray-400 text-center pb-2">
-                Each axis = score relative to best-performing peer (100 = top of set)
-              </p>
-            </ChartCard>
-          )}
-
-          {/* ── Margin Breakdown ── */}
-          {[
-            { label: "Adj. Operating Margin",   value: comp.adjustedOperatingMargin },
-            { label: "Adj. EBITDA Margin",       value: comp.adjustedEbitdaMargin },
-            { label: "EBITDA Margin",            value: comp.ebitdaMargin },
-            { label: "EBIT Margin",              value: comp.ebitMargin },
-          ].some(m => m.value != null) && (
-            <ChartCard
-              title="Margin Breakdown"
-              subtitle={`All disclosed margin metrics · ${comp.name} · FY2025`}
-              accent={TEAL}
-              chartKey="margbrk"
-              chartType="bar"
-              showTypeToggle={false}
-              {...sharedCardProps}
-            >
-              <div className="px-4 space-y-5 pt-4 pb-2">
-                {[
-                  { label: "Adj. Operating Margin",   value: comp.adjustedOperatingMargin },
-                  { label: "Adj. EBITDA Margin",       value: comp.adjustedEbitdaMargin },
-                  { label: "EBITDA Margin",            value: comp.ebitdaMargin },
-                  { label: "EBIT Margin",              value: comp.ebitMargin },
-                ].filter(m => m.value != null).map((m, i) => {
-                  const cols = [BRAND, TEAL, GREEN, AMBER];
-                  const col = cols[i % cols.length];
-                  return (
-                    <div key={i}>
-                      <div className="flex justify-between mb-2">
-                        <span className="text-[14px] font-bold text-gray-700">{m.label}</span>
-                        <span className="text-[18px] font-extrabold text-gray-900">{m.value!.toFixed(1)}%</span>
-                      </div>
-                      <div className="h-4 bg-gray-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${Math.min((m.value! / 30) * 100, 100)}%`,
-                            background: `linear-gradient(90deg, ${col}, ${col}aa)`,
-                          }}
-                        />
-                      </div>
-                      <div className="flex justify-between mt-1">
-                        <span className="text-[10px] text-gray-300">0%</span>
-                        <span className="text-[10px] text-gray-400 font-medium">Industry benchmark: 15%</span>
-                        <span className="text-[10px] text-gray-300">30%</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </ChartCard>
-          )}
-
-          {/* ── Financial Statement ── */}
-          <div>
-            <SectionTitle title="Financial Statement" sub={`${comp.name} · ${comp.period} · ${comp.source.type}`} />
-            <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
-              <div className="px-8 py-4 border-b border-gray-100 bg-gray-50/60">
-                <p className="text-[12px] font-extrabold text-gray-500 uppercase tracking-widest">Income & Cash Flow Summary</p>
-              </div>
-              <div className="divide-y divide-gray-50">
-                {[
-                  { label: "Revenue",               metric: comp.revenue,                                bold: true  },
-                  { label: "Adj. Operating Profit",  metric: comp.adjustedOperatingProfit,               bold: false },
-                  { label: "Operating Profit / EBIT",metric: comp.operatingProfit ?? comp.ebit,          bold: false },
-                  { label: "EBITDA",                 metric: comp.ebitda ?? comp.adjustedEbitda,         bold: false },
-                  { label: "Net Profit",             metric: comp.netProfitAttributable ?? comp.netProfit,bold: false},
-                  { label: "Operating Cash Flow",    metric: comp.operatingCashFlow,                     bold: false },
-                  { label: "Free Cash Flow",         metric: comp.freeCashFlow ?? comp.adjustedFreeCashFlow, bold: false },
-                  { label: "Net Debt",               metric: comp.netDebt ?? comp.netFinancialDebt,      bold: false },
-                  { label: "CapEx",                  metric: comp.capex ?? comp.netCapex,                bold: false },
-                ].filter(r => r.metric != null && r.metric != undefined).map((row, i) => {
-                  const rev = comp.revenue?.value ?? 1;
-                  const pct = row.metric?.value && !row.bold && rev ? ((row.metric.value / rev) * 100).toFixed(1) : null;
-                  return (
-                    <div key={i} className={cn("px-8 py-4 flex items-center justify-between hover:bg-gray-50/40 transition-colors", row.bold && "bg-[#A05AFF]/3")}>
-                      <div>
-                        <p className={cn("text-[14px] font-semibold text-gray-700", row.bold && "text-[16px] font-extrabold text-gray-900")}>{row.label}</p>
-                        {pct && <p className="text-[11px] text-gray-400 mt-0.5">{pct}% of revenue</p>}
-                      </div>
-                      <p className={cn("text-[15px] font-extrabold text-gray-900", row.bold && "text-[20px]")}>{formatMillions(row.metric ?? null)}</p>
-                    </div>
-                  );
-                })}
+                <p className="mt-2 text-[22px] font-black tracking-tight text-slate-950">{comp.employees?.toLocaleString() ?? "—"}</p>
+                <p className="mt-1 text-[10px] font-semibold text-slate-400">Reported headcount</p>
               </div>
             </div>
-          </div>
 
-          {/* ── Intelligence Highlights ── */}
-          <div>
-            <SectionTitle title="Intelligence Highlights" sub="Key strategic and financial signals derived from disclosed data" />
-            <div className="space-y-3">
-              {comp.highlights.map((h, i) => <Highlight key={i} text={h} index={i} />)}
-            </div>
-          </div>
-
-          {/* ── Source ── */}
-          <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-8">
-            <p className="text-[12px] font-extrabold text-gray-500 uppercase tracking-widest mb-5">Data Source Attribution</p>
-            <div className="space-y-3">
+            {/* In-page navigation; global application navigation remains unchanged */}
+            <nav aria-label="Financial profile sections" className="mt-6 flex gap-1 overflow-x-auto border-t border-slate-100 pt-3">
               {[
-                { l: "Period",  v: comp.period },
-                { l: "Type",    v: comp.source.type },
-                { l: "Verified", v: comp.source.verified ? "Yes — official source" : "No — estimated / third-party" },
-              ].map(r => (
-                <div key={r.l} className="flex gap-6">
-                  <span className="text-[13px] font-bold text-gray-400 w-20 shrink-0">{r.l}</span>
-                  <span className="text-[13px] text-gray-700 font-medium">{r.v}</span>
-                </div>
-              ))}
-              <div className="flex gap-6">
-                <span className="text-[13px] font-bold text-gray-400 w-20 shrink-0">Source</span>
-                <a href={comp.source.url} target="_blank" rel="noreferrer"
-                  className="text-[13px] text-[#A05AFF] font-medium hover:underline flex items-center gap-1 break-all">
-                  {comp.source.url}<ExternalLink className="w-3 h-3 shrink-0" />
+                { href: "#overview", label: "Overview" },
+                { href: "#peers", label: "Peer performance" },
+                { href: "#momentum", label: "Growth & cash" },
+                { href: "#financials", label: "Financial statements" },
+                { href: "#signals", label: "Insights & sources" },
+              ].map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="shrink-0 rounded-lg px-3 py-2 text-[10px] font-extrabold text-slate-500 transition hover:bg-violet-50 hover:text-violet-700"
+                >
+                  {item.label}
                 </a>
+              ))}
+            </nav>
+          </div>
+        </section>
+
+        <main className="mx-auto max-w-[1600px] space-y-7 px-5 py-6 sm:px-7 xl:px-10 xl:py-8">
+          {/* Overview: financial shape plus the most decision-useful signals */}
+          <section id="overview" className="financial-scroll grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.8fr)]">
+            <div className="min-w-0">
+              <div className="mb-3 flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-violet-600">At a glance</p>
+                  <h2 className="mt-1 text-[18px] font-black tracking-tight text-slate-950">Income & cash profile</h2>
+                  <p className="mt-1 text-[11px] text-slate-500">Disclosed financial amounts for {comp.name}</p>
+                </div>
+                <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[9px] font-bold text-slate-500">{comp.period}</span>
               </div>
-              {comp.source.note && (
-                <div className="mt-4 pt-4 border-t border-gray-100 flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                  <p className="text-[12px] text-amber-700">{comp.source.note}</p>
+
+              {profitWaterfall.length > 1 ? (
+                <ChartCard
+                  title="Reported financial metrics"
+                  subtitle="Revenue, profit and cash-flow figures as disclosed in the source report"
+                  accent={BRAND}
+                  chartKey="profit-profile"
+                  chartType="bar"
+                  showTypeToggle={false}
+                  slug={slug}
+                  onChartTypeChange={handleChartTypeChange}
+                >
+                  <div className="h-[250px] w-full sm:h-[285px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={profitWaterfall} margin={{ top: 18, right: 10, left: 0, bottom: 36 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" vertical={false} />
+                        <XAxis dataKey="name" tick={{ ...axisStyle, fontSize: 9 }} angle={-18} textAnchor="end" interval={0} height={48} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ ...axisStyle, fontSize: 9 }} axisLine={false} tickLine={false} tickFormatter={(v) => v >= 1000 ? (v / 1000).toFixed(1) + "B" : v + "M"} />
+                        <Tooltip content={<RevTooltip />} cursor={{ fill: "#f8fafc" }} />
+                        <Bar dataKey="value" name="Reported amount" radius={[5, 5, 0, 0]}>
+                          {profitWaterfall.map((entry, index) => <Cell key={index} fill={entry.fill} />)}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </ChartCard>
+              ) : (
+                <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 text-center text-[12px] text-slate-400">
+                  Not enough comparable financial metrics are disclosed to build this view.
                 </div>
               )}
             </div>
-          </div>
 
-          {/* ── Competitor nav ── */}
-          <div className="border-t border-gray-200 pt-8">
-            <p className="text-[13px] font-extrabold text-gray-700 mb-4">Explore Other Competitors</p>
-            <div className="flex flex-wrap gap-2">
-              {FINANCIALS_2025.filter(f => f.slug !== slug).map(f => (
-                <Link key={f.slug} href={`/financials/${f.slug}`}
-                  className="px-4 py-1.5 rounded-xl border border-gray-200 text-[12px] font-bold text-gray-600 hover:bg-[#A05AFF] hover:text-white hover:border-[#A05AFF] transition-all">
-                  {f.name}
+            <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-700">Executive readout</p>
+                  <h2 className="mt-1 text-[18px] font-black tracking-tight text-slate-950">What stands out</h2>
+                </div>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
+                  <Lightbulb className="h-4 w-4" />
+                </div>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {[
+                  { label: "Revenue position", value: insights.revenue, color: "bg-violet-500" },
+                  { label: "Growth signal", value: insights.growth, color: "bg-emerald-500" },
+                  { label: "Margin position", value: insights.margin, color: "bg-cyan-500" },
+                  { label: "Cash generation", value: insights.fcf, color: "bg-amber-500" },
+                ].filter((item) => Boolean(item.value)).map((item) => (
+                  <div key={item.label} className="flex gap-3 rounded-xl bg-slate-50 px-3.5 py-3">
+                    <span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", item.color)} />
+                    <div className="min-w-0">
+                      <p className="text-[9px] font-extrabold uppercase tracking-[0.13em] text-slate-400">{item.label}</p>
+                      <p className="mt-1 text-[11px] font-semibold leading-relaxed text-slate-700">{item.value}</p>
+                    </div>
+                  </div>
+                ))}
+                {!insights.revenue && !insights.growth && !insights.margin && !insights.fcf && (
+                  <p className="rounded-xl bg-slate-50 p-4 text-[11px] leading-relaxed text-slate-500">
+                    More verified financial disclosures are needed to generate peer-based observations for this company.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-[10px]">
+                <span className="font-semibold text-slate-400">Peer universe</span>
+                <span className="font-extrabold text-slate-800">{FINANCIALS_2025.length} companies</span>
+              </div>
+            </aside>
+          </section>
+
+          {/* Peer comparison: the central analytical workspace */}
+          <section id="peers" className="financial-scroll space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-violet-600">Competitive position</p>
+                <h2 className="mt-1 text-[20px] font-black tracking-tight text-slate-950">How the company compares</h2>
+                <p className="mt-1 text-[11px] text-slate-500">The selected company is highlighted. Select a peer bar for a quick company snapshot.</p>
+              </div>
+              <div className="flex items-center gap-3 text-[9px] font-bold text-slate-500">
+                <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-violet-500" /> {comp.name}</span>
+                <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm bg-slate-300" /> Other peers</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              <div className="relative min-w-0" onClick={() => setFlyoutPeer(null)}>
+                <ChartCard
+                  title="Revenue scale"
+                  subtitle="Reported revenue across the TIC peer set"
+                  accent={BRAND}
+                  chartKey="revenue"
+                  chartType={chartTypes.revenue}
+                  rank={revRank ?? undefined}
+                  rankTotal={revenueData.length}
+                  insight={insights.revenue}
+                  {...sharedCardProps}
+                >
+                  {chartTypes.revenue === "bar" ? (
+                    <div className="relative h-[260px] w-full sm:h-[285px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={revenueData} margin={{ top: 18, right: 8, left: 0, bottom: 48 }} onClick={handleBarClick}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" vertical={false} />
+                          <XAxis dataKey="name" tick={{ ...axisStyle, fontSize: 9 }} angle={-24} textAnchor="end" interval={0} height={46} axisLine={false} tickLine={false} />
+                          <YAxis tick={{ ...axisStyle, fontSize: 9 }} axisLine={false} tickLine={false} tickFormatter={(v) => v >= 1000 ? (v / 1000).toFixed(0) + "B" : v + "M"} />
+                          <Tooltip content={<RevTooltip />} cursor={{ fill: "#f8fafc" }} />
+                          <Bar dataKey="value" name="Revenue" radius={[5, 5, 0, 0]} style={{ cursor: "pointer" }}>
+                            {revenueData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? BRAND : "#cbd5e1"} opacity={entry.isCurrent ? 1 : 0.72} />)}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                      {flyoutPeer && <PeerFlyout peer={flyoutPeer} onClose={() => setFlyoutPeer(null)} />}
+                    </div>
+                  ) : (
+                    <div className="h-[260px] w-full sm:h-[285px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={revenueData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={104} labelLine={false} label={PieLabel}>
+                            {revenueData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? BRAND : PEER_COLORS[index % PEER_COLORS.length]} opacity={entry.isCurrent ? 1 : 0.72} />)}
+                          </Pie>
+                          <Tooltip content={<RevTooltip />} />
+                          <Legend iconSize={8} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </ChartCard>
+              </div>
+
+              {marginData.length > 1 && (
+                <div className="relative min-w-0" onClick={() => setFlyoutPeer(null)}>
+                  <ChartCard
+                    title="Operating margin"
+                    subtitle="Best available margin metric per company · 15% reference line"
+                    accent={TEAL}
+                    chartKey="margin"
+                    chartType={chartTypes.margin}
+                    rank={marginRank ?? undefined}
+                    rankTotal={marginData.length}
+                    insight={insights.margin}
+                    {...sharedCardProps}
+                  >
+                    {chartTypes.margin === "bar" ? (
+                      <div className="h-[260px] w-full sm:h-[285px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={marginData} margin={{ top: 18, right: 10, left: 0, bottom: 48 }} onClick={handleBarClick}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" vertical={false} />
+                            <XAxis dataKey="name" tick={{ ...axisStyle, fontSize: 9 }} angle={-24} textAnchor="end" interval={0} height={46} axisLine={false} tickLine={false} />
+                            <YAxis tick={{ ...axisStyle, fontSize: 9 }} axisLine={false} tickLine={false} tickFormatter={(v) => v + "%"} domain={[0, 30]} />
+                            <Tooltip content={<PctTooltip />} cursor={{ fill: "#f8fafc" }} />
+                            <ReferenceLine y={15} stroke={TEAL} strokeDasharray="5 4" strokeWidth={1.5} />
+                            <Bar dataKey="value" name="Margin" radius={[5, 5, 0, 0]} style={{ cursor: "pointer" }}>
+                              {marginData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? TEAL : "#cbd5e1"} opacity={entry.isCurrent ? 1 : 0.72} />)}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    ) : (
+                      <div className="h-[260px] w-full sm:h-[285px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie data={marginData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={104} labelLine={false} label={PieLabel}>
+                              {marginData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? BRAND : PEER_COLORS[index % PEER_COLORS.length]} opacity={entry.isCurrent ? 1 : 0.72} />)}
+                            </Pie>
+                            <Tooltip content={<PctTooltip />} />
+                            <Legend iconSize={8} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </ChartCard>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Growth and cash generation */}
+          <section id="momentum" className="financial-scroll space-y-4">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-600">Business momentum</p>
+              <h2 className="mt-1 text-[20px] font-black tracking-tight text-slate-950">Growth & cash generation</h2>
+              <p className="mt-1 text-[11px] text-slate-500">Separate underlying growth from reported growth, then assess cash conversion.</p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              {growthData.length > 1 && (
+                <ChartCard
+                  title="Reported vs organic growth"
+                  subtitle="Growth rates across the competitive set"
+                  accent={GREEN}
+                  chartKey="growth"
+                  chartType={chartTypes.growth}
+                  insight={insights.growth}
+                  {...sharedCardProps}
+                >
+                  {chartTypes.growth === "bar" ? (
+                    <>
+                      <div className="mb-2 flex flex-wrap items-center gap-4 px-2 text-[9px] font-bold text-slate-500">
+                        <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-violet-500" /> Reported</span>
+                        <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-cyan-500" /> Organic</span>
+                      </div>
+                      <div className="h-[250px] w-full sm:h-[275px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={growthData} margin={{ top: 14, right: 8, left: 0, bottom: 48 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" vertical={false} />
+                            <XAxis dataKey="name" tick={{ ...axisStyle, fontSize: 9 }} angle={-24} textAnchor="end" interval={0} height={46} axisLine={false} tickLine={false} />
+                            <YAxis tick={{ ...axisStyle, fontSize: 9 }} axisLine={false} tickLine={false} tickFormatter={(v) => v + "%"} />
+                            <Tooltip content={<PctTooltip />} cursor={{ fill: "#f8fafc" }} />
+                            <ReferenceLine y={0} stroke="#cbd5e1" />
+                            <Bar dataKey="reported" name="Reported growth" fill={BRAND} fillOpacity={0.88} radius={[4, 4, 0, 0]} />
+                            <Bar dataKey="organic" name="Organic growth" fill={TEAL} fillOpacity={0.9} radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="h-[250px] w-full sm:h-[275px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={growthData.filter((item) => item.reported != null).map((item) => ({ ...item, value: Math.max(item.reported ?? 0, 0) }))} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={102} label={PieLabel} labelLine={false}>
+                            {growthData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? BRAND : PEER_COLORS[index % PEER_COLORS.length]} />)}
+                          </Pie>
+                          <Tooltip content={<PctTooltip />} />
+                          <Legend iconSize={8} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </ChartCard>
+              )}
+
+              {fcfData.length > 1 && (
+                <div className="relative min-w-0" onClick={() => setFlyoutPeer(null)}>
+                  <ChartCard
+                    title="Free cash flow"
+                    subtitle="Reported or adjusted FCF across peers"
+                    accent={GREEN}
+                    chartKey="fcf"
+                    chartType={chartTypes.fcf}
+                    rank={fcfRank ?? undefined}
+                    rankTotal={fcfData.length}
+                    insight={insights.fcf}
+                    {...sharedCardProps}
+                  >
+                    {chartTypes.fcf === "bar" ? (
+                      <div className="h-[250px] w-full sm:h-[275px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={fcfData} margin={{ top: 16, right: 8, left: 0, bottom: 48 }} onClick={handleBarClick}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" vertical={false} />
+                            <XAxis dataKey="name" tick={{ ...axisStyle, fontSize: 9 }} angle={-24} textAnchor="end" interval={0} height={46} axisLine={false} tickLine={false} />
+                            <YAxis tick={{ ...axisStyle, fontSize: 9 }} axisLine={false} tickLine={false} tickFormatter={(v) => v >= 1000 ? (v / 1000).toFixed(1) + "B" : v + "M"} />
+                            <Tooltip content={<RevTooltip />} cursor={{ fill: "#f8fafc" }} />
+                            <Bar dataKey="value" name="Free cash flow" radius={[5, 5, 0, 0]}>
+                              {fcfData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? GREEN : "#cbd5e1"} opacity={entry.isCurrent ? 1 : 0.72} />)}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    ) : (
+                      <div className="h-[250px] w-full sm:h-[275px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie data={fcfData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={102} label={PieLabel} labelLine={false}>
+                              {fcfData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? GREEN : PEER_COLORS[index % PEER_COLORS.length]} />)}
+                            </Pie>
+                            <Tooltip content={<RevTooltip />} />
+                            <Legend iconSize={8} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </ChartCard>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Company scale and peer capabilities */}
+          <section className="space-y-4">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-indigo-600">Operating footprint</p>
+              <h2 className="mt-1 text-[20px] font-black tracking-tight text-slate-950">Scale & competitive profile</h2>
+              <p className="mt-1 text-[11px] text-slate-500">Workforce scale alongside relative performance across the available dimensions.</p>
+            </div>
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              {employeeData.length > 1 && (
+                <div className="relative min-w-0" onClick={() => setFlyoutPeer(null)}>
+                  <ChartCard
+                    title="Workforce scale"
+                    subtitle="Reported employee headcount"
+                    accent={INDIGO}
+                    chartKey="workforce"
+                    chartType={chartTypes.workforce}
+                    rank={workforceRank ?? undefined}
+                    rankTotal={employeeData.length}
+                    {...sharedCardProps}
+                  >
+                    {chartTypes.workforce === "bar" ? (
+                      <div className="h-[260px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={employeeData} layout="vertical" margin={{ top: 8, right: 26, left: 8, bottom: 4 }} onClick={handleBarClick}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" horizontal={false} />
+                            <XAxis type="number" tick={{ ...axisStyle, fontSize: 9 }} axisLine={false} tickLine={false} tickFormatter={(v) => (v / 1000).toFixed(0) + "K"} />
+                            <YAxis type="category" dataKey="name" tick={{ ...axisStyle, fontSize: 9 }} width={82} axisLine={false} tickLine={false} />
+                            <Tooltip content={<RevTooltip />} cursor={{ fill: "#f8fafc" }} />
+                            <Bar dataKey="value" name="Employees" radius={[0, 5, 5, 0]}>
+                              {employeeData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? INDIGO : "#cbd5e1"} opacity={entry.isCurrent ? 1 : 0.72} />)}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    ) : (
+                      <div className="h-[260px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie data={employeeData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={104} label={PieLabel} labelLine={false}>
+                              {employeeData.map((entry, index) => <Cell key={index} fill={entry.isCurrent ? INDIGO : PEER_COLORS[index % PEER_COLORS.length]} />)}
+                            </Pie>
+                            <Tooltip content={<RevTooltip />} />
+                            <Legend iconSize={8} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </ChartCard>
+                </div>
+              )}
+
+              {radarData.length > 0 && radarData.some((item) => item.score > 0) && (
+                <ChartCard
+                  title="Competitive profile"
+                  subtitle="Company score relative to the best-performing peer in each dimension"
+                  accent={BRAND}
+                  chartKey="radar"
+                  chartType="bar"
+                  showTypeToggle={false}
+                  {...sharedCardProps}
+                >
+                  <div className="h-[260px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <RadarChart data={radarData} margin={{ top: 12, right: 28, left: 28, bottom: 8 }}>
+                        <PolarGrid stroke="#e2e8f0" />
+                        <PolarAngleAxis dataKey="metric" tick={{ fontSize: 9, fontWeight: 700, fill: "#64748b" }} />
+                        <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 8, fill: "#94a3b8" }} tickCount={4} />
+                        <Radar name={comp.name} dataKey="score" stroke={BRAND} fill={BRAND} fillOpacity={0.18} strokeWidth={2.5} dot={{ fill: BRAND, strokeWidth: 1, r: 3.5 }} />
+                        <Tooltip content={<PctTooltip />} />
+                      </RadarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <p className="pb-1 text-center text-[9px] text-slate-400">100 = best value in the tracked peer set</p>
+                </ChartCard>
+              )}
+            </div>
+          </section>
+
+          {/* Statements and margin details */}
+          <section id="financials" className="financial-scroll grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(300px,0.75fr)]">
+            <div className="min-w-0">
+              <div className="mb-3">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-violet-600">Reported results</p>
+                <h2 className="mt-1 text-[20px] font-black tracking-tight text-slate-950">Financial statement</h2>
+                <p className="mt-1 text-[11px] text-slate-500">{comp.period} · {comp.source.type}</p>
+              </div>
+
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-slate-100 bg-slate-50/80 px-4 py-3 text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-400 sm:px-5">
+                  <span>Metric</span>
+                  <span className="text-right">Reported value</span>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {[
+                    { label: "Revenue", metric: comp.revenue, bold: true },
+                    { label: "Adjusted operating profit", metric: comp.adjustedOperatingProfit, bold: false },
+                    { label: "Operating profit / EBIT", metric: comp.operatingProfit ?? comp.ebit, bold: false },
+                    { label: "EBITDA", metric: comp.ebitda ?? comp.adjustedEbitda, bold: false },
+                    { label: "Net profit", metric: comp.netProfitAttributable ?? comp.netProfit, bold: false },
+                    { label: "Operating cash flow", metric: comp.operatingCashFlow, bold: false },
+                    { label: "Free cash flow", metric: comp.freeCashFlow ?? comp.adjustedFreeCashFlow, bold: false },
+                    { label: "Net debt", metric: comp.netDebt ?? comp.netFinancialDebt, bold: false },
+                    { label: "Capital expenditure", metric: comp.capex ?? comp.netCapex, bold: false },
+                  ].filter((row) => row.metric != null).map((row, index) => {
+                    const revenue = comp.revenue?.value ?? 1;
+                    const percentage = row.metric?.value && !row.bold && revenue ? ((row.metric.value / revenue) * 100).toFixed(1) : null;
+                    return (
+                      <div key={index} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-3.5 transition hover:bg-slate-50/80 sm:px-5", row.bold && "bg-violet-50/50")}>
+                        <div className="min-w-0">
+                          <p className={cn("text-[11px] font-semibold text-slate-700", row.bold && "font-extrabold text-slate-950")}>{row.label}</p>
+                          {percentage && <p className="mt-0.5 text-[9px] text-slate-400">{percentage}% of revenue</p>}
+                        </div>
+                        <p className={cn("text-right text-[11px] font-extrabold tabular-nums text-slate-900 sm:text-[12px]", row.bold && "text-[13px] sm:text-[15px]")}>
+                          {formatMillions(row.metric ?? null)}
+                        </p>
+                      </div>
+                    );
+                  })}
+                  {[
+                    comp.revenue,
+                    comp.adjustedOperatingProfit,
+                    comp.operatingProfit ?? comp.ebit,
+                    comp.ebitda ?? comp.adjustedEbitda,
+                    comp.netProfitAttributable ?? comp.netProfit,
+                    comp.operatingCashFlow,
+                    comp.freeCashFlow ?? comp.adjustedFreeCashFlow,
+                    comp.netDebt ?? comp.netFinancialDebt,
+                    comp.capex ?? comp.netCapex,
+                  ].every((metric) => metric == null) && (
+                    <p className="px-5 py-8 text-center text-[11px] text-slate-400">No statement values are available for this period.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <div className="mb-3">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-700">Profitability</p>
+                <h2 className="mt-1 text-[20px] font-black tracking-tight text-slate-950">Margin profile</h2>
+                <p className="mt-1 text-[11px] text-slate-500">All disclosed margin measures for this company.</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                {[
+                  { label: "Adjusted operating margin", value: comp.adjustedOperatingMargin, color: BRAND },
+                  { label: "Adjusted EBITDA margin", value: comp.adjustedEbitdaMargin, color: TEAL },
+                  { label: "EBITDA margin", value: comp.ebitdaMargin, color: GREEN },
+                  { label: "EBIT margin", value: comp.ebitMargin, color: AMBER },
+                ].filter((item) => item.value != null).length > 0 ? (
+                  <div className="space-y-5">
+                    {[
+                      { label: "Adjusted operating margin", value: comp.adjustedOperatingMargin, color: BRAND },
+                      { label: "Adjusted EBITDA margin", value: comp.adjustedEbitdaMargin, color: TEAL },
+                      { label: "EBITDA margin", value: comp.ebitdaMargin, color: GREEN },
+                      { label: "EBIT margin", value: comp.ebitMargin, color: AMBER },
+                    ].filter((item) => item.value != null).map((item) => (
+                      <div key={item.label}>
+                        <div className="mb-2 flex items-center justify-between gap-3">
+                          <span className="text-[10px] font-bold text-slate-600">{item.label}</span>
+                          <span className="text-[12px] font-black tabular-nums text-slate-900">{item.value!.toFixed(1)}%</span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-full rounded-full" style={{ width: Math.min((item.value! / 30) * 100, 100) + "%", background: "linear-gradient(90deg, " + item.color + ", " + item.color + "aa)" }} />
+                        </div>
+                      </div>
+                    ))}
+                    <div className="flex justify-between border-t border-slate-100 pt-3 text-[9px] text-slate-400">
+                      <span>0%</span><span>15% reference</span><span>30%</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex min-h-[180px] items-center justify-center text-center text-[11px] text-slate-400">
+                    Margin measures are not disclosed for this company.
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Insights and source evidence */}
+          <section id="signals" className="financial-scroll grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]">
+            <div className="min-w-0">
+              <div className="mb-3">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-violet-600">Interpretation</p>
+                <h2 className="mt-1 text-[20px] font-black tracking-tight text-slate-950">Intelligence highlights</h2>
+                <p className="mt-1 text-[11px] text-slate-500">Signals and context extracted from the company’s reported financial information.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5">
+                {comp.highlights.map((highlight, index) => <Highlight key={index} text={highlight} index={index} />)}
+              </div>
+            </div>
+
+            <aside id="sources" className="financial-scroll min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Evidence</p>
+                  <h2 className="mt-1 text-[18px] font-black tracking-tight text-slate-950">Source & data quality</h2>
+                </div>
+                {comp.source.verified ? (
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-extrabold text-emerald-700">Verified</span>
+                ) : (
+                  <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[9px] font-extrabold text-amber-700">Estimated</span>
+                )}
+              </div>
+              <dl className="mt-5 space-y-3">
+                <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
+                  <dt className="text-[10px] font-semibold text-slate-400">Reporting period</dt>
+                  <dd className="text-right text-[10px] font-bold text-slate-700">{comp.period}</dd>
+                </div>
+                <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
+                  <dt className="text-[10px] font-semibold text-slate-400">Document type</dt>
+                  <dd className="max-w-[60%] text-right text-[10px] font-bold text-slate-700">{comp.source.type}</dd>
+                </div>
+                <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
+                  <dt className="text-[10px] font-semibold text-slate-400">Verification</dt>
+                  <dd className="text-right text-[10px] font-bold text-slate-700">{comp.source.verified ? "Official company source" : "Estimated / third-party"}</dd>
+                </div>
+              </dl>
+              <a href={comp.source.url} target="_blank" rel="noreferrer" className="mt-4 flex items-center gap-2 break-all rounded-xl bg-slate-50 p-3 text-[10px] font-semibold leading-relaxed text-violet-700 transition hover:bg-violet-50">
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                {comp.source.url}
+              </a>
+              {comp.source.note && (
+                <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-100 bg-amber-50/80 p-3 text-[10px] leading-relaxed text-amber-800">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  {comp.source.note}
+                </div>
+              )}
+            </aside>
+          </section>
+
+          {/* Explore another company without returning to the listing */}
+          <section className="border-t border-slate-200 pt-6">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Continue exploring</p>
+                <h2 className="mt-1 text-[16px] font-black tracking-tight text-slate-900">Other companies</h2>
+              </div>
+              <Link href="/financials" className="text-[10px] font-extrabold text-violet-700 hover:text-violet-900">Back to all financials →</Link>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-2">
+              {FINANCIALS_2025.filter((company) => company.slug !== slug).map((company) => (
+                <Link
+                  key={company.slug}
+                  href={"/financials/" + company.slug}
+                  className="shrink-0 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[10px] font-bold text-slate-600 shadow-sm transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700"
+                >
+                  {company.name}
                 </Link>
               ))}
             </div>
-          </div>
-
-        </div>
+          </section>
+        </main>
       </div>
     </>
   );
