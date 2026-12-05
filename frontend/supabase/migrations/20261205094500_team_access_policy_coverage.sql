@@ -1,8 +1,4 @@
--- Fill the remaining policy gaps for tables that are already tenant-scoped.
-drop policy if exists linkedin_hiring_freshness_read on public.hiring_target_freshness;
-create policy linkedin_hiring_freshness_read on public.hiring_target_freshness
-  for select to authenticated using (public.has_org_pillar_access(organization_id, 'linkedin', 'read'));
-
+-- The hiring_target_freshness view derives from hiring_targets, whose base-table policy is applied in the main migration.
 drop policy if exists reports_pillar_delete on public.business_model_canvases;
 create policy reports_pillar_delete on public.business_model_canvases
   for delete to authenticated using (public.has_org_pillar_access(organization_id, 'reports', 'admin'));
