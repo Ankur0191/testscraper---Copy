@@ -15,6 +15,7 @@ import {
   BarChart3,
   AlertCircle,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -83,6 +84,9 @@ export default function FinancialsPage() {
     time: "FY2025",
   });
 
+  const [openingSlug, setOpeningSlug] = useState<string | null>(null);
+  const openingCompetitor = FINANCIALS_2025.find((company) => company.slug === openingSlug);
+
   const filtered = useMemo(() => {
     return FINANCIALS_2025.filter((f) => {
       if (filters.competitor.length > 0 && !filters.competitor.includes(f.name)) return false;
@@ -111,6 +115,20 @@ export default function FinancialsPage() {
         subtitle="FY2025 verified financial data across the TIC competitive landscape."
       />
       <IntelFilters filters={filters} setFilters={setFilters} />
+
+      {openingSlug && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[2px]" role="status" aria-live="polite">
+          <div className="flex w-full max-w-sm items-center gap-4 rounded-2xl border border-white/70 bg-white p-5 shadow-[0_24px_80px_rgba(15,23,42,0.22)]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[14px] font-extrabold text-slate-900">Opening {openingCompetitor?.name ?? "competitor"} profile</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">Loading financial statements, peer comparisons and source details…</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex-1 px-6 py-8 lg:px-10">
         {/* Summary KPI Strip */}
@@ -180,7 +198,7 @@ export default function FinancialsPage() {
         </div>
 
         {/* Competitor Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
           {filtered.map((comp) => {
             const margin = getMargin(comp);
             const marginLabel = getMarginLabel(comp);
@@ -190,20 +208,31 @@ export default function FinancialsPage() {
               <Link
                 key={comp.slug}
                 href={`/financials/${comp.slug}`}
-                className="bg-white border border-gray-200 rounded-2xl shadow-sm hover:shadow-lg hover:border-[#A05AFF]/30 transition-all duration-200 group flex flex-col overflow-hidden"
+                onClick={(event) => {
+                  // Preserve modifier-click and open-in-new-tab behaviour.
+                  if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                    setOpeningSlug(comp.slug);
+                  }
+                }}
+                aria-busy={openingSlug === comp.slug}
+                className={cn(
+                  "group relative flex min-h-[306px] flex-col overflow-hidden rounded-2xl border bg-white shadow-[0_2px_10px_rgba(15,23,42,0.045)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(15,23,42,0.11)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2",
+                  openingSlug === comp.slug ? "border-violet-300" : "border-slate-200/90 hover:border-violet-200"
+                )}
               >
+                <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#A05AFF] via-[#4BCBEB] to-transparent opacity-80" aria-hidden="true" />
                 {/* Card Header */}
-                <div className="p-5 pb-4">
-                  <div className="flex items-start justify-between mb-4">
+                <div className="p-5 pb-4 sm:p-5 sm:pb-4">
+                  <div className="mb-5 flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#A05AFF]/10 to-[#4BCBEB]/10 flex items-center justify-center text-[#A05AFF] shrink-0 group-hover:from-[#A05AFF]/20 group-hover:to-[#4BCBEB]/20 transition-all">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-100 bg-gradient-to-br from-violet-50 to-cyan-50 text-violet-600 transition-colors group-hover:border-violet-200">
                         <Building2 className="w-5 h-5" />
                       </div>
                       <div>
-                        <h3 className="text-[15px] font-extrabold text-gray-900 group-hover:text-[#A05AFF] transition-colors leading-tight">
+                        <h3 className="text-[15px] font-extrabold leading-tight tracking-tight text-slate-900 transition-colors group-hover:text-violet-700">
                           {comp.name}
                         </h3>
-                        <p className="text-[11px] font-semibold text-gray-400 mt-0.5">
+                        <p className="mt-1 text-[10px] font-medium leading-relaxed text-slate-400">
                           {comp.period} · {comp.source.type}
                         </p>
                       </div>
@@ -224,12 +253,12 @@ export default function FinancialsPage() {
                   </div>
 
                   {/* Primary Revenue Metric */}
-                  <div className="bg-gray-50 rounded-xl p-3.5 mb-4">
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                  <div className="mb-5 rounded-xl border border-slate-100 bg-gradient-to-r from-violet-50/80 to-cyan-50/70 px-4 py-3.5">
+                    <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-slate-500">
                       Revenue · FY2025
                     </p>
                     {hasFullData ? (
-                      <p className="text-[22px] font-extrabold text-gray-900 tracking-tight">
+                      <p className="text-[24px] font-black tracking-tight text-slate-950">
                         {formatMetric(comp.revenue)}
                       </p>
                     ) : (
@@ -238,9 +267,9 @@ export default function FinancialsPage() {
                   </div>
 
                   {/* KPI Grid */}
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-3 divide-x divide-slate-100">
                     <div>
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
+                      <p className="mb-2 text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
                         Growth
                       </p>
                       <GrowthBadge value={comp.revenueGrowth ?? comp.revenueGrowthConstantCurrency} />
@@ -255,7 +284,7 @@ export default function FinancialsPage() {
                       <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
                         Employees
                       </p>
-                      <span className="text-[12px] font-extrabold text-gray-700 flex items-center gap-1">
+                      <span className="flex items-center gap-1.5 text-[12px] font-extrabold tabular-nums text-slate-800">
                         <Users className="w-3 h-3 text-gray-400" />
                         {comp.employees ? comp.employees.toLocaleString() : "—"}
                       </span>
@@ -265,23 +294,31 @@ export default function FinancialsPage() {
 
                 {/* Margin Bar Section */}
                 {margin !== null && (
-                  <div className="px-5 pb-4">
-                    <div className="flex justify-between items-center mb-1">
-                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                  <div className="px-5 pb-5">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-400">
                         {marginLabel}
                       </p>
-                      <p className="text-[13px] font-extrabold text-gray-900">{margin.toFixed(1)}%</p>
+                      <p className="text-[13px] font-black tabular-nums text-slate-900">{margin.toFixed(1)}%</p>
                     </div>
                     <MarginBar value={margin} />
                   </div>
                 )}
 
                 {/* Card Footer CTA */}
-                <div className="mt-auto border-t border-gray-100 px-5 py-3 flex items-center justify-between bg-gray-50/50 group-hover:bg-[#A05AFF]/3 transition-colors">
-                  <span className="text-[12px] font-bold text-gray-500 group-hover:text-[#A05AFF] transition-colors">
-                    View Full Intelligence
+                <div className="mt-auto flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 transition-colors group-hover:bg-violet-50/70">
+                  <span className="inline-flex items-center gap-2 text-[11px] font-extrabold text-slate-600 transition-colors group-hover:text-violet-700">
+                    {openingSlug === comp.slug ? (
+                      <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Opening {comp.name}…</>
+                    ) : (
+                      <>View full financial intelligence</>
+                    )}
                   </span>
-                  <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-[#A05AFF] group-hover:translate-x-0.5 transition-all" />
+                  {openingSlug === comp.slug ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-violet-600" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 text-slate-400 transition-all group-hover:translate-x-0.5 group-hover:text-violet-700" />
+                  )}
                 </div>
               </Link>
             );
