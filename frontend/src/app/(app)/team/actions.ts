@@ -29,9 +29,16 @@ function sanitizePillarAccess(input: Record<string, unknown> | undefined) {
 
   for (const pillar of PILLARS) {
     const value = input?.[pillar];
-    if (typeof value === "string" && VALID_LEVELS.includes(value as AccessLevel)) {
-      access[pillar] = value as AccessLevel;
+    if (typeof value !== "string" || !VALID_LEVELS.includes(value as AccessLevel)) continue;
+
+    // These datasets are ingestion-managed/read-only in the current deployment.
+    if (pillar === "pricing") continue; // No dedicated Pricing dataset is deployed yet.
+    if (pillar === "financial" || pillar === "linkedin") {
+      access[pillar] = value === "none" ? "none" : "read";
+      continue;
     }
+
+    access[pillar] = value as AccessLevel;
   }
 
   const rank: Record<AccessLevel, number> = { none: 0, read: 1, contribute: 2, admin: 3 };
