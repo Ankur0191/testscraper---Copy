@@ -712,12 +712,38 @@ export default function CompetitorFinancialPage() {
     if (peer) setFlyoutPeer(peer);
   }
 
+  // Wait for the Supabase-backed financial universe before declaring a route missing.
+  if (financialLoading) {
+    return (
+      <div className="flex min-h-full items-center justify-center bg-[#F8F9FC] px-6 py-24">
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm" role="status" aria-live="polite">
+          <Activity className="h-5 w-5 animate-spin text-violet-600" />
+          <div>
+            <p className="text-[13px] font-extrabold text-slate-900">Loading financial profile</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">Reading company disclosures from Supabase…</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (financialError) {
+    return (
+      <div className="flex min-h-full flex-col items-center justify-center bg-[#F8F9FC] px-6 py-24 text-center">
+        <AlertCircle className="h-7 w-7 text-amber-600" />
+        <h1 className="mt-3 text-[18px] font-extrabold text-slate-900">Financial data could not be loaded</h1>
+        <p className="mt-1 max-w-lg text-[12px] text-slate-500">{financialError}</p>
+        <Link href="/financials" className="mt-5 rounded-xl bg-violet-600 px-4 py-2.5 text-[12px] font-bold text-white">Back to Financials</Link>
+      </div>
+    );
+  }
+
   // Not found
   if (!comp) {
     return (
       <div className="flex flex-col items-center justify-center min-h-full py-32 bg-[#F8F9FC]">
         <h1 className="text-2xl font-extrabold text-gray-900 mb-2">Company not found</h1>
-        <p className="text-gray-500 mb-6">No financial data for this competitor.</p>
+        <p className="text-gray-500 mb-6">This competitor is not part of the current TIC workspace.</p>
         <Link href="/financials" className="px-5 py-2.5 bg-[#A05AFF] text-white text-[13px] font-bold rounded-xl hover:bg-[#A05AFF]/90 transition-colors">
           ← Back to Financials
         </Link>
