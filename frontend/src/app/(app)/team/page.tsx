@@ -93,7 +93,6 @@ export default function TeamPage() {
       const result = await getTeamPageData() as Data;
       setData(result);
       setDrafts(toDrafts(result.members));
-      setNotice(null);
     } catch (err) {
       setNotice({ kind: "error", text: err instanceof Error ? err.message : "Team data could not be loaded." });
     } finally { setLoading(false); }
