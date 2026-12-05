@@ -12,6 +12,7 @@ import CompanyLogo from "@/components/ui/CompanyLogo";
 import type { PillarCompetitor, PillarRecord, PillarWorkspaceData } from "@/lib/intelligence/pillarWorkspace";
 import type { TicPillar } from "@/lib/intelligence/ticPillars";
 import { getDevelopmentSection } from "@/lib/intelligence/ticPillars";
+import { useFinancialCurrency } from "@/lib/financial-currency/FinancialCurrencyContext";
 
 type Props = { pillar: TicPillar; initialData: PillarWorkspaceData };
 type Range = "30" | "90" | "365" | "all";
@@ -155,6 +156,17 @@ function RecordRow({ record, accent }: { record: PillarRecord; accent: string })
   const source = safeUrl(record.sourceUrl);
   const href = getRecordHref(record);
   const target = attr(record, "target");
+  const { formatMoney } = useFinancialCurrency();
+  const value = numericAttr(record, "value");
+  const unit = String(attr(record, "unit") || "");
+  const sourceCurrency = String(attr(record, "originalCurrency") || "");
+  const isFinancialFact = record.sourceTable === "financial_facts";
+  const formattedValue = value == null ? null :
+    unit === "currency" ? formatMoney(value, sourceCurrency, { compact: true }) :
+    unit === "currency_per_share" ? formatMoney(value, sourceCurrency, { compact: false }) + " / share" :
+    unit === "percent" ? value.toFixed(2) + "%" :
+    unit === "multiple" ? value.toFixed(2) + "x" :
+    value.toLocaleString("en-US") + (unit && unit !== "count" ? " " + unit : "");
   return <article className="rounded-xl border border-slate-200 bg-white p-3 transition hover:border-slate-300 hover:shadow-sm sm:p-4">
     <div className="flex flex-wrap items-center gap-2">
       <span className={"rounded-md px-2 py-1 text-[11px] font-black uppercase tracking-wider " + (COLORS[accent] || COLORS.blue).soft} style={{ color: (COLORS[accent] || COLORS.blue).accent }}>{record.recordType}</span>
@@ -162,7 +174,11 @@ function RecordRow({ record, accent }: { record: PillarRecord; accent: string })
       {record.status && <span className="ml-auto rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500">{record.status.replace(/[_-]+/g, " ")}</span>}
     </div>
     <h4 className="mt-2 text-[15px] font-extrabold leading-snug text-slate-900 sm:text-[14px]">{record.title}</h4>
-    {record.summary && <p className="mt-1.5 line-clamp-3 text-[14px] leading-[1.65] text-slate-600">{record.summary}</p>}
+    {isFinancialFact && formattedValue != null ? (
+      <p className="mt-1.5 text-[17px] font-black tabular-nums text-slate-900">{formattedValue}</p>
+    ) : record.summary ? (
+      <p className="mt-1.5 line-clamp-3 text-[14px] leading-[1.65] text-slate-600">{record.summary}</p>
+    ) : null}
     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2.5 text-[11px] font-medium text-slate-400">
       <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3"/>{fmtDate(record.date || record.detectedAt)}</span>
       {record.geography && <span>{record.geography}</span>}
@@ -218,11 +234,26 @@ function CompanyProfile({ company }: { company: PillarCompetitor }) {
 }
 
 function FinanceOverview({ records, accent }: { records: PillarRecord[]; accent: string }) {
+  const { currency, formatMoney } = useFinancialCurrency();
   const facts = records.filter((record) => record.sourceTable === "financial_facts");
   const sources = records.filter((record) => record.sourceTable === "financial_sources");
   const segments = records.filter((record) => record.sourceTable === "financial_segments");
   const signals = records.filter((record) => record.sourceTable === "financial_signals");
   const numeric = facts.filter((record) => numericAttr(record, "value") != null);
+  const valuation = numeric.filter((record) => String(attr(record, "unit")) === "multiple");
+  const operating = numeric.filter((record) => String(attr(record, "unit")) !== "multiple");
+  const factValue = (record: PillarRecord) => {
+    const value = numericAttr(record, "value");
+    if (value == null) return "—";
+    const unit = String(attr(record, "unit") || "");
+    const sourceCurrency = String(attr(record, "originalCurrency") || "");
+    if (unit === "currency") return formatMoney(value, sourceCurrency, { compact: true });
+    if (unit === "currency_per_share") return formatMoney(value, sourceCurrency, { compact: false }) + " / share";
+    if (unit === "percent") return value.toFixed(2) + "%";
+    if (unit === "multiple") return value.toFixed(2) + "x";
+    return value.toLocaleString("en-US") + (unit && unit !== "count" ? " " + unit : "");
+  };
+
   return <div className="space-y-3">
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       <Metric icon={Database} value={sources.length} label="Financial sources"/>
@@ -230,9 +261,76 @@ function FinanceOverview({ records, accent }: { records: PillarRecord[]; accent:
       <Metric icon={Layers3} value={segments.length} label="Segments" tone="violet"/>
       <Metric icon={Activity} value={signals.length} label="Financial signals" tone="amber"/>
     </div>
-    {numeric.length ? <section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-[14px] font-extrabold text-slate-900">Reported financial metrics</h3><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{numeric.slice(0, 9).map((record) => <div key={record.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{String(attr(record,"metricName") || record.title)}</p><p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{numericAttr(record,"value")?.toLocaleString()} <span className="text-[12px] font-bold text-slate-500">{String(attr(record,"unit") || "")}</span></p><p className="mt-1 text-[11px] text-slate-500">{attr(record,"fiscalYear") ? "FY "+attr(record,"fiscalYear") : "Period not supplied"} · {record.status || "Validation not supplied"}</p></div>)}</div></section>
-      : <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4"><div className="flex items-start gap-2"><CircleDollarSign className="mt-0.5 h-4 w-4 text-amber-700"/><div><h3 className="text-[14px] font-extrabold text-amber-950">Sources collected; financial extraction is pending</h3><p className="mt-1 text-[12px] leading-relaxed text-amber-900">There are {sources.length} source records for this company, but no normalized financial facts are available yet. Metrics and growth charts will appear after extraction and validation.</p></div></div></section>}
-    <div className="grid gap-3 lg:grid-cols-2"><Distribution records={segments} keyName="category" accent={accent} title="Financial segment records"/><Distribution records={signals} keyName="category" accent={accent} title="Financial signal types"/></div>
+
+    {numeric.length ? (
+      <>
+        <section className="rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div><h3 className="text-[14px] font-extrabold text-slate-900">Operating & financial metrics</h3><p className="mt-0.5 text-[11px] text-slate-400">Monetary amounts displayed in {currency}; original reporting currency is retained in the source record</p></div>
+            <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-extrabold text-slate-600">{operating.length} metrics</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {operating.slice(0, 18).map((record) => (
+              <div key={record.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{String(attr(record,"metricName") || record.title)}</p>
+                <p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{factValue(record)}</p>
+                <p className="mt-1 text-[11px] text-slate-500">{attr(record,"fiscalYear") ? "FY "+attr(record,"fiscalYear") : "Period not supplied"} · {record.status || "Validation not supplied"}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {valuation.length > 0 && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div><h3 className="text-[14px] font-extrabold text-slate-900">Valuation & leverage ratios</h3><p className="mt-0.5 text-[11px] text-slate-400">Multiples are currency-independent and are not altered by the display selector</p></div>
+              <span className="rounded-lg bg-violet-50 px-2 py-1 text-[10px] font-extrabold text-violet-700">{valuation.length} ratios</span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {valuation.slice(0, 24).map((record) => (
+                <div key={record.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{String(attr(record,"metricName") || record.title)}</p>
+                  <p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{factValue(record)}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{attr(record,"fiscalPeriod") || "Market snapshot"} · {record.status || "Validation not supplied"}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </>
+    ) : (
+      <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+        <div className="flex items-start gap-2"><CircleDollarSign className="mt-0.5 h-4 w-4 text-amber-700"/><div><h3 className="text-[14px] font-extrabold text-amber-950">Sources collected; financial extraction is pending</h3><p className="mt-1 text-[12px] leading-relaxed text-amber-900">There are {sources.length} source records for this company, but no normalized financial facts are available yet. Metrics and growth charts will appear after extraction and validation.</p></div></div>
+      </section>
+    )}
+
+    {segments.length > 0 ? (
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <h3 className="mb-3 text-[14px] font-extrabold text-slate-900">Financial segment performance</h3>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {segments.map((record) => {
+            const revenue = numericAttr(record, "segmentRevenue");
+            const sourceCurrency = String(attr(record, "revenueCurrency") || "");
+            const growth = numericAttr(record, "growth");
+            const margin = numericAttr(record, "margin");
+            return <div key={record.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+              <p className="text-[12px] font-extrabold text-slate-800">{record.title}</p>
+              {revenue != null && <p className="mt-1 text-[17px] font-black tabular-nums text-slate-950">{formatMoney(revenue, sourceCurrency, { compact: true })}</p>}
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                {growth != null && <span>Growth {growth > 0 ? "+" : ""}{growth.toFixed(1)}%</span>}
+                {margin != null && <span>Margin {margin.toFixed(1)}%</span>}
+                {attr(record,"fiscalYear") != null && <span>FY {attr(record,"fiscalYear")}</span>}
+              </div>
+              {record.status === "warning" && <p className="mt-1 text-[10px] font-semibold text-amber-700">Derived / requires analyst review</p>}
+            </div>;
+          })}
+        </div>
+      </section>
+    ) : (
+      <Distribution records={segments} keyName="category" accent={accent} title="Financial segment records"/>
+    )}
+
+    <Distribution records={signals} keyName="category" accent={accent} title="Financial signal types"/>
   </div>;
 }
 
