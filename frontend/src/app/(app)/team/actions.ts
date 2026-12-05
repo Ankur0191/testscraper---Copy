@@ -291,6 +291,7 @@ export async function updateWorkspaceMember(input: {
 
   if (targetError || !target) fail("The selected member could not be found.");
   if (target.role === "owner") fail("The workspace Owner cannot be demoted or edited here.");
+  if (target.user_id === user.id) fail("You cannot change your own owner access.");
 
   const title = input.title.trim();
   if (!title || title.length > 100) fail("Enter a valid job title.");
