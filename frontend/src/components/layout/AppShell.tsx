@@ -8,6 +8,8 @@ import { NotificationProvider } from "@/components/notifications/NotificationCen
 import WorkspaceThemeSync from "./WorkspaceThemeSync";
 import NavigationDiagnostics from "./NavigationDiagnostics";
 import { useOrgContext } from "@/lib/context/OrgContext";
+import { FinancialCurrencyProvider } from "@/lib/financial-currency/FinancialCurrencyContext";
+import GlobalFinancialCurrencyBar from "@/components/financials/GlobalFinancialCurrencyBar";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -59,6 +61,7 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
   }, [organizationId]);
 
   return (
+    <FinancialCurrencyProvider>
     <NotificationProvider>
       <WorkspaceThemeSync />
       <NavigationDiagnostics />
@@ -72,12 +75,14 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
 
         <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
           <Topbar toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)} serverUser={serverUser} />
+          <GlobalFinancialCurrencyBar />
           <main className="flex-1 overflow-y-auto bg-[var(--background)]">
             {children}
           </main>
         </div>
       </div>
     </NotificationProvider>
+    </FinancialCurrencyProvider>
   );
 }
 
