@@ -652,7 +652,7 @@ export default function CompetitorFinancialPage() {
     let revenueInsight = "";
     if (revRank != null) {
       if (revRank === 1) {
-        revenueInsight = `${name} leads the TIC competitive set by revenue, generating more than any tracked peer in FY2025.`;
+        revenueInsight = `${name} leads the TIC competitive set by revenue, generating more than any tracked peer in the selected reporting universe.`;
       } else {
         const leader = revenueData[0];
         const ratio = leader.value > 0 && comp.revenue?.value
