@@ -115,7 +115,6 @@ export async function loadFinancialUniverse(
     const annual = (codes: string[]) => factFor(companyFacts, codes, fiscalYear, "annual");
     const point = (codes: string[]) => factFor(companyFacts, codes, employeeYear, "point_in_time");
     const revenueFact = annual(["revenue"]);
-    const revenueCurrency = revenueFact?.original_currency || null;
 
     const revenueGrowth = numeric(annual(["revenue_growth"]));
     const organicGrowth = numeric(annual(["organic_growth"]));
