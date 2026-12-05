@@ -139,7 +139,7 @@ export async function createWorkspaceAccount(input: {
   const title = input.title.trim();
   const password = input.password;
 
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) fail("Enter a valid work email address.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail("Enter a valid work email address.");
   if (!title || title.length < 2 || title.length > 100) fail("Enter the executive title, such as CFO or Chief Strategy Officer.");
   if (!["admin", "member", "viewer"].includes(input.role)) fail("Choose Admin, Member, or Viewer. Owner access cannot be delegated.");
   if (typeof password !== "string" || password.length < 12 || password.length > 72) {
