@@ -4,7 +4,8 @@ import { useState, useMemo } from "react";
 import IntelHeader from "@/components/intel/IntelHeader";
 import IntelFilters from "@/components/intel/IntelFilters";
 import { FilterState } from "@/lib/types";
-import { FINANCIALS_2025, formatMetric } from "@/data/mockFinancials";
+import { FINANCIALS_2025 } from "@/data/mockFinancials";
+import { useFinancialCurrency } from "@/lib/financial-currency/FinancialCurrencyContext";
 import {
   TrendingUp,
   TrendingDown,
@@ -74,6 +75,7 @@ function MarginBar({ value }: { value: number | null }) {
 }
 
 export default function FinancialsPage() {
+  const { formatMetric } = useFinancialCurrency();
   const [filters, setFilters] = useState<FilterState>({
     competitor: [],
     signal: [],
