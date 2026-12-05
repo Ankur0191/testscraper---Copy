@@ -119,10 +119,23 @@ export async function loadFinancialUniverse(
 
     const revenueGrowth = numeric(annual(["revenue_growth"]));
     const organicGrowth = numeric(annual(["organic_growth"]));
-    const adjustedOperatingMargin = numeric(annual(["adjusted_operating_margin"]));
-    const adjustedEbitdaMargin = numeric(annual(["adjusted_ebitda_margin"]));
-    const ebitdaMargin = numeric(annual(["ebitda_margin"]));
-    const ebitMargin = numeric(annual(["ebit_margin"]));
+    const revenueAmount = numeric(revenueFact);
+    const adjustedOperatingProfitFact = annual(["adjusted_operating_profit", "adjusted_ebit"]);
+    const operatingProfitFact = annual(["operating_profit", "ebit"]);
+    const ebitdaFact = annual(["ebitda"]);
+    const adjustedEbitdaFact = annual(["adjusted_ebitda"]);
+    const ratioFromProfit = (profit: DbRow | undefined) => {
+      const amount = numeric(profit);
+      return amount != null && revenueAmount != null && revenueAmount !== 0
+        ? (amount / revenueAmount) * 100
+        : null;
+    };
+    const adjustedOperatingMargin = numeric(annual(["adjusted_operating_margin", "adjusted_ebit_margin"])) ??
+      ratioFromProfit(adjustedOperatingProfitFact);
+    const adjustedEbitdaMargin = numeric(annual(["adjusted_ebitda_margin"])) ??
+      ratioFromProfit(adjustedEbitdaFact);
+    const ebitdaMargin = numeric(annual(["ebitda_margin"])) ?? ratioFromProfit(ebitdaFact);
+    const ebitMargin = numeric(annual(["ebit_margin"])) ?? ratioFromProfit(operatingProfitFact);
 
     const source = sourceFor(companySources, fiscalYear);
     const sourceMetadata = (source?.metadata || {}) as DbRow;
@@ -146,9 +159,9 @@ export async function loadFinancialUniverse(
       revenueGrowth,
       organicGrowth,
       revenueGrowthConstantCurrency: numeric(annual(["revenue_growth_constant_currency"])),
-      adjustedOperatingProfit: metric(annual(["adjusted_operating_profit"])),
+      adjustedOperatingProfit: metric(adjustedOperatingProfitFact),
       adjustedOperatingMargin,
-      operatingProfit: metric(annual(["operating_profit"])),
+      operatingProfit: metric(operatingProfitFact),
       ebit: metric(annual(["ebit"])),
       ebitMargin,
       ebitda: metric(annual(["ebitda"])),
