@@ -137,6 +137,7 @@ export function FinancialCurrencyProvider({ children }: { children: ReactNode })
         for (const code of FINANCIAL_CURRENCIES.map((item) => item.code)) {
           if (nextRates[code] == null) throw new Error("Reference rate unavailable for " + code);
         }
+        if (!latestDate) throw new Error("The exchange-rate response did not include an observation date");
         if (cancelled) return;
 
         setRates(nextRates);
