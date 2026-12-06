@@ -612,8 +612,8 @@ export default function ExecutiveCopilot({
                         <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--ai-soft)] text-[var(--ai-ink)]">
                           <Sparkles className="h-6 w-6"/>
                         </div>
-                        <h3 className="text-[27px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-[34px]">What are we investigating?</h3>
-                        <p className="mt-3 max-w-[620px] text-[14px] leading-7 text-[var(--text-secondary)]">Ask about competitors, markets, financial performance, hiring, technology or emerging risks. RivalMap will keep the thread and show the evidence behind its answers.</p>
+                        <h3 className="text-[27px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-[34px]">What would you like to work on?</h3>
+                        <p className="mt-3 max-w-[620px] text-[14px] leading-7 text-[var(--text-secondary)]">Ask general business and strategy questions in Chat, or switch on Investigate to search RivalMap records and see supporting sources.</p>
                         <div className="mt-8 grid gap-3 sm:grid-cols-3">
                           {STARTER_PROMPTS.map((prompt) => (
                             <button key={prompt} type="button" onClick={() => { setQuestion(prompt); composerRef.current?.focus(); }} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left text-[12px] leading-5 text-[var(--text-secondary)] transition hover:border-[var(--ai)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
@@ -798,7 +798,7 @@ export default function ExecutiveCopilot({
                     </div>
                   ) : (
                     <div className="rounded-xl border border-dashed border-[var(--border)] p-4 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                      Sources will appear here after RivalMap retrieves supporting records.
+                      Use Investigate when you want RivalMap to search workspace records and attach sources to an answer.
                     </div>
                   )}
                 </div>
