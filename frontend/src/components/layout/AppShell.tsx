@@ -27,7 +27,8 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
   const { organizationId } = useOrgContext();
 
   useEffect(() => {
-    setMounted(true);
+    const frame = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   // Download competitor logos once per workspace in small authenticated batches.
