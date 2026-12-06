@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -360,7 +360,7 @@ export default function ExecutiveCopilot({
     return () => window.removeEventListener("rivalmap:open-copilot", handleOpenCopilot);
   }, []);
 
-  const refreshConversationList = async (preferredId?: string) => {
+  const refreshConversationList = useCallback(async (preferredId?: string) => {
     try {
       const list = await listRivalMapConversations();
       setConversations(list);
@@ -371,7 +371,7 @@ export default function ExecutiveCopilot({
     } catch (error) {
       setHistoryError(error instanceof Error ? error.message : "Conversation history is unavailable.");
     }
-  };
+  }, []);
 
   const openConversation = async (conversationId: string) => {
     if (requestInFlightRef.current) return;
@@ -464,7 +464,7 @@ export default function ExecutiveCopilot({
     onOpenExplorer();
   };
 
-  const sendMessage = async (
+  const sendMessage = useCallback(async (
     messageText: string,
     requestMode: "chat" | "investigate",
     requestScreenContext?: RivalMapScreenContext | null,
@@ -486,7 +486,7 @@ export default function ExecutiveCopilot({
       mode: requestMode,
       screenContext: requestScreenContext || null,
       createdAt: new Date().toISOString(),
-    };
+    }, [competitorRows, refreshConversationList]);
     setMessages((current) => [...current, userMessage]);
 
     try {
