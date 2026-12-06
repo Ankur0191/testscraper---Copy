@@ -215,6 +215,7 @@ type DashboardInitialData = {
 type DashboardClientProps = {
   initialData: DashboardInitialData;
   initialLoadError?: string | null;
+  userName?: string | null;
   demoMode?: boolean;
   serverPerformance: {
     serverRenderMs: number;
@@ -274,6 +275,7 @@ function InitialDashboardState({
 export default function IntelDashboardClient({
   initialData,
   initialLoadError = null,
+  userName = null,
   demoMode = false,
   serverPerformance,
 }: DashboardClientProps) {
@@ -674,6 +676,7 @@ export default function IntelDashboardClient({
   if (dashboardMode === "command-centre") {
     return (
       <CommandCentreDashboard
+        userName={userName}
         intelligence={filteredIntelligence}
         allIntelligence={allSignals}
         dateBasis={dateBasis}
