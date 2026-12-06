@@ -51,6 +51,7 @@ type DashboardCompetitor = {
 };
 
 type CommandCentreProps = {
+  userName: string | null;
   intelligence: IntelligenceSignal[];
   allIntelligence: IntelligenceSignal[];
   dateBasis: "detected" | "event";
@@ -343,6 +344,7 @@ function comparisonRange(time: string | undefined, startValue: string, endValue:
 }
 
 export default function CommandCentreDashboard({
+  userName,
   intelligence,
   allIntelligence,
   dateBasis,
@@ -680,6 +682,7 @@ export default function CommandCentreDashboard({
           </div>
           <div className="min-w-0">
             <ExecutiveCopilot
+              userName={userName}
               intelligence={intelligence}
               recentSignals={recentSignals}
               themeCounts={themeCounts}
