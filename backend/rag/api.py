@@ -6,7 +6,7 @@ import logging
 import os
 import urllib.error
 import urllib.request
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -25,6 +25,7 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     organization_id: str | None = None
     conversation_id: str | None = None
+    mode: Literal["chat", "investigate"] = "chat"
     pillar_slugs: list[str] = Field(default_factory=list, max_length=12)
     competitor_ids: list[str] = Field(default_factory=list, max_length=50)
 
@@ -122,6 +123,7 @@ def chat(body: ChatRequest, user: AuthenticatedUser = Depends(require_user)) -> 
             user_id=user.user_id,
             message=body.message,
             conversation_id=body.conversation_id,
+            mode=body.mode,
             pillar_slugs=pillars,
             competitor_ids=competitors,
         )
