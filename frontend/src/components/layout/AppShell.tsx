@@ -30,10 +30,12 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
   // Download competitor logos once per workspace in small authenticated batches.
   useEffect(() => {
     if (!organizationId) return;
-    const storageKey = `rivalmap:company-logos:v1:${organizationId}`;
+    const storageKey = `rivalmap:company-logos:v2:${organizationId}`;
     try {
-      const marker = Number(window.localStorage.getItem(storageKey) ?? "0");
-      if (marker > 0 && Date.now() - marker < 24 * 60 * 60 * 1000) return;
+      const [rawTimestamp, rawRetryMs] = (window.localStorage.getItem(storageKey) ?? "").split(":");
+      const marker = Number(rawTimestamp ?? "0");
+      const retryMs = Number(rawRetryMs ?? 24 * 60 * 60 * 1000);
+      if (marker > 0 && Date.now() - marker < retryMs) return;
     } catch { /* Optional browser storage. */ }
     let cancelled = false;
     const syncLogos = async () => {
@@ -46,9 +48,10 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
             body: JSON.stringify({ organizationId, offset, limit: 4 }),
           });
           if (!response.ok) break;
-          const result = await response.json() as { nextOffset?: number; done?: boolean };
+          const result = await response.json() as { nextOffset?: number; done?: boolean; failures?: number };
           if (result.done) {
-            try { window.localStorage.setItem(storageKey, String(Date.now())); } catch { /* Optional browser storage. */ }
+            const retryMs = Number(result.failures ?? 0) > 0 ? 6 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+            try { window.localStorage.setItem(storageKey, Date.now() + ":" + retryMs); } catch { /* Optional browser storage. */ }
             break;
           }
           if (typeof result.nextOffset !== "number" || result.nextOffset <= offset) break;
