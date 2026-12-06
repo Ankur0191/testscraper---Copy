@@ -526,7 +526,7 @@ export default function SnapshotDetailWorkspace({
                           <td className="whitespace-nowrap px-4 py-3 text-[9px] font-semibold text-slate-500">{formatDate(signal, dateBasis)}</td>
                           <td className="px-3 py-3">
                             <Link href={"/competitors/" + encodeURIComponent(signal.company.slug)} className="flex min-w-[142px] items-center gap-2.5 hover:text-blue-700">
-                              <CompanyLogo name={signal.company.name} domain={company?.domain} logoUrl={company?.logoUrl} size={28} compact />
+                              <CompanyLogo name={signal.company.name} companyId={company?.id} domain={company?.domain} logoUrl={company?.logoUrl} size={28} compact />
                               <span className="text-[10px] font-extrabold text-slate-800">{signal.company.name}</span>
                             </Link>
                           </td>
