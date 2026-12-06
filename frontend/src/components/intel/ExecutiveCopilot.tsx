@@ -715,7 +715,7 @@ export default function ExecutiveCopilot({
                 </div>
                 <div className="border-t border-white/10 p-4 text-[10px] leading-relaxed text-slate-500">
                   <div className="flex items-center gap-2 text-slate-300"><FileSearch className="h-3.5 w-3.5 text-violet-300"/> Evidence stays attached to its answer</div>
-                  The assistant can reuse this thread's sources for follow-up questions and search again when new evidence is needed.
+                  The assistant can reuse this thread&apos;s sources for follow-up questions and search again when new evidence is needed.
                 </div>
               </aside>
             </div>
