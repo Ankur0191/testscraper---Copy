@@ -1,12 +1,15 @@
 """Grounded RivalMap chat: authenticated tenant retrieval + OpenAI Responses."""
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
 
 from openai import OpenAI
 
 from rag.db import connect, jsonb, vector_literal
+
+logger = logging.getLogger(__name__)
 
 
 SYSTEM_INSTRUCTIONS = """You are RivalMap Executive Copilot, an enterprise competitive-intelligence analyst.
@@ -44,15 +47,19 @@ def _source_payload(row: dict[str, Any], index: int) -> dict[str, Any]:
     }
 
 
-def _retrieve(organization_id: str, message: str, pillars: list[str] | None, competitor_ids: list[str] | None, client: OpenAI) -> list[dict[str, Any]]:
+def _retrieve(organization_id: str, message: str, pillars: list[str] | None, competitor_ids: list[str] | None, client: OpenAI, stage_tracker: list[str] | None = None) -> list[dict[str, Any]]:
     embed_model = os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small").strip()
     if embed_model != "text-embedding-3-small":
         raise RagAgentError(
             "The Phase 1 vector column is 1536 dimensions; use text-embedding-3-small "
             "until a separately reviewed migration changes the vector dimensions."
         )
+    if stage_tracker is not None:
+        stage_tracker[0] = "openai_embeddings"
     embedding_response = client.embeddings.create(model=embed_model, input=message)
     query_embedding = vector_literal(embedding_response.data[0].embedding)
+    if stage_tracker is not None:
+        stage_tracker[0] = "postgres_vector_search"
     with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -126,6 +133,34 @@ def answer_chat(
     pillar_slugs: list[str] | None = None,
     competitor_ids: list[str] | None = None,
 ) -> dict[str, Any]:
+    # Log the failing stage in Vercel without ever logging credentials or prompts.
+    stage_tracker = ["validate_configuration"]
+    try:
+        return _answer_chat_impl(
+            organization_id=organization_id,
+            user_id=user_id,
+            message=message,
+            conversation_id=conversation_id,
+            pillar_slugs=pillar_slugs,
+            competitor_ids=competitor_ids,
+            stage_tracker=stage_tracker,
+        )
+    except Exception:
+        logger.exception("RivalMap AI request failed at stage=%s", stage_tracker[0])
+        raise
+
+
+def _answer_chat_impl(
+    *,
+    organization_id: str,
+    user_id: str,
+    message: str,
+    conversation_id: str | None = None,
+    pillar_slugs: list[str] | None = None,
+    competitor_ids: list[str] | None = None,
+    stage_tracker: list[str],
+) -> dict[str, Any]:
+    stage_tracker[0] = "validate_configuration"
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     model = os.getenv("OPENAI_CHAT_MODEL", "").strip()
     if not api_key or not model:
@@ -136,11 +171,13 @@ def answer_chat(
         raise ValueError("message exceeds the 12,000-character limit")
 
     try:
+        stage_tracker[0] = "postgres_create_conversation"
         conversation_id = _get_or_create_conversation(organization_id, user_id, conversation_id, message)
     except PermissionError:
         raise
     client = OpenAI(api_key=api_key)
 
+    stage_tracker[0] = "postgres_persist_user_message"
     with connect() as connection:
         with connection.transaction():
             with connection.cursor() as cursor:
@@ -163,7 +200,7 @@ def answer_chat(
                 )
                 history = list(reversed(cursor.fetchall()))
 
-    evidence_rows = _retrieve(organization_id, message, pillar_slugs, competitor_ids, client)
+    evidence_rows = _retrieve(organization_id, message, pillar_slugs, competitor_ids, client, stage_tracker)
     citations = [_source_payload(row, index + 1) for index, row in enumerate(evidence_rows)]
     mode = "evidence" if citations else "general"
 
@@ -188,6 +225,7 @@ def answer_chat(
         f"Respond to the latest user message. Where applicable, separate 'RivalMap evidence' "
         f"from 'General context'. Cite factual claims using the supplied [S#] labels."
     )
+    stage_tracker[0] = "openai_responses"
     response = client.responses.create(
         model=model,
         instructions=SYSTEM_INSTRUCTIONS,
@@ -203,6 +241,7 @@ def answer_chat(
     input_tokens = getattr(usage, "input_tokens", None) if usage else None
     output_tokens = getattr(usage, "output_tokens", None) if usage else None
 
+    stage_tracker[0] = "postgres_persist_assistant_answer_and_citations"
     with connect() as connection:
         with connection.transaction():
             with connection.cursor() as cursor:
@@ -238,6 +277,7 @@ def answer_chat(
                             source["score"],
                         ),
                     )
+    stage_tracker[0] = "complete"
     return {
         "conversation_id": conversation_id,
         "message_id": str(assistant_message_id),
