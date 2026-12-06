@@ -642,7 +642,7 @@ export default function ExecutiveCopilot({
                           <div className="flex items-center gap-2 text-[12px] text-slate-300">
                             <span>Thinking through your question</span>
                             <span className="flex gap-1">
-                              {[0, 1, 2].map((dot) => <motion.i key={dot} className="h-1.5 w-1.5 rounded-full bg-violet-300" animate={{ opacity: [0.25, 1, 0.25], y: [0, -3, 0] }} transition={{ duration: 0.9, repeat: Infinity, delay: dot * 0.16}/>)}
+                              {[0, 1, 2].map((dot) => <motion.i key={dot} className="h-1.5 w-1.5 rounded-full bg-violet-300" animate={{ opacity: [0.25, 1, 0.25], y: [0, -3, 0] }} transition={{ duration: 0.9, repeat: Infinity, delay: dot * 0.16 }}/>)}
                             </span>
                           </div>
                         </div>
