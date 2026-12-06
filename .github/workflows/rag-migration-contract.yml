@@ -65,11 +65,11 @@ jobs:
 
       - name: Check Vercel entrypoint and promotion script syntax
         working-directory: backend
-        run: python -m py_compile app.py promote_local_rag_to_hosted.py
+        run: python -m py_compile app.py promote_local_rag_to_hosted.py rag/agent.py rag/orchestrator.py rag/api.py
 
       - name: Run runtime and migration contract tests
         working-directory: backend
-        run: python -m pytest tests/test_rag_runtime.py tests/test_rag_worker.py tests/test_rag_migration_contract.py -q
+        run: python -m pytest tests/test_rag_runtime.py tests/test_rag_worker.py tests/test_rag_migration_contract.py tests/test_rag_orchestrator.py -q
 
       - name: Apply migration and verify tenant isolation
         working-directory: backend
