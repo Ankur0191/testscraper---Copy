@@ -7,11 +7,11 @@ export const dynamic = "force-dynamic";
 
 const BUCKET = "company-logos";
 
-function normalizeDomain(value: string): string | null {
-  const raw = value.trim().toLowerCase();
+function normalizeDomain(value: string | null | undefined): string | null {
+  const raw = value?.trim().toLowerCase() ?? "";
   if (!raw) return null;
   try {
-    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw);
     const domain = url.hostname.replace(/^www\./, "");
     if (!domain.includes(".") || domain.length > 253) return null;
     if (!domain.split(".").every((part) => /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(part))) return null;
@@ -25,6 +25,10 @@ function normalizeName(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120);
 }
 
+function normalizeNameKey(value: string): string {
+  return normalizeName(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
 function missing() {
   return new Response(null, {
     status: 404,
@@ -36,9 +40,10 @@ function missing() {
 }
 
 /**
- * Serves the exact logo already stored in Supabase from the RivalMap origin.
- * This avoids fragile third-party image/CORS/cache paths in every UI component.
- * The requested company is always resolved inside the host's authenticated tenant.
+ * Serves the exact tenant-owned logo stored in Supabase.
+ * Resolve by competitor ID first; domain and normalized name are compatibility
+ * fallbacks for older UI callsites. Every lookup is constrained to the active
+ * tenant after verifying the user's membership.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -58,19 +63,37 @@ export async function GET(request: NextRequest) {
     if (membershipError || !membership) return missing();
 
     const query = request.nextUrl.searchParams;
-    const domain = normalizeDomain(query.get("domain") ?? "");
+    const companyId = (query.get("id") ?? "").trim();
+    const domain = normalizeDomain(query.get("domain"));
     const name = normalizeName(query.get("name") ?? "");
-    if (!domain && !name) return new Response(null, { status: 400 });
+    if (!companyId && !domain && !name) return new Response(null, { status: 400 });
 
     const service = await createServiceRoleClient();
-    let companyQuery = (service.from("competitors") as any)
-      .select("logo_storage_path")
+    const { data: companies, error: companyError } = await service
+      .from("competitors")
+      .select("id,name,domain,website,logo_storage_path")
       .eq("organization_id", tenant.id)
-      .eq("is_tracked", true);
+      .eq("is_tracked", true)
+      .limit(500);
 
-    companyQuery = domain ? companyQuery.eq("domain", domain) : companyQuery.eq("name", name);
-    const { data: company, error: companyError } = await companyQuery.maybeSingle();
-    if (companyError || !company?.logo_storage_path) return missing();
+    if (companyError || !companies?.length) return missing();
+
+    const rows = companies as Array<{
+      id: string;
+      name: string;
+      domain: string | null;
+      website: string | null;
+      logo_storage_path: string | null;
+    }>;
+
+    const company =
+      (companyId ? rows.find((row) => row.id === companyId) : undefined) ??
+      (domain ? rows.find((row) =>
+        normalizeDomain(row.domain) === domain || normalizeDomain(row.website) === domain
+      ) : undefined) ??
+      (name ? rows.find((row) => normalizeNameKey(row.name) === normalizeNameKey(name)) : undefined);
+
+    if (!company?.logo_storage_path) return missing();
 
     const { data: image, error: downloadError } = await service.storage
       .from(BUCKET)
@@ -78,6 +101,7 @@ export async function GET(request: NextRequest) {
     if (downloadError || !image) {
       console.error("[RivalMap] Stored competitor logo could not be read.", {
         organizationId: tenant.id,
+        companyId: company.id,
         domain,
         error: downloadError?.message,
       });
@@ -91,7 +115,7 @@ export async function GET(request: NextRequest) {
       headers: {
         "Content-Type": contentType,
         "Content-Length": String(bytes.byteLength),
-        "Cache-Control": "private, max-age=3600, stale-while-revalidate=86400",
+        "Cache-Control": "private, max-age=600, stale-while-revalidate=3600",
         "Vary": "Cookie",
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": "inline",
