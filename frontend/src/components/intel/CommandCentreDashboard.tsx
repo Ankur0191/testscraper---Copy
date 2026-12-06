@@ -35,7 +35,6 @@ import { inferSignalFunction, matchesNormalizedOption, normalizeSearchText, norm
 import IntelFilters from "@/components/intel/IntelFilters";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import CommandCentreVisuals from "@/components/intel/CommandCentreVisuals";
-import ExecutiveCopilot from "@/components/intel/ExecutiveCopilot";
 import SnapshotDetailWorkspace, { type SnapshotView } from "@/components/intel/SnapshotDetailWorkspace";
 
 type DashboardCompetitor = {
@@ -677,18 +676,6 @@ export default function CommandCentreDashboard({
                 onFiltersChange({ ...filters, geography: [geography] });
                 onOpenExplorer();
               }}
-              onOpenExplorer={onOpenExplorer}
-            />
-          </div>
-          <div className="min-w-0">
-            <ExecutiveCopilot
-              userName={userName}
-              intelligence={intelligence}
-              recentSignals={recentSignals}
-              themeCounts={themeCounts}
-              competitorRows={competitorRows}
-              geographyCounts={geographyCounts}
-              onSelectCompetitor={(name) => onSelectCompetitor(name)}
               onOpenExplorer={onOpenExplorer}
             />
           </div>
