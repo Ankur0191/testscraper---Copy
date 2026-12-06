@@ -68,9 +68,11 @@ async function getLogoImage(url: URL) {
   let lastStatus = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
+      // Do not persist transient 401/403/429/5xx responses in Next's data
+      // cache. Successful logo responses are cached by the route's Cache-Control
+      // header; temporary upstream failures must be eligible for a clean retry.
       const response = await fetch(url.toString(), {
-        cache: "force-cache",
-        next: { revalidate: LOGO_CACHE_SECONDS },
+        cache: "no-store",
         headers: { Accept: "image/png,image/*;q=0.9,*/*;q=0.5" },
         signal: AbortSignal.timeout(9000),
       });
@@ -101,7 +103,13 @@ async function getLogoImage(url: URL) {
  * - Negative-caches missing logos for 7 days and temporary service failures for 1 hour.
  */
 export async function GET(request: NextRequest) {
-  const domain = (request.nextUrl.searchParams.get("domain") ?? "").trim().toLowerCase();
+  const rawDomain = (request.nextUrl.searchParams.get("domain") ?? "").trim().toLowerCase();
+  let domain = rawDomain;
+  try {
+    if (rawDomain) domain = new URL(/^https?:\\/\\//i.test(rawDomain) ? rawDomain : "https://" + rawDomain).hostname.toLowerCase().replace(/^www\\./, "");
+  } catch {
+    domain = "";
+  }
   const name = normalizeCompanyName(request.nextUrl.searchParams.get("name") ?? "");
 
   if ((!domain || !isValidDomain(domain)) && !name) {
