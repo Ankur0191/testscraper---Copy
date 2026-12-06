@@ -115,7 +115,15 @@ export async function POST(request: NextRequest) {
     }
 
     const results = await Promise.all(rows.map(async (company) => {
-      if (company.logo_storage_path) return "existing" as const;
+      // A saved path is not proof that the object still exists. Verify it so
+      // deleted or unreadable Storage objects can be repaired automatically.
+      if (company.logo_storage_path) {
+        const { data: existingLogo, error: existingLogoError } = await service.storage
+          .from(BUCKET)
+          .download(company.logo_storage_path);
+        if (!existingLogoError && existingLogo && existingLogo.size > 0) return "existing" as const;
+      }
+
       const image = await fetchLogo(company, token);
       if (!image) return "missing" as const;
 
