@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -17,6 +17,7 @@ import {
   History,
   LoaderCircle,
   Search,
+  ScanSearch,
   Send,
   Sparkles,
   SquarePen,
@@ -28,6 +29,7 @@ import {
   listRivalMapConversations,
   sendRivalMapChat,
   type RivalMapCitation,
+  type RivalMapScreenContext,
   type RivalMapSuggestedAction,
   type RivalMapConversationSummary,
   type RivalMapStoredMessage,
@@ -51,6 +53,7 @@ type ChatMessage = {
   mode?: "chat" | "investigate";
   followups?: string[];
   actions?: RivalMapSuggestedAction[];
+  screenContext?: RivalMapScreenContext | null;
   createdAt?: string;
 };
 
@@ -63,6 +66,14 @@ type Props = {
   geographyCounts: [string, number][];
   onSelectCompetitor: (name: string) => void;
   onOpenExplorer: () => void;
+  hideLauncher?: boolean;
+};
+
+type CopilotLaunchDetail = {
+  mode?: "chat" | "investigate";
+  prompt?: string;
+  screen_context?: RivalMapScreenContext | null;
+  auto_send?: boolean;
 };
 
 const STARTER_PROMPTS = [
@@ -70,6 +81,40 @@ const STARTER_PROMPTS = [
   "Compare hiring activity across competitors",
   "Which risks deserve executive attention?",
 ];
+
+function resolveNavigationCommand(message: string): { href: string } | null {
+  const match = message.trim().match(/^(?:please\s+)?(?:(?:can|could) you\s+)?(?:take me to|go to|open|navigate to|switch to|show me)\s+(?:the\s+)?(.+?)\s*[.!?]*$/i);
+  if (!match) return null;
+  const target = match[1].trim().toLowerCase().replace(/\s+/g, " ");
+  const routes: Record<string, string> = {
+    "dashboard": "/",
+    "executive briefing": "/",
+    "home": "/",
+    "competitors": "/competitors",
+    "competitor intelligence": "/competitors",
+    "financials": "/financials",
+    "financial intelligence": "/financials",
+    "finance": "/financials",
+    "news": "/news",
+    "market developments": "/news",
+    "acquisitions": "/news",
+    "mergers": "/news",
+    "hiring": "/hiring",
+    "workforce": "/hiring",
+    "talent": "/hiring",
+    "technology": "/technology",
+    "digital and technology": "/technology",
+    "governance": "/governance",
+    "leadership": "/governance",
+    "strategy canvas": "/canvas",
+    "leap strategy": "/canvas",
+    "settings": "/settings",
+    "team": "/team",
+    "team and permissions": "/team",
+  };
+  const href = routes[target];
+  return href ? { href } : null;
+}
 
 function getGreetingPeriod(): "morning" | "afternoon" | "evening" {
   const hour = new Date().getHours();
@@ -115,6 +160,7 @@ function normalizeStoredMessage(message: RivalMapStoredMessage, index: number): 
     mode: message.retrieval_metadata?.mode || (message.retrieval_metadata?.intent === "investigate" ? "investigate" : "chat"),
     followups: message.retrieval_metadata?.suggested_followups || [],
     actions: message.retrieval_metadata?.suggested_actions || [],
+    screenContext: message.retrieval_metadata?.screen_context || null,
     createdAt: message.created_at,
   };
 }
@@ -258,11 +304,14 @@ export default function ExecutiveCopilot({
   geographyCounts,
   onSelectCompetitor,
   onOpenExplorer,
+  hideLauncher = false,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [chatMode, setChatMode] = useState<"chat" | "investigate">("chat");
   const [sendingMode, setSendingMode] = useState<"chat" | "investigate">("chat");
+  const [screenContext, setScreenContext] = useState<RivalMapScreenContext | null>(null);
+  const [pendingScreenLaunch, setPendingScreenLaunch] = useState<CopilotLaunchDetail | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversations, setConversations] = useState<RivalMapConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
@@ -293,7 +342,25 @@ export default function ExecutiveCopilot({
     return names.length ? names.slice(0, 5).join(" · ") : "Workspace intelligence";
   }, [competitorRows]);
 
-  const refreshConversationList = async (preferredId?: string) => {
+  useEffect(() => {
+    const handleOpenCopilot = (event: Event) => {
+      const detail = (event as CustomEvent<CopilotLaunchDetail>).detail || {};
+      setScreenContext(detail.screen_context || null);
+      setPendingScreenLaunch(detail.auto_send && detail.prompt ? detail : null);
+      if (detail.mode === "investigate") {
+        setChatMode("investigate");
+        setQuestion(detail.prompt || "");
+      } else {
+        setChatMode("chat");
+        setQuestion("");
+      }
+      setIsOpen(true);
+    };
+    window.addEventListener("rivalmap:open-copilot", handleOpenCopilot);
+    return () => window.removeEventListener("rivalmap:open-copilot", handleOpenCopilot);
+  }, []);
+
+  const refreshConversationList = useCallback(async (preferredId?: string) => {
     try {
       const list = await listRivalMapConversations();
       setConversations(list);
@@ -304,7 +371,7 @@ export default function ExecutiveCopilot({
     } catch (error) {
       setHistoryError(error instanceof Error ? error.message : "Conversation history is unavailable.");
     }
-  };
+  }, []);
 
   const openConversation = async (conversationId: string) => {
     if (requestInFlightRef.current) return;
@@ -316,6 +383,7 @@ export default function ExecutiveCopilot({
       activeConversationRef.current = conversationId;
       setActiveConversationId(conversationId);
       setMessages(restored);
+      setScreenContext([...restored].reverse().find((message) => message.screenContext)?.screenContext || null);
     } catch (error) {
       setHistoryError(error instanceof Error ? error.message : "This conversation could not be opened.");
     } finally {
@@ -346,9 +414,12 @@ export default function ExecutiveCopilot({
           if (cancelled) return;
           activeConversationRef.current = preferredId;
           setActiveConversationId(preferredId);
-          setMessages((detail.messages || []).map(normalizeStoredMessage));
+          const restored = (detail.messages || []).map(normalizeStoredMessage);
+          setMessages(restored);
+          setScreenContext([...restored].reverse().find((message) => message.screenContext)?.screenContext || null);
         } else {
           setMessages([]);
+          setScreenContext(null);
           setActiveConversationId(null);
           activeConversationRef.current = null;
         }
@@ -381,6 +452,8 @@ export default function ExecutiveCopilot({
     setMessages([]);
     setQuestion("");
     setChatMode("chat");
+    setScreenContext(null);
+    setPendingScreenLaunch(null);
     setHistoryError(null);
     composerRef.current?.focus();
   };
@@ -391,9 +464,10 @@ export default function ExecutiveCopilot({
     onOpenExplorer();
   };
 
-  const sendMessage = async (
+  const sendMessage = useCallback(async (
     messageText: string,
     requestMode: "chat" | "investigate",
+    requestScreenContext?: RivalMapScreenContext | null,
   ) => {
     const cleanQuestion = messageText.trim();
     if (!cleanQuestion || requestInFlightRef.current) return;
@@ -402,6 +476,7 @@ export default function ExecutiveCopilot({
     setSendingMode(requestMode);
     setQuestion("");
     setChatMode("chat");
+    setScreenContext(requestScreenContext || null);
 
     const userMessage: ChatMessage = {
       id: "user-" + Date.now(),
@@ -409,6 +484,7 @@ export default function ExecutiveCopilot({
       content: cleanQuestion,
       citations: [],
       mode: requestMode,
+      screenContext: requestScreenContext || null,
       createdAt: new Date().toISOString(),
     };
     setMessages((current) => [...current, userMessage]);
@@ -421,6 +497,7 @@ export default function ExecutiveCopilot({
       const response = await sendRivalMapChat({
         message: cleanQuestion,
         mode: requestMode,
+        screen_context: requestScreenContext || null,
         conversation_id: activeConversationRef.current,
         competitor_ids: selectedCompetitorIds,
       });
@@ -435,6 +512,7 @@ export default function ExecutiveCopilot({
         mode: response.mode || requestMode,
         followups: response.suggested_followups || [],
         actions: response.suggested_actions || [],
+        screenContext: requestScreenContext || null,
         createdAt: new Date().toISOString(),
       };
       setMessages((current) => [...current, assistantMessage]);
@@ -456,17 +534,27 @@ export default function ExecutiveCopilot({
       setIsSending(false);
       window.setTimeout(() => composerRef.current?.focus(), 80);
     }
-  };
+  }, [competitorRows, refreshConversationList]);
 
   const submitQuestion = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
-    await sendMessage(question, chatMode);
+    const navigation = resolveNavigationCommand(question);
+    if (navigation) {
+      setQuestion("");
+      setChatMode("chat");
+      setIsOpen(false);
+      router.push(navigation.href);
+      return;
+    }
+    await sendMessage(question, chatMode, chatMode === "investigate" ? screenContext : null);
   };
 
   const runSuggestedAction = (action: RivalMapSuggestedAction) => {
     if (action.kind === "navigate") {
       setIsOpen(false);
-      if (action.target && action.target !== "explorer" && /^[a-z0-9-]+$/.test(action.target)) {
+      if (action.target && action.target.startsWith("/") && /^\/(?:financials|hiring|news|technology|governance|competitors|canvas|settings|team|pillars\/[a-z0-9-]+)?$/.test(action.target)) {
+        router.push(action.target);
+      } else if (action.target && /^[a-z0-9-]+$/.test(action.target) && action.target !== "explorer") {
         router.push("/pillars/" + encodeURIComponent(action.target));
       } else {
         onOpenExplorer();
@@ -474,9 +562,19 @@ export default function ExecutiveCopilot({
       return;
     }
     if (action.prompt) {
-      void sendMessage(action.prompt, action.kind);
+      void sendMessage(action.prompt, action.kind, action.kind === "investigate" ? screenContext : null);
     }
   };
+
+  useEffect(() => {
+    if (!isOpen || isLoadingHistory || isSending || !pendingScreenLaunch?.auto_send || !pendingScreenLaunch.prompt) return;
+    const timer = window.setTimeout(() => {
+      const launch = pendingScreenLaunch;
+      setPendingScreenLaunch(null);
+      void sendMessage(launch.prompt || "Explain this screen.", "investigate", launch.screen_context || null);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, isLoadingHistory, isSending, pendingScreenLaunch, sendMessage]);
 
   const copyMessage = async (message: ChatMessage) => {
     try {
@@ -490,6 +588,7 @@ export default function ExecutiveCopilot({
 
   return (
     <>
+      {!hideLauncher && (
       <motion.button
         type="button"
         onClick={() => setIsOpen(true)}
@@ -517,6 +616,7 @@ export default function ExecutiveCopilot({
           Open Copilot <ArrowUpRight className="h-4 w-4"/>
         </span>
       </motion.button>
+      )}
 
       {isOpen && typeof document !== "undefined" && createPortal(
         <AnimatePresence>
@@ -544,7 +644,9 @@ export default function ExecutiveCopilot({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="hidden text-[11px] text-[var(--text-muted)] lg:inline">{recentSignals.length.toLocaleString()} recent records · {themeCounts.length} categories · {geographyCounts.length} markets</span>
+                {(recentSignals.length > 0 || themeCounts.length > 0 || geographyCounts.length > 0) && (
+                  <span className="hidden text-[11px] text-[var(--text-muted)] lg:inline">{recentSignals.length.toLocaleString()} recent records · {themeCounts.length} categories · {geographyCounts.length} markets</span>
+                )}
                 <button type="button" onClick={() => setIsOpen(false)} aria-label="Close Copilot" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
                   <X className="h-4 w-4"/>
                 </button>
@@ -635,6 +737,11 @@ export default function ExecutiveCopilot({
                                   {message.mode === "investigate" && (
                                     <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--ai)] bg-[var(--ai-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--ai-ink)]">
                                       <Search className="h-3 w-3"/> Investigate
+                                    </span>
+                                  )}
+                                  {message.screenContext && (
+                                    <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">
+                                      <ScanSearch className="h-3 w-3"/> Screen context · {message.screenContext.title || message.screenContext.pathname}
                                     </span>
                                   )}
                                   <MarkdownAnswer content={message.content}/>
@@ -757,7 +864,7 @@ export default function ExecutiveCopilot({
                             <Search className="h-3.5 w-3.5"/> Investigate
                           </button>
                           <p className="text-[10px] text-[var(--text-muted)]">
-                            {chatMode === "investigate" ? "Workspace search and source citations on" : "Chat · OpenAI answer, no workspace search"}
+                            {chatMode === "investigate" ? "Workspace search and source citations on" : "Chat · General answers, no workspace search"}
                           </p>
                         </div>
                         <button type="submit" disabled={!question.trim() || isSending} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--ai)] px-4 text-[12px] font-semibold text-[var(--action-primary-foreground)] transition hover:bg-[var(--ai-soft)] disabled:cursor-not-allowed disabled:opacity-35">
@@ -771,10 +878,20 @@ export default function ExecutiveCopilot({
 
               <aside className="hidden min-h-0 flex-col border-l border-[var(--border)] bg-[var(--surface-muted)] xl:flex">
                 <div className="border-b border-[var(--border)] p-5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Workspace context</p>
-                  <p className="mt-2 text-[14px] font-semibold text-[var(--text-primary)]">Current investigation</p>
-                  <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">{contextSummary}</p>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">{screenContext ? "Screen context" : "Workspace context"}</p>
+                  <p className="mt-2 text-[14px] font-semibold text-[var(--text-primary)]">{screenContext?.title || "Current investigation"}</p>
+                  <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">{screenContext?.pathname || contextSummary}</p>
+                  {screenContext?.headings?.length ? (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {screenContext.headings.slice(0, 5).map((heading) => (
+                        <span key={heading} className="rounded-md bg-[var(--surface-subtle)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">{heading}</span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {screenContext?.selected_text ? (
+                    <p className="mt-3 line-clamp-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5 text-[10px] leading-relaxed text-[var(--text-secondary)]">Selected: {screenContext.selected_text}</p>
+                  ) : null}
+                  {(competitorRows.length > 0 || intelligence.length > 0) && <div className="mt-4 grid grid-cols-2 gap-2">
                     <div className="rounded-lg bg-[var(--surface-muted)] p-3">
                       <p className="text-[10px] text-[var(--text-muted)]">Competitors</p>
                       <p className="mt-1 text-[20px] font-semibold text-[var(--text-primary)]">{competitorRows.length}</p>
@@ -783,7 +900,7 @@ export default function ExecutiveCopilot({
                       <p className="text-[10px] text-[var(--text-muted)]">Records in view</p>
                       <p className="mt-1 text-[20px] font-semibold text-[var(--text-primary)]">{intelligence.length.toLocaleString()}</p>
                     </div>
-                  </div>
+                  </div>}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-4">
                   <div className="mb-3 flex items-center justify-between gap-2">

@@ -21,11 +21,22 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ai", tags=["RivalMap AI"])
 
 
+class ScreenContext(BaseModel):
+    url: str = Field(default="", max_length=2048)
+    pathname: str = Field(default="", max_length=512)
+    title: str = Field(default="", max_length=300)
+    headings: list[str] = Field(default_factory=list, max_length=8)
+    selected_text: str = Field(default="", max_length=2000)
+    visible_text: str = Field(default="", max_length=7000)
+    captured_at: str = Field(default="", max_length=64)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     organization_id: str | None = None
     conversation_id: str | None = None
     mode: Literal["chat", "investigate"] = "chat"
+    screen_context: ScreenContext | None = None
     pillar_slugs: list[str] = Field(default_factory=list, max_length=12)
     competitor_ids: list[str] = Field(default_factory=list, max_length=50)
 
@@ -117,6 +128,16 @@ def _validate_filters(organization_id: str, pillars: list[str], competitor_ids: 
 def chat(body: ChatRequest, user: AuthenticatedUser = Depends(require_user)) -> dict[str, Any]:
     organization_id = _resolve_organization(user.user_id, body.organization_id)
     pillars, competitors = _validate_filters(organization_id, body.pillar_slugs, body.competitor_ids)
+    screen_context = body.screen_context.model_dump() if body.screen_context else None
+    if screen_context:
+        captured_chars = sum(
+            len(item) if isinstance(item, str)
+            else sum(len(str(part)) for part in item) if isinstance(item, list)
+            else 0
+            for item in screen_context.values()
+        )
+        if captured_chars > 11500:
+            raise HTTPException(status_code=422, detail="Screen context is too large. Capture a shorter visible page.")
     try:
         return answer_chat(
             organization_id=organization_id,
@@ -124,6 +145,7 @@ def chat(body: ChatRequest, user: AuthenticatedUser = Depends(require_user)) -> 
             message=body.message,
             conversation_id=body.conversation_id,
             mode=body.mode,
+            screen_context=screen_context,
             pillar_slugs=pillars,
             competitor_ids=competitors,
         )

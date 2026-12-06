@@ -15,6 +15,8 @@ import {
   Activity,
   Bell,
   BellRing,
+  BrainCircuit,
+  ScanSearch,
   CalendarClock,
   Check,
   CheckCheck,
@@ -814,6 +816,41 @@ function clampPosition(position: BubblePosition, viewport: { width: number; heig
   };
 }
 
+function getVisibleScreenContext() {
+  const main = document.querySelector("main") || document.body;
+  const headings = Array.from(main.querySelectorAll("h1, h2, h3"))
+    .map((node) => (node.textContent || "").replace(/\s+/g, " ").trim().slice(0, 150))
+    .filter(Boolean)
+    .slice(0, 8);
+  const selectedText = window.getSelection()?.toString().trim().slice(0, 2000) || "";
+  const visibleText = (main.innerText || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 7000);
+  return {
+    url: window.location.href.slice(0, 2048),
+    pathname: window.location.pathname.slice(0, 512),
+    title: document.title.slice(0, 300),
+    headings,
+    selected_text: selectedText,
+    visible_text: visibleText,
+    captured_at: new Date().toISOString(),
+  };
+}
+
+function openGlobalCopilot(mode: "chat" | "investigate") {
+  window.dispatchEvent(new CustomEvent("rivalmap:open-copilot", { detail: { mode } }));
+}
+
+function openScreenAnalysis() {
+  const screenContext = getVisibleScreenContext();
+  window.dispatchEvent(new CustomEvent("rivalmap:open-copilot", {
+    detail: {
+      mode: "investigate",
+      auto_send: true,
+      screen_context: screenContext,
+      prompt: "Explain the information visible on my screen. Start with what this page, announcement or development is about. Identify the key changes and facts, explain how it could affect our primary company and tracked competitors, highlight opportunities and risks, and recommend what we should do next. Separate what the page explicitly states from your analysis and cite RivalMap workspace evidence where available.",
+    },
+  }));
+}
+
 function FloatingNotificationBubble() {
   const {
     notifications,
@@ -1319,6 +1356,26 @@ function FloatingNotificationBubble() {
         </>
       )}
 
+      <button
+        type="button"
+        onClick={() => openScreenAnalysis()}
+        aria-label="Explain what's on my screen"
+        title="Explain this screen"
+        className="fixed z-[83] flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--accent)] shadow-[0_10px_28px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:border-[var(--accent)] hover:bg-[var(--surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        style={position ? { left: position.x + 6, top: Math.max(8, position.y - 104) } : { right: 26, bottom: 138 }}
+      >
+        <ScanSearch className="h-[19px] w-[19px]" />
+      </button>
+      <button
+        type="button"
+        onClick={() => openGlobalCopilot("chat")}
+        aria-label="Open RivalMap AI workshop"
+        title="Open RivalMap AI"
+        className="fixed z-[82] flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-700 text-white shadow-[0_10px_28px_rgba(79,70,229,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(79,70,229,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+        style={position ? { left: position.x + 6, top: Math.max(8, position.y - 52) } : { right: 26, bottom: 86 }}
+      >
+        <BrainCircuit className="h-[19px] w-[19px]" />
+      </button>
       <button
         type="button"
         onPointerDown={onPointerDown}

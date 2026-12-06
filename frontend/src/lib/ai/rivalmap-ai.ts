@@ -23,6 +23,16 @@ export type RivalMapSuggestedAction = {
   target?: string;
 };
 
+export type RivalMapScreenContext = {
+  url: string;
+  pathname: string;
+  title: string;
+  headings: string[];
+  selected_text: string;
+  visible_text: string;
+  captured_at: string;
+};
+
 export type RivalMapChatResponse = {
   conversation_id: string;
   message_id: string;
@@ -68,6 +78,7 @@ export type RivalMapStoredMessage = {
     intent?: string;
     suggested_followups?: string[];
     suggested_actions?: RivalMapSuggestedAction[];
+    screen_context?: RivalMapScreenContext | null;
   };
 };
 
@@ -85,6 +96,7 @@ export type RivalMapConversationDetail = {
 type ChatRequest = {
   message: string;
   mode?: "chat" | "investigate";
+  screen_context?: RivalMapScreenContext | null;
   conversation_id?: string | null;
   competitor_ids?: string[];
   pillar_slugs?: string[];
