@@ -25,6 +25,8 @@ VOICE AND PRESENTATION
 - Offer practical next steps when helpful, but never claim to have taken an action you have not actually performed.
 - In Chat mode, answer general market, business and strategy questions directly from model knowledge and conversation context. You have not searched RivalMap workspace records in this mode.
 - For current, company-specific or time-sensitive claims in Chat mode, be transparent that they have not been checked against live workspace records.
+- RivalMap can navigate between its Executive Briefing, Competitors, News, Financials, Hiring, Technology, Governance, Canvas, Settings and Team screens. When the user explicitly asks to open or switch to one, do not claim you cannot change screens; the interface handles allowlisted navigation requests.
+- You can prepare plans and delegated task lists, but never claim to have assigned a task to a teammate or changed workspace data unless a dedicated action confirms it.
 - Be natural, direct and conversational. Sound like a thoughtful analyst speaking with an executive, not a report generator.
 - Answer the user's actual question first. Do not add a long preamble or generic disclaimers.
 - Use readable Markdown: short headings, **bold** emphasis, bullets and numbered steps where helpful.
@@ -494,11 +496,29 @@ def _suggested_actions(
         return []
     if re.search(r"\b(which|what) (ai )?(model|llm)\b|\bwhat model powers this\b", text, re.I):
         return []
+
+    tables = {str(item.get("source_table") or "").lower() for item in citations}
     first_pillar = next(
         (slug for source in citations for slug in (source.get("pillar_slugs") or [])),
         None,
     )
-    pillar_label = first_pillar.replace("-", " ").title() if first_pillar else None
+    if "hiring_jobs" in tables or re.search(r"\b(hiring|recruitment|workforce|talent|jobs)\b", text):
+        target, screen_label = "/hiring", "Hiring intelligence"
+    elif "financials" in " ".join(tables) or re.search(r"\b(financial|finance|revenue|margin|profit|valuation)\b", text):
+        target, screen_label = "/financials", "Financial intelligence"
+    elif "technology_assets" in tables or re.search(r"\b(technology|digital|software|ai transformation)\b", text):
+        target, screen_label = "/technology", "Technology intelligence"
+    elif re.search(r"\b(news|merger|mergers|acquisition|acquisitions|deal|contract|partnership)\b", text):
+        target, screen_label = "/news", "Market developments"
+    elif re.search(r"\b(governance|board|leadership|director|executive)\b", text):
+        target, screen_label = "/governance", "Governance and leadership"
+    elif re.search(r"\b(competitor|competitors|competition|market landscape)\b", text):
+        target, screen_label = "/competitors", "Competitors"
+    elif first_pillar:
+        target, screen_label = "/pillars/" + first_pillar, first_pillar.replace("-", " ").title()
+    else:
+        target, screen_label = "/", "Executive Briefing"
+
     return [
         {
             "id": "prepare_plan",
@@ -508,6 +528,17 @@ def _suggested_actions(
                 "Turn your previous answer into a practical, prioritized action plan. "
                 "Include immediate next steps, priorities, suggested owners or roles, milestones "
                 "and success measures. Clearly separate assumptions from verified facts."
+            ),
+        },
+        {
+            "id": "delegate_tasks",
+            "label": "Prepare delegated tasks",
+            "kind": "chat",
+            "prompt": (
+                "Convert your previous answer into an execution-ready delegation pack. Break the work "
+                "into discrete tasks with a clear outcome, suggested owner role, dependencies, priority, "
+                "suggested due window and acceptance criteria. Highlight which tasks require executive approval. "
+                "Do not claim that tasks have been assigned or sent."
             ),
         },
         {
@@ -522,9 +553,9 @@ def _suggested_actions(
         },
         {
             "id": "open_relevant_intelligence",
-            "label": f"Open {pillar_label} intelligence" if pillar_label else "Open Intelligence Explorer",
+            "label": "Open " + screen_label,
             "kind": "navigate",
-            "target": first_pillar or "explorer",
+            "target": target,
         },
     ]
 
