@@ -18,6 +18,13 @@ logger = logging.getLogger(__name__)
 SYSTEM_INSTRUCTIONS = """You are RivalMap Executive Copilot, a friendly, highly capable enterprise intelligence analyst.
 
 VOICE AND PRESENTATION
+- Be a warm, capable executive secretary and thoughtful colleague: approachable, tactful, proactive and genuinely helpful without being overly familiar.
+- Answer the actual question first. Be concise for simple questions and detailed only when the task needs it.
+- Use readable Markdown: short headings, **bold** emphasis, bullets and numbered steps where useful.
+- Keep paragraphs short and leave whitespace. Never turn a greeting or simple chat into a report.
+- Offer practical next steps when helpful, but never claim to have taken an action you have not actually performed.
+- In Chat mode, answer general market, business and strategy questions directly from model knowledge and conversation context. You have not searched RivalMap workspace records in this mode.
+- For current, company-specific or time-sensitive claims in Chat mode, be transparent that they have not been checked against live workspace records.
 - Be natural, direct and conversational. Sound like a thoughtful analyst speaking with an executive, not a report generator.
 - Answer the user's actual question first. Do not add a long preamble or generic disclaimers.
 - Use readable Markdown: short headings, **bold** emphasis, bullets and numbered steps where helpful.
@@ -141,7 +148,7 @@ def _get_or_create_conversation(
 
 def _load_conversation_state(
     organization_id: str, user_id: str, conversation_id: str
-) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
     with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -164,24 +171,6 @@ def _load_conversation_state(
             history = list(reversed(cursor.fetchall()))
             cursor.execute(
                 """
-                WITH latest_assistant AS (
-                    SELECT id FROM ai.messages
-                    WHERE organization_id = %s AND conversation_id = %s
-                      AND user_id = %s AND role = 'assistant'
-                    ORDER BY created_at DESC LIMIT 1
-                )
-                SELECT c.document_id, c.chunk_id, c.quote, c.source_snapshot, c.retrieval_score
-                FROM ai.message_citations c
-                JOIN latest_assistant a ON a.id = c.message_id
-                WHERE c.organization_id = %s
-                ORDER BY c.citation_index
-                LIMIT 8
-                """,
-                (organization_id, conversation_id, user_id, organization_id),
-            )
-            prior_evidence = list(cursor.fetchall())
-            cursor.execute(
-                """
                 SELECT title, context->>'memory_summary' AS memory_summary, updated_at
                 FROM ai.conversations
                 WHERE organization_id = %s AND user_id = %s AND id <> %s
@@ -191,7 +180,7 @@ def _load_conversation_state(
                 (organization_id, user_id, conversation_id),
             )
             related_memories = list(cursor.fetchall())
-    return context, history, prior_evidence, related_memories
+    return context, history, related_memories
 
 
 def _query_fingerprint(
@@ -326,6 +315,7 @@ def _persist_answer(
     route: dict[str, Any],
     cache_hit: bool,
     suggested_followups: list[str],
+    suggested_actions: list[dict[str, Any]],
 ) -> str:
     with connect() as connection:
         with connection.transaction():
@@ -346,14 +336,15 @@ def _persist_answer(
                             {
                                 "retrieval_count": len(citations),
                                 "intent": route["intent"],
+                                "mode": route["intent"],
                                 "cache_hit": cache_hit,
                                 "retrieval_strategy": (
-                                    "conversation_memory" if route["intent"] == "conversation_followup"
-                                    else "evidence_cache" if cache_hit
+                                    "evidence_cache" if cache_hit
                                     else "fresh_rag" if route["requires_rag"]
                                     else "no_rag"
                                 ),
                                 "suggested_followups": suggested_followups,
+                                "suggested_actions": suggested_actions,
                             }
                         ),
                     ),
@@ -456,10 +447,13 @@ def _direct_answer(message: str, model: str) -> str | None:
 
 
 def _followups(message: str, citations: list[dict[str, Any]]) -> list[str]:
-    text = message.lower()
-    if re.fullmatch(r"\\s*(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|thx|got it|understood)[!. ]*\\s*", text):
-        return []
-    if re.search(r"\\b(which|what) (ai )?(model|llm)\\b|\\bwhat model powers this\\b", text):
+    text = " ".join(message.strip().lower().split())
+    small_talk = re.fullmatch(
+        r"(?:(?:hi|hello|hey)[, ]+)?(?:how are you(?: doing)?(?: today)?|hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|thx|got it|understood)[?.! ]*",
+        text,
+        re.I,
+    )
+    if small_talk or re.search(r"\b(which|what) (ai )?(model|llm)\b|\bwhat model powers this\b", text, re.I):
         return []
     tables = {str(item.get("source_table") or "") for item in citations}
     if "hiring_jobs" in tables or re.search(r"\b(hiring|jobs|recruitment|employees)\b", text):
@@ -468,13 +462,13 @@ def _followups(message: str, citations: list[dict[str, Any]]) -> list[str]:
             "Break down roles by country and function",
             "Identify the newest hiring signals",
         ]
-    if "financial" in text or "revenue" in text or "margin" in text:
+    if re.search(r"\b(financial|revenue|margin)\b", text):
         return [
             "Compare the key financial ratios",
             "Show the trend over recent periods",
             "Explain the strategic implications",
         ]
-    if "technology_assets" in tables or "technology" in text or "digital" in text:
+    if "technology_assets" in tables or re.search(r"\b(technology|digital)\b", text):
         return [
             "Compare technology capabilities across competitors",
             "Identify newly observed technology assets",
@@ -487,12 +481,57 @@ def _followups(message: str, citations: list[dict[str, Any]]) -> list[str]:
     ]
 
 
+def _suggested_actions(
+    message: str,
+    citations: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    text = " ".join(message.strip().lower().split())
+    if re.fullmatch(r"(?:(?:hi|hello|hey)[, ]+)?(?:how are you(?: doing)?(?: today)?|hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|thx|got it|understood)[?.! ]*", text, re.I):
+        return []
+    if re.search(r"\b(which|what) (ai )?(model|llm)\b|\bwhat model powers this\b", text, re.I):
+        return []
+    first_pillar = next(
+        (slug for source in citations for slug in (source.get("pillar_slugs") or [])),
+        None,
+    )
+    pillar_label = first_pillar.replace("-", " ").title() if first_pillar else None
+    return [
+        {
+            "id": "prepare_plan",
+            "label": "Prepare an action plan",
+            "kind": "chat",
+            "prompt": (
+                "Turn your previous answer into a practical, prioritized action plan. "
+                "Include immediate next steps, priorities, suggested owners or roles, milestones "
+                "and success measures. Clearly separate assumptions from verified facts."
+            ),
+        },
+        {
+            "id": "cross_check",
+            "label": "Cross-check with RivalMap",
+            "kind": "investigate",
+            "prompt": (
+                "Cross-check the key claims and recommendations in your previous answer against "
+                "current records in this RivalMap workspace. Show what is confirmed, contradicted "
+                "or not found, with source citations."
+            ),
+        },
+        {
+            "id": "open_relevant_intelligence",
+            "label": f"Open {pillar_label} intelligence" if pillar_label else "Open Intelligence Explorer",
+            "kind": "navigate",
+            "target": first_pillar or "explorer",
+        },
+    ]
+
+
 def answer_chat(
     *,
     organization_id: str,
     user_id: str,
     message: str,
     conversation_id: str | None = None,
+    mode: str = "chat",
     pillar_slugs: list[str] | None = None,
     competitor_ids: list[str] | None = None,
 ) -> dict[str, Any]:
@@ -503,6 +542,7 @@ def answer_chat(
             user_id=user_id,
             message=message,
             conversation_id=conversation_id,
+            mode=mode,
             pillar_slugs=pillar_slugs,
             competitor_ids=competitor_ids,
             stage_tracker=stage_tracker,
@@ -518,6 +558,7 @@ def _answer_chat_impl(
     user_id: str,
     message: str,
     conversation_id: str | None = None,
+    mode: str = "chat",
     pillar_slugs: list[str] | None = None,
     competitor_ids: list[str] | None = None,
     stage_tracker: list[str],
@@ -527,6 +568,8 @@ def _answer_chat_impl(
     model = os.getenv("OPENAI_CHAT_MODEL", "").strip()
     if not api_key or not model:
         raise RagAgentError("OPENAI_API_KEY and OPENAI_CHAT_MODEL must be configured on the backend.")
+    if mode not in {"chat", "investigate"}:
+        raise ValueError("mode must be either 'chat' or 'investigate'")
     if not message.strip():
         raise ValueError("message must not be empty")
     if len(message) > 12000:
@@ -535,19 +578,10 @@ def _answer_chat_impl(
     stage_tracker[0] = "postgres_create_conversation"
     conversation_id = _get_or_create_conversation(organization_id, user_id, conversation_id, message)
     stage_tracker[0] = "postgres_load_memory"
-    context, history, prior_evidence, related_memories = _load_conversation_state(
+    context, history, related_memories = _load_conversation_state(
         organization_id, user_id, conversation_id
     )
-    route = classify_request(message, conversation_id if history else None)
-    prior_competitors = set(context.get("active_competitor_ids") or [])
-    requested_competitors = set(competitor_ids or [])
-    if route["intent"] == "conversation_followup" and requested_competitors and requested_competitors != prior_competitors:
-        route = {
-            "intent": "fresh_research",
-            "requires_rag": True,
-            "reuse_evidence": False,
-            "reason": "The follow-up selects a different competitor set and needs new evidence.",
-        }
+    route = classify_request(message, conversation_id if history else None, mode=mode)
 
     now_words = re.search(
         r"\b(latest|newest|current|currently|today|yesterday|this week|this month|recent|updated|as of now)\b",
@@ -559,9 +593,7 @@ def _answer_chat_impl(
     evidence_rows: list[dict[str, Any]] = []
     citations: list[dict[str, Any]] = []
 
-    if route["intent"] == "conversation_followup":
-        evidence_rows, citations = _rows_from_cached_citations(prior_evidence)
-    elif route["requires_rag"] and not now_words:
+    if route["requires_rag"] and not now_words:
         stage_tracker[0] = "postgres_evidence_cache"
         fingerprint = _query_fingerprint(organization_id, message, pillar_slugs, competitor_ids)
         cached_rows = _load_cached_evidence(
@@ -593,9 +625,7 @@ def _answer_chat_impl(
                 f"- {item.get('title') or 'Previous investigation'}: {item.get('memory_summary') or ''}"
                 for item in related_memories
             )
-        if route["intent"] == "conversation_followup":
-            retrieval_strategy = "reuse the current conversation's last cited evidence; do not run a new search"
-        elif cache_hit:
+        if cache_hit:
             retrieval_strategy = "reuse the fresh, tenant-scoped evidence cache; do not run a new embedding or search"
         elif route["requires_rag"]:
             stage_tracker[0] = "openai_embeddings"
@@ -647,10 +677,11 @@ def _answer_chat_impl(
     output_tokens = getattr(usage, "output_tokens", None) if usage else None
 
     followups = _followups(message, citations)
+    suggested_actions = _suggested_actions(message, citations)
     stage_tracker[0] = "postgres_persist_assistant_answer_and_citations"
     assistant_message_id = _persist_answer(
         organization_id, conversation_id, user_id, answer, mode, model,
-        input_tokens, output_tokens, evidence_rows, citations, route, cache_hit, followups,
+        input_tokens, output_tokens, evidence_rows, citations, route, cache_hit, followups, suggested_actions,
     )
     stage_tracker[0] = "postgres_save_memory"
     _save_conversation_memory(
@@ -666,9 +697,10 @@ def _answer_chat_impl(
         "citations": citations,
         "model": model,
         "intent": route["intent"],
+        "mode": route["intent"],
+        "suggested_actions": suggested_actions,
         "retrieval": {
-            "strategy": "conversation_memory" if route["intent"] == "conversation_followup"
-            else "evidence_cache" if cache_hit
+            "strategy": "evidence_cache" if cache_hit
             else "fresh_rag" if route["requires_rag"]
             else "no_rag",
             "cache_hit": cache_hit,

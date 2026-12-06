@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -10,6 +11,7 @@ import {
   ChevronRight,
   CirclePlus,
   Copy,
+  ClipboardList,
   ExternalLink,
   FileSearch,
   History,
@@ -26,6 +28,7 @@ import {
   listRivalMapConversations,
   sendRivalMapChat,
   type RivalMapCitation,
+  type RivalMapSuggestedAction,
   type RivalMapConversationSummary,
   type RivalMapStoredMessage,
 } from "@/lib/ai/rivalmap-ai";
@@ -45,7 +48,9 @@ type ChatMessage = {
   content: string;
   citations: RivalMapCitation[];
   answerMode?: "evidence" | "general" | "mixed";
+  mode?: "chat" | "investigate";
   followups?: string[];
+  actions?: RivalMapSuggestedAction[];
   createdAt?: string;
 };
 
@@ -107,7 +112,9 @@ function normalizeStoredMessage(message: RivalMapStoredMessage, index: number): 
     content: message.content,
     citations,
     answerMode: message.answer_mode || undefined,
+    mode: message.retrieval_metadata?.mode || (message.retrieval_metadata?.intent === "investigate" ? "investigate" : "chat"),
     followups: message.retrieval_metadata?.suggested_followups || [],
+    actions: message.retrieval_metadata?.suggested_actions || [],
     createdAt: message.created_at,
   };
 }
@@ -254,6 +261,8 @@ export default function ExecutiveCopilot({
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [question, setQuestion] = useState("");
+  const [chatMode, setChatMode] = useState<"chat" | "investigate">("chat");
+  const [sendingMode, setSendingMode] = useState<"chat" | "investigate">("chat");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversations, setConversations] = useState<RivalMapConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
@@ -266,6 +275,7 @@ export default function ExecutiveCopilot({
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const activeConversationRef = useRef<string | null>(null);
   const requestInFlightRef = useRef(false);
+  const router = useRouter();
 
   const latestEvidence = useMemo(() => {
     const latestAssistant = [...messages].reverse().find((message) => message.role === "assistant" && message.citations.length > 0);
@@ -370,6 +380,7 @@ export default function ExecutiveCopilot({
     setActiveConversationId(null);
     setMessages([]);
     setQuestion("");
+    setChatMode("chat");
     setHistoryError(null);
     composerRef.current?.focus();
   };
@@ -380,21 +391,28 @@ export default function ExecutiveCopilot({
     onOpenExplorer();
   };
 
-  const submitQuestion = async (event?: FormEvent<HTMLFormElement>) => {
-    event?.preventDefault();
-    const cleanQuestion = question.trim();
+  const sendMessage = async (
+    messageText: string,
+    requestMode: "chat" | "investigate",
+  ) => {
+    const cleanQuestion = messageText.trim();
     if (!cleanQuestion || requestInFlightRef.current) return;
     requestInFlightRef.current = true;
     setIsSending(true);
+    setSendingMode(requestMode);
     setQuestion("");
+    setChatMode("chat");
+
     const userMessage: ChatMessage = {
       id: "user-" + Date.now(),
       role: "user",
       content: cleanQuestion,
       citations: [],
+      mode: requestMode,
       createdAt: new Date().toISOString(),
     };
     setMessages((current) => [...current, userMessage]);
+
     try {
       const normalized = cleanQuestion.toLowerCase();
       const selectedCompetitorIds = competitorRows
@@ -402,6 +420,7 @@ export default function ExecutiveCopilot({
         .map((entry) => entry.id);
       const response = await sendRivalMapChat({
         message: cleanQuestion,
+        mode: requestMode,
         conversation_id: activeConversationRef.current,
         competitor_ids: selectedCompetitorIds,
       });
@@ -413,7 +432,9 @@ export default function ExecutiveCopilot({
         content: response.answer,
         citations: response.citations || [],
         answerMode: response.answer_mode,
+        mode: response.mode || requestMode,
         followups: response.suggested_followups || [],
+        actions: response.suggested_actions || [],
         createdAt: new Date().toISOString(),
       };
       setMessages((current) => [...current, assistantMessage]);
@@ -427,12 +448,33 @@ export default function ExecutiveCopilot({
           content: error instanceof Error ? error.message : "RivalMap AI could not complete this request.",
           citations: [],
           answerMode: "general",
+          mode: requestMode,
         },
       ]);
     } finally {
       requestInFlightRef.current = false;
       setIsSending(false);
       window.setTimeout(() => composerRef.current?.focus(), 80);
+    }
+  };
+
+  const submitQuestion = async (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    await sendMessage(question, chatMode);
+  };
+
+  const runSuggestedAction = (action: RivalMapSuggestedAction) => {
+    if (action.kind === "navigate") {
+      setIsOpen(false);
+      if (action.target && action.target !== "explorer" && /^[a-z0-9-]+$/.test(action.target)) {
+        router.push("/pillars/" + encodeURIComponent(action.target));
+      } else {
+        onOpenExplorer();
+      }
+      return;
+    }
+    if (action.prompt) {
+      void sendMessage(action.prompt, action.kind);
     }
   };
 
@@ -570,8 +612,8 @@ export default function ExecutiveCopilot({
                         <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--ai-soft)] text-[var(--ai-ink)]">
                           <Sparkles className="h-6 w-6"/>
                         </div>
-                        <h3 className="text-[27px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-[34px]">What are we investigating?</h3>
-                        <p className="mt-3 max-w-[620px] text-[14px] leading-7 text-[var(--text-secondary)]">Ask about competitors, markets, financial performance, hiring, technology or emerging risks. RivalMap will keep the thread and show the evidence behind its answers.</p>
+                        <h3 className="text-[27px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-[34px]">What would you like to work on?</h3>
+                        <p className="mt-3 max-w-[620px] text-[14px] leading-7 text-[var(--text-secondary)]">Ask general business and strategy questions in Chat, or switch on Investigate to search RivalMap records and see supporting sources.</p>
                         <div className="mt-8 grid gap-3 sm:grid-cols-3">
                           {STARTER_PROMPTS.map((prompt) => (
                             <button key={prompt} type="button" onClick={() => { setQuestion(prompt); composerRef.current?.focus(); }} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left text-[12px] leading-5 text-[var(--text-secondary)] transition hover:border-[var(--ai)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
@@ -590,6 +632,11 @@ export default function ExecutiveCopilot({
                             {message.role === "user" ? (
                               <div className="flex justify-end">
                                 <div className="max-w-[88%] rounded-2xl rounded-br-md border border-[var(--border)] bg-[var(--accent-soft)] px-4 py-3.5 sm:max-w-[78%] sm:px-5">
+                                  {message.mode === "investigate" && (
+                                    <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--ai)] bg-[var(--ai-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--ai-ink)]">
+                                      <Search className="h-3 w-3"/> Investigate
+                                    </span>
+                                  )}
                                   <MarkdownAnswer content={message.content}/>
                                 </div>
                               </div>
@@ -621,12 +668,30 @@ export default function ExecutiveCopilot({
                                       </div>
                                     </div>
                                   )}
-                                  {message.followups?.length ? (
+                                  {message.actions?.length ? (
+                                    <div className="mt-6 border-t border-[var(--border)] pt-4">
+                                      <p className="mb-3 text-[12px] font-semibold text-[var(--text-primary)]">Would you like me to…</p>
+                                      <div className="flex flex-wrap gap-2">
+                                        {message.actions.map((action) => (
+                                          <button
+                                            key={action.id}
+                                            type="button"
+                                            disabled={isSending}
+                                            onClick={() => runSuggestedAction(action)}
+                                            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[12px] font-medium text-[var(--text-secondary)] shadow-[var(--card-shadow)] transition hover:border-[var(--ai)] hover:bg-[var(--ai-soft)] hover:text-[var(--ai-ink)] disabled:cursor-not-allowed disabled:opacity-50"
+                                          >
+                                            {action.kind === "investigate" ? <Search className="h-3.5 w-3.5"/> : action.kind === "navigate" ? <ArrowUpRight className="h-3.5 w-3.5"/> : <ClipboardList className="h-3.5 w-3.5"/>}
+                                            {action.label}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ) : message.followups?.length ? (
                                     <div className="mt-5">
-                                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">Continue investigating</p>
+                                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">Related questions</p>
                                       <div className="flex flex-wrap gap-2">
                                         {message.followups.map((followup) => (
-                                          <button key={followup} type="button" disabled={isSending} onClick={() => { setQuestion(followup); composerRef.current?.focus(); }} className="rounded-full border border-[var(--border)] bg-[var(--ai-soft)] px-3 py-2 text-[11px] text-[var(--ai-ink)] transition hover:border-[var(--ai)] hover:bg-[var(--ai-soft)] disabled:opacity-50">{followup}</button>
+                                          <button key={followup} type="button" disabled={isSending} onClick={() => { setQuestion(followup); setChatMode("investigate"); composerRef.current?.focus(); }} className="rounded-full border border-[var(--border)] bg-[var(--ai-soft)] px-3 py-2 text-[11px] text-[var(--ai-ink)] transition hover:border-[var(--ai)] hover:bg-[var(--ai-soft)] disabled:opacity-50">{followup}</button>
                                         ))}
                                       </div>
                                     </div>
@@ -651,7 +716,7 @@ export default function ExecutiveCopilot({
                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--ai-soft)] text-[var(--ai-ink)]"><BrainCircuit className="h-4 w-4"/></span>
                         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
                           <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-                            <span>Thinking through your question</span>
+                            <span>{sendingMode === "investigate" ? "Investigating workspace evidence" : "Thinking through your question"}</span>
                             <span className="flex gap-1">
                               {[0, 1, 2].map((dot) => <motion.i key={dot} className="h-1.5 w-1.5 rounded-full bg-[var(--ai)]" animate={{ opacity: [0.25, 1, 0.25], y: [0, -3, 0] }} transition={{ duration: 0.9, repeat: Infinity, delay: dot * 0.16 }}/>)}
                             </span>
@@ -680,8 +745,21 @@ export default function ExecutiveCopilot({
                         placeholder="Ask RivalMap about your competitive landscape…"
                         className="max-h-36 min-h-[54px] w-full resize-y bg-transparent px-3 py-2 text-[14px] leading-6 text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"
                       />
-                      <div className="flex items-center justify-between gap-3 px-2 pb-1">
-                        <p className="text-[10px] text-[var(--text-muted)]">Enter to send · Shift + Enter for a new line</p>
+                      <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-1">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            aria-pressed={chatMode === "investigate"}
+                            disabled={isSending}
+                            onClick={() => setChatMode((current) => current === "chat" ? "investigate" : "chat")}
+                            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[11px] font-semibold transition disabled:opacity-50 ${chatMode === "investigate" ? "border-[var(--ai)] bg-[var(--ai-soft)] text-[var(--ai-ink)]" : "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:border-[var(--ai)] hover:text-[var(--ai-ink)]"}`}
+                          >
+                            <Search className="h-3.5 w-3.5"/> Investigate
+                          </button>
+                          <p className="text-[10px] text-[var(--text-muted)]">
+                            {chatMode === "investigate" ? "Workspace search and source citations on" : "Chat · OpenAI answer, no workspace search"}
+                          </p>
+                        </div>
                         <button type="submit" disabled={!question.trim() || isSending} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--ai)] px-4 text-[12px] font-semibold text-[var(--action-primary-foreground)] transition hover:bg-[var(--ai-soft)] disabled:cursor-not-allowed disabled:opacity-35">
                           Send <Send className="h-3.5 w-3.5"/>
                         </button>
@@ -720,7 +798,7 @@ export default function ExecutiveCopilot({
                     </div>
                   ) : (
                     <div className="rounded-xl border border-dashed border-[var(--border)] p-4 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                      Sources will appear here after RivalMap retrieves supporting records.
+                      Use Investigate when you want RivalMap to search workspace records and attach sources to an answer.
                     </div>
                   )}
                 </div>

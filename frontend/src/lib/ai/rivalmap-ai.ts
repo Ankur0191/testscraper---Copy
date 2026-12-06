@@ -15,12 +15,22 @@ export type RivalMapCitation = {
   metadata: Record<string, unknown>;
 };
 
+export type RivalMapSuggestedAction = {
+  id: string;
+  label: string;
+  kind: "chat" | "investigate" | "navigate";
+  prompt?: string;
+  target?: string;
+};
+
 export type RivalMapChatResponse = {
   conversation_id: string;
   message_id: string;
   answer: string;
   answer_mode: "evidence" | "general" | "mixed";
+  mode: "chat" | "investigate";
   citations: RivalMapCitation[];
+  suggested_actions?: RivalMapSuggestedAction[];
   model?: string;
   intent?: string;
   retrieval?: { strategy: string; cache_hit: boolean };
@@ -53,7 +63,12 @@ export type RivalMapStoredMessage = {
     source: Partial<RivalMapCitation> & { citation?: string };
     score: number | null;
   }>;
-  retrieval_metadata?: { suggested_followups?: string[] };
+  retrieval_metadata?: {
+    mode?: "chat" | "investigate";
+    intent?: string;
+    suggested_followups?: string[];
+    suggested_actions?: RivalMapSuggestedAction[];
+  };
 };
 
 export type RivalMapConversationDetail = {
@@ -69,6 +84,7 @@ export type RivalMapConversationDetail = {
 
 type ChatRequest = {
   message: string;
+  mode?: "chat" | "investigate";
   conversation_id?: string | null;
   competitor_ids?: string[];
   pillar_slugs?: string[];
