@@ -700,8 +700,7 @@ def _answer_chat_impl(
         "mode": route["intent"],
         "suggested_actions": suggested_actions,
         "retrieval": {
-            "strategy": "conversation_memory" if route["intent"] == "conversation_followup"
-            else "evidence_cache" if cache_hit
+            "strategy": "evidence_cache" if cache_hit
             else "fresh_rag" if route["requires_rag"]
             else "no_rag",
             "cache_hit": cache_hit,
