@@ -486,7 +486,7 @@ export default function ExecutiveCopilot({
       mode: requestMode,
       screenContext: requestScreenContext || null,
       createdAt: new Date().toISOString(),
-    }, [competitorRows, refreshConversationList]);
+    };
     setMessages((current) => [...current, userMessage]);
 
     try {
@@ -534,7 +534,7 @@ export default function ExecutiveCopilot({
       setIsSending(false);
       window.setTimeout(() => composerRef.current?.focus(), 80);
     }
-  };
+  }, [competitorRows, refreshConversationList]);
 
   const submitQuestion = async (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault();
