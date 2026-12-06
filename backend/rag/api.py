@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
@@ -14,6 +15,8 @@ from rag.agent import RagAgentError, answer_chat
 from rag.db import RagConfigurationError, connect
 from rag.sources import PILLAR_SLUGS
 from supabase_client import get_supabase
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ai", tags=["RivalMap AI"])
 
@@ -129,7 +132,8 @@ def chat(body: ChatRequest, user: AuthenticatedUser = Depends(require_user)) -> 
     except (RagConfigurationError, RagAgentError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        # Do not leak SQL, prompts, tokens, or provider response bodies to callers.
+        # Keep details in server logs only; never expose SQL, prompts, tokens, or provider bodies.
+        logger.exception("Unexpected /ai/chat failure after workspace authorization")
         raise HTTPException(status_code=502, detail="RivalMap AI could not complete this request.") from exc
 
 
