@@ -181,6 +181,7 @@ def get_conversation(
             cursor.execute(
                 """
                 SELECT m.id, m.role, m.content, m.answer_mode, m.model, m.created_at,
+                       m.retrieval_metadata,
                        COALESCE(
                          jsonb_agg(
                            jsonb_build_object(

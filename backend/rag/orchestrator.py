@@ -7,7 +7,7 @@ from typing import Any
 _DIRECT_PATTERNS = (
     re.compile(r"^(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*$", re.I),
     re.compile(r"^(thanks|thank you|thx|got it|understood)[!. ]*$", re.I),
-    re.compile(r"^(who are you|what can you do|what is rivalmap|help)$", re.I),
+    re.compile(r"^(who are you|what can you do|what is rivalmap|help)[?.! ]*$", re.I),
     re.compile(r"^(which|what) (ai )?(model|llm)( is this| are you using)?[?!. ]*$", re.I),
     re.compile(r"^(what model powers this|tell me your model|identify your model)[?!. ]*$", re.I),
 )
@@ -16,8 +16,8 @@ _REUSE_PATTERNS = (
     re.compile(r"\b(s\d{1,2})\b", re.I),
     re.compile(r"\b(this source|that source|the second source|the first source|those sources|these records)\b", re.I),
     re.compile(r"\b(that finding|those findings|the previous answer|your last answer|what you just said|the above)\b", re.I),
-    re.compile(r"\b(elaborate|expand on that|explain that|why is that|what does that mean|break that down|summarize that)\b", re.I),
-    re.compile(r"^(and why|why|how so|can you elaborate|tell me more|go deeper|explain|expand)[?.! ]*$", re.I),
+    re.compile(r"\b(elaborate|expand on that|explain that|why is that|why does that matter|why does it matter|what does that mean|what does this imply|break that down|more on this|summarize that)\b", re.I),
+    re.compile(r"^(and why|why|how so|can you elaborate|tell me more|go deeper|go on|more|explain|expand)[?.! ]*$", re.I),
 )
 
 _FRESHNESS_TERMS = re.compile(

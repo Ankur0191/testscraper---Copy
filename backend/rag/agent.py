@@ -325,6 +325,7 @@ def _persist_answer(
     citations: list[dict[str, Any]],
     route: dict[str, Any],
     cache_hit: bool,
+    suggested_followups: list[str],
 ) -> str:
     with connect() as connection:
         with connection.transaction():
@@ -352,6 +353,7 @@ def _persist_answer(
                                     else "fresh_rag" if route["requires_rag"]
                                     else "no_rag"
                                 ),
+                                "suggested_followups": suggested_followups,
                             }
                         ),
                     ),
@@ -440,8 +442,25 @@ def _save_conversation_memory(
             )
 
 
+def _direct_answer(message: str, model: str) -> str | None:
+    text = " ".join(message.strip().lower().split())
+    if re.search(r"\b(which|what) (ai )?(model|llm)\b|\bwhat model powers this\b", text):
+        return f"RivalMap AI is currently configured to use **{model}**. I can also explain how it supports the intelligence workflow."
+    if re.fullmatch(r"(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*", text):
+        return "Hi. What would you like to investigate today?"
+    if re.fullmatch(r"(thanks|thank you|thx|got it|understood)[!. ]*", text):
+        return "You're welcome. What should we look at next?"
+    if re.fullmatch(r"(who are you|what can you do|what is rivalmap|help)", text):
+        return "I'm RivalMap AI, your competitive-intelligence copilot. I can investigate competitor activity, compare companies, analyse market signals and explain the evidence behind findings."
+    return None
+
+
 def _followups(message: str, citations: list[dict[str, Any]]) -> list[str]:
     text = message.lower()
+    if re.fullmatch(r"\\s*(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|thx|got it|understood)[!. ]*\\s*", text):
+        return []
+    if re.search(r"\\b(which|what) (ai )?(model|llm)\\b|\\bwhat model powers this\\b", text):
+        return []
     tables = {str(item.get("source_table") or "") for item in citations}
     if "hiring_jobs" in tables or re.search(r"\b(hiring|jobs|recruitment|employees)\b", text):
         return [
@@ -520,6 +539,15 @@ def _answer_chat_impl(
         organization_id, user_id, conversation_id
     )
     route = classify_request(message, conversation_id if history else None)
+    prior_competitors = set(context.get("active_competitor_ids") or [])
+    requested_competitors = set(competitor_ids or [])
+    if route["intent"] == "conversation_followup" and requested_competitors and requested_competitors != prior_competitors:
+        route = {
+            "intent": "fresh_research",
+            "requires_rag": True,
+            "reuse_evidence": False,
+            "reason": "The follow-up selects a different competitor set and needs new evidence.",
+        }
 
     now_words = re.search(
         r"\b(latest|newest|current|currently|today|yesterday|this week|this month|recent|updated|as of now)\b",
@@ -550,14 +578,12 @@ def _answer_chat_impl(
         organization_id, conversation_id, user_id, message, route, fingerprint, cache_hit
     )
 
-    client = OpenAI(api_key=api_key) if route["intent"] != "direct" or not re.search(
-        r"\b(model|who are you|what can you do)\b", message, re.I
-    ) else None
-
-    if re.search(r"\b(which|what) (ai )?(model|llm)\b|\bwhat model powers this\b", message, re.I):
-        answer = f"RivalMap AI is currently configured to use **{model}**. I can also help explain what it does in the intelligence workflow."
+    direct_answer = _direct_answer(message, model)
+    if direct_answer is not None:
+        answer = direct_answer
         usage = None
     else:
+        client = OpenAI(api_key=api_key)
         history_text = "\n".join(
             f"{item['role'].upper()}: {item['content'][:2500]}" for item in history[-10:]
         )
@@ -598,6 +624,7 @@ def _answer_chat_impl(
             f"Retrieved evidence:\n{evidence_text}\n\n"
             f"Recent conversation:\n{history_text or 'No earlier messages in this conversation.'}\n\n"
             f"Retrieval strategy used: {retrieval_strategy}.\n"
+            f"Latest user message: {message.strip()}\n\n"
             f"Respond to the latest user message. If no evidence is supplied, do not imply a RivalMap source supports the answer. "
             f"Use Markdown formatting that the user can read: headings and bullets only where useful, bold key terms, "
             f"short paragraphs and a natural, friendly professional tone. Cite supplied facts using [S#]."
@@ -619,10 +646,11 @@ def _answer_chat_impl(
     input_tokens = getattr(usage, "input_tokens", None) if usage else None
     output_tokens = getattr(usage, "output_tokens", None) if usage else None
 
+    followups = _followups(message, citations)
     stage_tracker[0] = "postgres_persist_assistant_answer_and_citations"
     assistant_message_id = _persist_answer(
         organization_id, conversation_id, user_id, answer, mode, model,
-        input_tokens, output_tokens, evidence_rows, citations, route, cache_hit,
+        input_tokens, output_tokens, evidence_rows, citations, route, cache_hit, followups,
     )
     stage_tracker[0] = "postgres_save_memory"
     _save_conversation_memory(
@@ -645,6 +673,6 @@ def _answer_chat_impl(
             else "no_rag",
             "cache_hit": cache_hit,
         },
-        "suggested_followups": _followups(message, citations),
+        "suggested_followups": followups,
         "usage": {"input_tokens": input_tokens, "output_tokens": output_tokens},
     }
