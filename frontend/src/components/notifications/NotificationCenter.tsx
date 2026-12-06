@@ -41,7 +41,7 @@ type ConnectionState = "connecting" | "live" | "offline";
 type SoundPreset = "chime" | "soft" | "pulse";
 type TrayFilter = "all" | "unread" | "reminders" | "dismissed";
 
-type CompetitorReference = { name: string; domain: string | null; slug: string; logoUrl: string | null };
+type CompetitorReference = { id: string; name: string; domain: string | null; slug: string; logoUrl: string | null };
 type PillarUnreadCounts = Record<"digital" | "industrial" | "operational", number>;
 
 type NotificationContextValue = {
@@ -373,7 +373,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       const competitorMap: Record<string, CompetitorReference> = {};
       if (!competitorsResult.error) {
         for (const competitor of competitorsResult.data ?? []) {
-          competitorMap[competitor.id] = { name: competitor.name, domain: competitor.domain, slug: competitor.slug, logoUrl: competitor.logo_url };
+          competitorMap[competitor.id] = { id: competitor.id, name: competitor.name, domain: competitor.domain, slug: competitor.slug, logoUrl: competitor.logo_url };
         }
       }
 
@@ -943,7 +943,7 @@ function FloatingNotificationBubble() {
         >
           <div className="flex items-start gap-2.5">
             {latestIncomingCompany ? (
-              <CompanyLogo name={latestIncomingCompany.name} domain={latestIncomingCompany.domain} logoUrl={latestIncomingCompany.logoUrl} size={32} compact />
+              <CompanyLogo name={latestIncomingCompany.name} companyId={latestIncomingCompany.id} domain={latestIncomingCompany.domain} logoUrl={latestIncomingCompany.logoUrl} size={32} compact />
             ) : (
               <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><PillarIcon pillar={latestIncoming.pillar} /></div>
             )}
@@ -1156,7 +1156,7 @@ function FloatingNotificationBubble() {
                 <div className="flex items-start gap-2.5">
                   {(() => {
                     const company = competitorsById[notification.competitor_id];
-                    return company ? <CompanyLogo name={company.name} domain={company.domain} logoUrl={company.logoUrl} size={32} compact /> : (
+                    return company ? <CompanyLogo name={company.name} companyId={company.id} domain={company.domain} logoUrl={company.logoUrl} size={32} compact /> : (
                       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-500"><PillarIcon pillar={notification.pillar} /></span>
                     );
                   })()}
