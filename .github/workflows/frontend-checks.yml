@@ -50,6 +50,9 @@ jobs:
         run: >-
           npx eslint
           src/components/intel/ExecutiveCopilot.tsx
+          src/components/intel/CommandCentreDashboard.tsx
+          src/components/layout/AppShell.tsx
+          src/components/notifications/NotificationCenter.tsx
           src/lib/ai/rivalmap-ai.ts
       - name: Production build
         run: npm run build
