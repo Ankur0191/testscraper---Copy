@@ -441,6 +441,7 @@ export default function LeapStrategyPanel({
                       <span className="inline-flex items-center gap-1.5" title={row.primary ? `${row.name} · Primary company` : row.name}>
                         <CompanyLogo
                           name={row.name}
+                          companyId={row.id}
                           domain={row.domain}
                           logoUrl={row.logo_url}
                           size={28}
@@ -634,6 +635,7 @@ export default function LeapStrategyPanel({
                       return (
                         <CompanyLogo
                           name={row.company_name}
+                          companyId={company?.id}
                           domain={company?.domain}
                           logoUrl={company?.logo_url}
                           size={23}
