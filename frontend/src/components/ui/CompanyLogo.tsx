@@ -12,7 +12,7 @@
  */
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 
 function getInitials(name: string): string {
@@ -63,14 +63,28 @@ function isSupabaseStoredLogo(value?: string | null): boolean {
   }
 }
 
-function buildStoredLogoUrl(domain: string, name: string): string {
-  const params = new URLSearchParams({ domain: domain.trim().toLowerCase(), name: name.trim() });
-  return `/api/company-logo/stored?${params.toString()}`;
+function normalizeDomain(value?: string | null): string | null {
+  if (!value?.trim()) return null;
+  try {
+    const raw = value.trim();
+    const parsed = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    return host.includes(".") ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildStoredLogoUrl(domain: string | null, name: string, companyId?: string | null): string {
+  const params = new URLSearchParams({ name: name.trim() });
+  if (domain) params.set("domain", domain);
+  if (companyId) params.set("id", companyId);
+  return "/api/company-logo/stored?" + params.toString();
 }
 
 function buildStoredNameUrl(name: string): string {
   const params = new URLSearchParams({ name: name.trim() });
-  return `/api/company-logo/stored?${params.toString()}`;
+  return "/api/company-logo/stored?" + params.toString();
 }
 
 function buildCachedLogoUrl(domain: string, name: string): string {
@@ -85,6 +99,7 @@ function buildCachedNameUrl(name: string): string {
 
 export type CompanyLogoProps = {
   name: string;
+  companyId?: string | null;
   domain?: string | null;
   logoUrl?: string | null;
   size?: number;
@@ -94,6 +109,7 @@ export type CompanyLogoProps = {
 
 function CompanyLogo({
   name,
+  companyId,
   domain,
   logoUrl,
   size = 40,
@@ -104,27 +120,25 @@ function CompanyLogo({
     const result: string[] = [];
     const storedLogoDevDomain = logoDevDomainFromUrl(logoUrl);
     const logoIsSupabaseStorage = isSupabaseStoredLogo(logoUrl);
+    const cleanDomain = normalizeDomain(domain);
 
-    // Uploaded/custom logo overrides stay first. Supabase-hosted company logos
-    // are served through our authenticated same-origin route so every page uses
-    // the exact PNG already downloaded into Storage.
+    // User-supplied image overrides remain first. Logo.dev and Supabase URLs
+    // are resolved through our own routes so repeated company views share one
+    // canonical source and one fallback sequence.
     if (logoUrl && !storedLogoDevDomain && !logoIsSupabaseStorage) {
       const isHttp = /^https?:\/\//i.test(logoUrl);
       const isSameOriginAsset = logoUrl.startsWith("/");
       if (isHttp || isSameOriginAsset) result.push(logoUrl);
     }
 
-    // Supabase's company-logos bucket is public. Try the exact asset URL
-    // saved on the competitor row first, avoiding an unnecessary authenticated
-    // proxy request and tenant lookup for an already-downloaded PNG.
-    if (logoIsSupabaseStorage && logoUrl) result.push(logoUrl);
-
-    const cleanDomain = domain?.trim().toLowerCase();
-    if (cleanDomain) result.push(buildStoredLogoUrl(cleanDomain, name));
+    // Prefer the exact tenant-owned competitor row. This prevents a domain
+    // alias, URL-form domain, or duplicate company name from selecting a
+    // different/missing stored image in another component.
+    if (companyId || cleanDomain) result.push(buildStoredLogoUrl(cleanDomain, name, companyId));
     else if (name.trim()) result.push(buildStoredNameUrl(name));
 
-    // If the public URL is stale or unavailable, fall back to the authenticated
-    // same-origin storage route and then the live Logo.dev lookup.
+    // Keep the public storage URL as a secondary fallback for legacy rows.
+    if (logoIsSupabaseStorage && logoUrl) result.push(logoUrl);
 
     const domains = [storedLogoDevDomain, cleanDomain]
       .filter((value): value is string => !!value);
@@ -132,23 +146,30 @@ function CompanyLogo({
 
     if (name.trim()) result.push(buildCachedNameUrl(name));
     return [...new Set(result)];
-  }, [domain, logoUrl, name]);
+  }, [companyId, domain, logoUrl, name]);
 
   const sourceKey = sources.join("|");
-  const [sourceIndex, setSourceIndex] = useState(0);
-  const [imgLoaded, setImgLoaded] = useState(false);
-
-  useEffect(() => {
-    setSourceIndex(0);
-    setImgLoaded(false);
-  }, [sourceKey]);
+  const [imageState, setImageState] = useState({ sourceKey: "", sourceIndex: 0, loaded: false });
+  // Derive initial state from the current source key. This avoids rendering a
+  // new company with the previous company's failed source index for one frame.
+  const sourceIndex = imageState.sourceKey === sourceKey ? imageState.sourceIndex : 0;
+  const imgLoaded = imageState.sourceKey === sourceKey && imageState.loaded;
 
   const activeSrc = sources[sourceIndex] ?? "";
   const handleError = useCallback(() => {
-    setImgLoaded(false);
-    setSourceIndex((current) => Math.min(current + 1, sources.length));
-  }, [sources.length]);
-  const handleLoad = useCallback(() => setImgLoaded(true), []);
+    setImageState((current) => ({
+      sourceKey,
+      sourceIndex: Math.min((current.sourceKey === sourceKey ? current.sourceIndex : 0) + 1, sources.length),
+      loaded: false,
+    }));
+  }, [sourceKey, sources.length]);
+  const handleLoad = useCallback(() => {
+    setImageState((current) => ({
+      sourceKey,
+      sourceIndex: current.sourceKey === sourceKey ? current.sourceIndex : sourceIndex,
+      loaded: true,
+    }));
+  }, [sourceKey, sourceIndex]);
 
   const initials = getInitials(name);
   const color = getColorForName(name);
