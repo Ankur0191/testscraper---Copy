@@ -37,6 +37,7 @@ export default function CompetitorDetailHeader({ competitor, intelligence, onRef
         <div className="flex items-start gap-4 flex-1 min-w-0">
           <CompanyLogo
             name={competitor.name}
+            companyId={competitor.id}
             domain={competitor.domain}
             logoUrl={competitor.logo_url}
             size={64}
