@@ -217,7 +217,7 @@ function Distribution({ records, keyName, accent, title }: { records: PillarReco
 function CompanyProfile({ company }: { company: PillarCompetitor }) {
   return <div className="grid gap-3 lg:grid-cols-2">
     <section className="rounded-2xl border border-slate-200 bg-white p-5">
-      <div className="flex items-center gap-3"><CompanyLogo name={company.name} domain={company.domain} logoUrl={company.logoUrl} size={50}/><div><h3 className="text-[14px] font-extrabold text-slate-900">{company.name}</h3><p className="text-[12px] text-slate-500">{company.domain || "Domain not supplied"}</p></div></div>
+      <div className="flex items-center gap-3"><CompanyLogo name={company.name} companyId={company.id} domain={company.domain} logoUrl={company.logoUrl} size={50}/><div><h3 className="text-[14px] font-extrabold text-slate-900">{company.name}</h3><p className="text-[12px] text-slate-500">{company.domain || "Domain not supplied"}</p></div></div>
       <p className="mt-4 text-[14px] leading-[1.75] text-slate-600">{company.description || "A structured company description has not yet been populated in the TIC competitor registry."}</p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Revenue context</p><p className="mt-1 text-[15px] font-extrabold text-slate-800">{company.revenue || "Not supplied"}</p></div>
@@ -597,7 +597,7 @@ export default function PillarCompanyWorkspace({ pillar, initialData }: Props) {
               const active=item.id===selectedCompanyId;
               const count=companyCounts.get(item.slug)||0;
               return <button type="button" key={item.id} onClick={()=>{setSelectedCompanyId(item.id);setActiveTab("overview");setRecordSearch("");setCategory("all");}} className={"flex w-full items-center gap-2.5 px-3 py-3 text-left transition "+(active?"bg-blue-50/90":"bg-white hover:bg-slate-50")}>
-                <CompanyLogo name={item.name} domain={item.domain} logoUrl={item.logoUrl} size={36}/>
+                <CompanyLogo name={item.name} companyId={item.id} domain={item.domain} logoUrl={item.logoUrl} size={36}/>
                 <span className="min-w-0 flex-1"><span className="flex items-center gap-1"><span className="truncate text-[14px] font-extrabold text-slate-900">{item.name}</span>{item.isPrimary&&<span className="rounded bg-amber-50 px-1 py-0.5 text-[10px] font-black text-amber-700">Primary</span>}</span><span className="mt-1 block text-[11px] text-slate-500">{count.toLocaleString()} linked records</span><span className={"mt-1 inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-bold "+(count?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{count?"Data connected":"Coverage gap"}</span></span><ChevronRight className={"h-4 w-4 shrink-0 "+(active?"text-blue-700":"text-slate-300")}/>
               </button>;
             })}
@@ -608,7 +608,7 @@ export default function PillarCompanyWorkspace({ pillar, initialData }: Props) {
 
         <main className="min-w-0 space-y-3">
           {company&&<section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,.035)] sm:px-5">
-            <div className="flex min-w-0 items-center gap-3"><CompanyLogo name={company.name} domain={company.domain} logoUrl={company.logoUrl} size={48}/><div className="min-w-0"><h2 className="truncate text-[18px] font-black tracking-tight text-slate-950">{company.name}</h2><p className="mt-1 text-[12px] text-slate-500">Testing · Inspection · Certification · {company.domain||"Domain unavailable"}</p></div></div>
+            <div className="flex min-w-0 items-center gap-3"><CompanyLogo name={company.name} companyId={company.id} domain={company.domain} logoUrl={company.logoUrl} size={48}/><div className="min-w-0"><h2 className="truncate text-[18px] font-black tracking-tight text-slate-950">{company.name}</h2><p className="mt-1 text-[12px] text-slate-500">Testing · Inspection · Certification · {company.domain||"Domain unavailable"}</p></div></div>
             <div className="flex flex-wrap items-center gap-2">{company.website&&safeUrl(company.website)&&<a href={safeUrl(company.website)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-[12px] font-bold text-slate-600">Official website <ExternalLink className="h-3 w-3"/></a>}<Link href={"/competitors/"+encodeURIComponent(company.slug)+"?section="+pillar.section} className="inline-flex items-center gap-1 rounded-xl bg-slate-950 px-3 py-2 text-[12px] font-extrabold text-white hover:bg-blue-800">View company profile <ArrowUpRight className="h-3 w-3"/></Link></div>
           </section>}
 
