@@ -243,6 +243,7 @@ export default function LeapStrategyPage() {
             <div className="flex min-w-0 items-center gap-3">
               <CompanyLogo
                 name={primaryCompany.name}
+                companyId={primaryCompany.id}
                 domain={primaryCompany.domain}
                 logoUrl={primaryCompany.logo_url}
                 size={48}
