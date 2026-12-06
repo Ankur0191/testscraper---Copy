@@ -40,6 +40,7 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
     let cancelled = false;
     const syncLogos = async () => {
       let offset = 0;
+      let totalFailures = 0;
       for (let batch = 0; batch < 50 && !cancelled; batch += 1) {
         try {
           const response = await fetch("/api/company-logo/sync", {
@@ -49,8 +50,9 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
           });
           if (!response.ok) break;
           const result = await response.json() as { nextOffset?: number; done?: boolean; failures?: number };
+          totalFailures += Number(result.failures ?? 0);
           if (result.done) {
-            const retryMs = Number(result.failures ?? 0) > 0 ? 6 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+            const retryMs = totalFailures > 0 ? 6 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
             try { window.localStorage.setItem(storageKey, Date.now() + ":" + retryMs); } catch { /* Optional browser storage. */ }
             break;
           }
