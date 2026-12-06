@@ -819,11 +819,11 @@ function clampPosition(position: BubblePosition, viewport: { width: number; heig
 function getVisibleScreenContext() {
   const main = document.querySelector("main") || document.body;
   const headings = Array.from(main.querySelectorAll("h1, h2, h3"))
-    .map((node) => (node.textContent || "").replace(/\\s+/g, " ").trim())
+    .map((node) => (node.textContent || "").replace(/\s+/g, " ").trim().slice(0, 150))
     .filter(Boolean)
     .slice(0, 8);
   const selectedText = window.getSelection()?.toString().trim().slice(0, 2000) || "";
-  const visibleText = (main.innerText || "").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, 7000);
+  const visibleText = (main.innerText || "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 7000);
   return {
     url: window.location.href.slice(0, 2048),
     pathname: window.location.pathname.slice(0, 512),
