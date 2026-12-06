@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import type { ServerUser } from "@/lib/auth/types";
@@ -10,6 +11,7 @@ import NavigationDiagnostics from "./NavigationDiagnostics";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import { FinancialCurrencyProvider } from "@/lib/financial-currency/FinancialCurrencyContext";
 import GlobalFinancialCurrencyBar from "@/components/financials/GlobalFinancialCurrencyBar";
+import ExecutiveCopilot from "@/components/intel/ExecutiveCopilot";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -17,6 +19,7 @@ interface AppShellProps {
 }
 
 export default function AppShell({ children, serverUser }: AppShellProps) {
+  const router = useRouter();
   // Start collapsed on all screen sizes. Users can expand it with the
   // topbar toggle; do not auto-open it after hydration on desktop.
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
@@ -86,6 +89,17 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
           </main>
         </div>
       </div>
+      <ExecutiveCopilot
+        hideLauncher
+        userName={serverUser?.member?.profile.fullName ?? serverUser?.email ?? null}
+        intelligence={[]}
+        recentSignals={[]}
+        themeCounts={[]}
+        competitorRows={[]}
+        geographyCounts={[]}
+        onSelectCompetitor={() => router.push("/competitors")}
+        onOpenExplorer={() => router.push("/")}
+      />
     </NotificationProvider>
     </FinancialCurrencyProvider>
   );
