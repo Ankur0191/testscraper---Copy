@@ -43,6 +43,7 @@ function PrimaryRow({ competitor, signal }: CompetitorWithSignal) {
         <div className="flex items-center gap-3 flex-1 min-w-[200px]">
           <CompanyLogo
             name={competitor.name}
+            companyId={competitor.id}
             domain={competitor.domain}
             logoUrl={competitor.logo_url}
             size={40}
