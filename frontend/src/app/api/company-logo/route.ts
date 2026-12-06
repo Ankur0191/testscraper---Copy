@@ -106,7 +106,7 @@ export async function GET(request: NextRequest) {
   const rawDomain = (request.nextUrl.searchParams.get("domain") ?? "").trim().toLowerCase();
   let domain = rawDomain;
   try {
-    if (rawDomain) domain = new URL(/^https?:\\/\\//i.test(rawDomain) ? rawDomain : "https://" + rawDomain).hostname.toLowerCase().replace(/^www\\./, "");
+    if (rawDomain) domain = new URL(/^https?:\/\//i.test(rawDomain) ? rawDomain : "https://" + rawDomain).hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     domain = "";
   }
