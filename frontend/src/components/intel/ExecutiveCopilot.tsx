@@ -50,6 +50,7 @@ type ChatMessage = {
 };
 
 type Props = {
+  userName: string | null;
   intelligence: IntelligenceSignal[];
   recentSignals: IntelligenceSignal[];
   themeCounts: [string, number][];
@@ -64,6 +65,13 @@ const STARTER_PROMPTS = [
   "Compare hiring activity across competitors",
   "Which risks deserve executive attention?",
 ];
+
+function getGreetingPeriod(): "morning" | "afternoon" | "evening" {
+  const hour = new Date().getHours();
+  if (hour < 12) return "morning";
+  if (hour < 17) return "afternoon";
+  return "evening";
+}
 
 function formatRelativeDate(value?: string | null): string {
   if (!value) return "No messages yet";
@@ -109,19 +117,19 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   return text.split(tokenPattern).filter(Boolean).map((part, index) => {
     const key = keyPrefix + "-" + index;
     if (part.startsWith("**") && part.endsWith("**")) {
-      return <strong key={key} className="font-semibold text-white">{part.slice(2, -2)}</strong>;
+      return <strong key={key} className="font-semibold text-[var(--text-primary)]">{part.slice(2, -2)}</strong>;
     }
     if (part.startsWith("*") && part.endsWith("*")) {
-      return <em key={key} className="italic text-slate-200">{part.slice(1, -1)}</em>;
+      return <em key={key} className="italic text-[var(--text-primary)]">{part.slice(1, -1)}</em>;
     }
     if (part.startsWith("`") && part.endsWith("`")) {
-      return <code key={key} className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.92em] text-cyan-100">{part.slice(1, -1)}</code>;
+      return <code key={key} className="rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[0.92em] text-[var(--accent-secondary)]">{part.slice(1, -1)}</code>;
     }
     if (/^\[S\d+\]$/.test(part)) {
-      return <span key={key} className="mx-0.5 inline-flex items-center rounded-md border border-violet-300/25 bg-violet-300/10 px-1.5 py-0.5 align-baseline text-[11px] font-semibold text-violet-200">{part}</span>;
+      return <span key={key} className="mx-0.5 inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--ai-soft)] px-1.5 py-0.5 align-baseline text-[11px] font-semibold text-[var(--ai-ink)]">{part}</span>;
     }
     if (/^https?:\/\//.test(part)) {
-      return <a key={key} href={part} target="_blank" rel="noopener noreferrer" className="break-all text-cyan-200 underline decoration-cyan-200/40 underline-offset-2 hover:text-cyan-100">{part}</a>;
+      return <a key={key} href={part} target="_blank" rel="noopener noreferrer" className="break-all text-[var(--accent-secondary)] underline decoration-cyan-200/40 underline-offset-2 hover:text-[var(--accent-secondary)]">{part}</a>;
     }
     return part;
   });
@@ -137,7 +145,7 @@ function MarkdownAnswer({ content }: { content: string }) {
     if (!paragraph.length) return;
     const value = paragraph.join(" ").trim();
     if (value) {
-      blocks.push(<p key={"p-" + index++} className="mb-4 last:mb-0 leading-[1.8] text-[15px] text-slate-200 sm:text-[16px]">{renderInline(value, "p" + index)}</p>);
+      blocks.push(<p key={"p-" + index++} className="mb-4 last:mb-0 leading-[1.8] text-[15px] text-[var(--text-primary)] sm:text-[16px]">{renderInline(value, "p" + index)}</p>);
     }
     paragraph = [];
   };
@@ -154,17 +162,17 @@ function MarkdownAnswer({ content }: { content: string }) {
       flushParagraph();
       const level = heading[1].length;
       const className = level === 1
-        ? "mb-3 mt-6 text-[22px] font-semibold tracking-tight text-white first:mt-0"
+        ? "mb-3 mt-6 text-[22px] font-semibold tracking-tight text-[var(--text-primary)] first:mt-0"
         : level === 2
-          ? "mb-2.5 mt-6 text-[19px] font-semibold tracking-tight text-white first:mt-0"
-          : "mb-2 mt-5 text-[16px] font-semibold text-slate-100 first:mt-0";
+          ? "mb-2.5 mt-6 text-[19px] font-semibold tracking-tight text-[var(--text-primary)] first:mt-0"
+          : "mb-2 mt-5 text-[16px] font-semibold text-[var(--text-primary)] first:mt-0";
       blocks.push(<h3 key={"h-" + index} className={className}>{renderInline(heading[2], "h" + index)}</h3>);
       index += 1;
       continue;
     }
     if (/^([-*_])\1\1+$/.test(line)) {
       flushParagraph();
-      blocks.push(<hr key={"hr-" + index} className="my-5 border-white/10"/>);
+      blocks.push(<hr key={"hr-" + index} className="my-5 border-[var(--border)]"/>);
       index += 1;
       continue;
     }
@@ -183,7 +191,7 @@ function MarkdownAnswer({ content }: { content: string }) {
       }
       const List = orderedList ? "ol" : "ul";
       blocks.push(
-        <List key={"list-" + index} className={`mb-4 space-y-2.5 pl-6 text-[15px] leading-[1.75] text-slate-200 marker:text-violet-300 sm:text-[16px] ${orderedList ? "list-decimal" : "list-disc"}`}>
+        <List key={"list-" + index} className={`mb-4 space-y-2.5 pl-6 text-[15px] leading-[1.75] text-[var(--text-primary)] marker:text-[var(--ai)] sm:text-[16px] ${orderedList ? "list-decimal" : "list-disc"}`}>
           {items.map((item, itemIndex) => <li key={itemIndex} className="pl-1">{renderInline(item, "l" + index + "-" + itemIndex)}</li>)}
         </List>,
       );
@@ -204,28 +212,28 @@ function EvidenceCard({
   onOpen: (citation: RivalMapCitation) => void;
 }) {
   return (
-    <div className="group rounded-xl border border-white/10 bg-white/[0.035] p-3.5 transition hover:border-violet-300/35 hover:bg-white/[0.06]">
+    <div className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition hover:border-[var(--ai)] hover:bg-[var(--surface-subtle)]">
       <div className="flex items-start gap-3">
-        <span className="flex h-8 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-300/10 text-xs font-semibold text-violet-200">{citation.citation}</span>
+        <span className="flex h-8 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--ai-soft)] text-xs font-semibold text-[var(--ai-ink)]">{citation.citation}</span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--text-secondary)]">
             <span>{citation.source_name || citation.source_table || "RivalMap source"}</span>
             <span aria-hidden="true">·</span>
             <span>{formatRelativeDate(citation.published_at)}</span>
           </div>
-          <p className="mt-1.5 text-[13px] font-medium leading-5 text-slate-100">{citation.title || "Untitled source"}</p>
-          {citation.excerpt && <p className="mt-2 line-clamp-3 text-[12px] leading-[1.65] text-slate-400">{citation.excerpt}</p>}
+          <p className="mt-1.5 text-[13px] font-medium leading-5 text-[var(--text-primary)]">{citation.title || "Untitled source"}</p>
+          {citation.excerpt && <p className="mt-2 line-clamp-3 text-[12px] leading-[1.65] text-[var(--text-secondary)]">{citation.excerpt}</p>}
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             {(citation.pillar_slugs || []).slice(0, 2).map((pillar) => (
-              <span key={pillar} className="rounded-md bg-white/[0.05] px-2 py-1 text-[10px] text-slate-400">{pillar.replaceAll("-", " ")}</span>
+              <span key={pillar} className="rounded-md bg-[var(--surface-subtle)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">{pillar.replaceAll("-", " ")}</span>
             ))}
             {citation.url && (
-              <a href={citation.url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-violet-200 hover:text-white">
+              <a href={citation.url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ai-ink)] hover:text-[var(--text-primary)]">
                 Source <ExternalLink className="h-3 w-3"/>
               </a>
             )}
           </div>
-          <button type="button" onClick={() => onOpen(citation)} className="mt-2 text-[11px] font-medium text-cyan-200/80 opacity-80 transition hover:text-cyan-100">
+          <button type="button" onClick={() => onOpen(citation)} className="mt-2 text-[11px] font-medium text-[var(--accent-secondary)] opacity-80 transition hover:text-[var(--accent-secondary)]">
             Open in Intelligence Explorer
           </button>
         </div>
@@ -235,6 +243,7 @@ function EvidenceCard({
 }
 
 export default function ExecutiveCopilot({
+  userName,
   intelligence,
   recentSignals,
   themeCounts,
@@ -448,21 +457,21 @@ export default function ExecutiveCopilot({
         aria-haspopup="dialog"
         aria-label="Open RivalMap AI in full screen"
       >
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-70" style={{ backgroundImage: "radial-gradient(ellipse at 92% 0%, rgba(124,96,255,.16), transparent 34%), radial-gradient(ellipse at 0% 100%, rgba(18,164,179,.10), transparent 36%)" }}/>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-70" style={{ backgroundImage: "radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--ai) 13%, transparent), transparent 34%), radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--accent-secondary) 9%, transparent), transparent 36%)" }}/>
         <div className="relative flex min-w-0 items-center gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-violet-300/30 bg-violet-300/10 text-violet-300">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--ai)] bg-[var(--ai-soft)] text-[var(--ai)]">
             <BrainCircuit className="h-6 w-6"/>
           </span>
           <span className="min-w-0">
             <span className="flex flex-wrap items-center gap-2">
               <span className="text-[16px] font-semibold tracking-tight text-[var(--text-primary)]">RivalMap AI</span>
-              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-600">Executive Copilot</span>
+              <span className="rounded-full border border-[var(--border)] bg-[var(--status-positive-soft)] px-2.5 py-1 text-[10px] font-medium text-[var(--status-positive)]">Executive Copilot</span>
             </span>
             <span className="mt-1.5 block text-[13px] text-[var(--text-secondary)]">Continue an investigation or ask a new question.</span>
             <span className="mt-2 block text-[11px] text-[var(--text-muted)]">{competitorRows.length} competitors · {intelligence.length.toLocaleString()} records in view · Click to open full screen</span>
           </span>
         </div>
-        <span className="relative flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-[12px] font-semibold text-white transition group-hover:brightness-110">
+        <span className="relative flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-[12px] font-semibold text-[var(--action-primary-foreground)] transition group-hover:brightness-110">
           Open Copilot <ArrowUpRight className="h-4 w-4"/>
         </span>
       </motion.button>
@@ -474,72 +483,74 @@ export default function ExecutiveCopilot({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[4000] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0b1220] text-slate-100"
+            className="fixed inset-0 z-[4000] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[var(--background)] text-[var(--text-primary)]"
             role="presentation"
           >
-            <header className="relative z-20 flex h-[68px] shrink-0 items-center justify-between border-b border-white/10 bg-[#101a2a] px-4 sm:px-6">
+            <header className="relative z-20 flex h-[68px] shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-300/25 bg-violet-300/10 text-violet-200">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--ai-soft)] text-[var(--ai-ink)]">
                   <BrainCircuit className="h-5 w-5"/>
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-[16px] font-semibold tracking-tight text-white">RivalMap AI</h2>
-                    <span className="hidden rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-0.5 text-[10px] font-medium text-emerald-200 sm:inline-flex">Executive Copilot</span>
+                    <h2 className="text-[17px] font-bold tracking-tight text-[var(--text-primary)] sm:text-[18px]">
+                      Good {getGreetingPeriod()}, {userName?.trim() || "there"}
+                    </h2>
+                    <span className="hidden rounded-full border border-[var(--border)] bg-[var(--ai-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ai-ink)] sm:inline-flex">Executive Copilot</span>
                   </div>
-                  <p className="truncate text-[11px] text-slate-400">{contextSummary}</p>
+                  <p className="truncate text-[11px] text-[var(--text-secondary)]">RivalMap AI · {contextSummary}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="hidden text-[11px] text-slate-500 lg:inline">{recentSignals.length.toLocaleString()} recent records · {themeCounts.length} categories · {geographyCounts.length} markets</span>
-                <button type="button" onClick={() => setIsOpen(false)} aria-label="Close Copilot" className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-300 transition hover:bg-white/10 hover:text-white">
+                <span className="hidden text-[11px] text-[var(--text-muted)] lg:inline">{recentSignals.length.toLocaleString()} recent records · {themeCounts.length} categories · {geographyCounts.length} markets</span>
+                <button type="button" onClick={() => setIsOpen(false)} aria-label="Close Copilot" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
                   <X className="h-4 w-4"/>
                 </button>
               </div>
             </header>
 
             <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]">
-              <aside className="hidden min-h-0 flex-col border-r border-white/10 bg-[#0e1726] lg:flex">
+              <aside className="hidden min-h-0 flex-col border-r border-[var(--border)] bg-[var(--surface-muted)] lg:flex">
                 <div className="p-4">
-                  <button type="button" onClick={startNewConversation} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-violet-300 px-3 text-[12px] font-semibold text-[#17122d] transition hover:bg-violet-200">
+                  <button type="button" onClick={startNewConversation} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--ai)] px-3 text-[12px] font-semibold text-[var(--action-primary-foreground)] transition hover:bg-[var(--ai-soft)]">
                     <SquarePen className="h-4 w-4"/> New conversation
                   </button>
-                  <label className="mt-4 flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.035] px-3 text-slate-400">
+                  <label className="mt-4 flex h-10 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-[var(--text-secondary)]">
                     <Search className="h-3.5 w-3.5 shrink-0"/>
-                    <input value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="Search conversations" className="min-w-0 flex-1 bg-transparent text-[11px] text-white outline-none placeholder:text-slate-500"/>
+                    <input value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="Search conversations" className="min-w-0 flex-1 bg-transparent text-[11px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"/>
                   </label>
                 </div>
-                <div className="flex items-center gap-2 px-4 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                <div className="flex items-center gap-2 px-4 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
                   <History className="h-3.5 w-3.5"/> Recent conversations
                 </div>
                 <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-4">
                   {filteredConversations.map((conversation) => {
                     const active = conversation.id === activeConversationId;
                     return (
-                      <button key={conversation.id} type="button" onClick={() => void openConversation(conversation.id)} className={`w-full rounded-lg px-3 py-3 text-left transition ${active ? "bg-violet-300/10 text-white" : "text-slate-300 hover:bg-white/[0.045] hover:text-white"}`}>
+                      <button key={conversation.id} type="button" onClick={() => void openConversation(conversation.id)} className={`w-full rounded-lg px-3 py-3 text-left transition ${active ? "bg-[var(--ai-soft)] text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"}`}>
                         <span className="block truncate text-[12px] font-medium">{conversation.title || "New conversation"}</span>
-                        <span className="mt-1 block text-[10px] text-slate-500">{formatRelativeDate(conversation.last_message_at || conversation.updated_at)}</span>
+                        <span className="mt-1 block text-[10px] text-[var(--text-muted)]">{formatRelativeDate(conversation.last_message_at || conversation.updated_at)}</span>
                       </button>
                     );
                   })}
                   {!filteredConversations.length && !isLoadingHistory && (
-                    <p className="px-3 py-5 text-[11px] leading-relaxed text-slate-500">{historySearch ? "No conversations match that search." : "Your conversations will appear here."}</p>
+                    <p className="px-3 py-5 text-[11px] leading-relaxed text-[var(--text-muted)]">{historySearch ? "No conversations match that search." : "Your conversations will appear here."}</p>
                   )}
                 </div>
-                <div className="border-t border-white/10 p-4 text-[10px] leading-relaxed text-slate-500">
+                <div className="border-t border-[var(--border)] p-4 text-[10px] leading-relaxed text-[var(--text-muted)]">
                   Conversations and saved context are private to your account within this workspace.
                 </div>
               </aside>
 
-              <main className="flex min-h-0 min-w-0 flex-col bg-[#111c2d]">
-                <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-white/[0.07] px-4 sm:px-7">
+              <main className="flex min-h-0 min-w-0 flex-col bg-[var(--background)]">
+                <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-[var(--border)] px-4 sm:px-7">
                   <div className="min-w-0">
-                    <p className="truncate text-[12px] font-medium text-slate-200">
+                    <p className="truncate text-[12px] font-medium text-[var(--text-primary)]">
                       {conversations.find((item) => item.id === activeConversationId)?.title || "New conversation"}
                     </p>
-                    <p className="text-[10px] text-slate-500">Conversation memory is on</p>
+                    <p className="text-[10px] text-[var(--text-muted)]">Conversation memory is on</p>
                   </div>
-                  <button type="button" onClick={startNewConversation} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-[11px] text-slate-300 transition hover:bg-white/[0.05] hover:text-white lg:hidden">
+                  <button type="button" onClick={startNewConversation} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-2 text-[11px] text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] lg:hidden">
                     <CirclePlus className="h-3.5 w-3.5"/> New
                   </button>
                 </div>
@@ -547,25 +558,25 @@ export default function ExecutiveCopilot({
                 <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-7 sm:px-7 lg:px-10">
                   <div className="mx-auto w-full max-w-[900px]">
                     {isLoadingHistory && (
-                      <div className="flex items-center gap-3 py-8 text-[13px] text-slate-400">
-                        <LoaderCircle className="h-4 w-4 animate-spin text-violet-300"/> Restoring your conversation…
+                      <div className="flex items-center gap-3 py-8 text-[13px] text-[var(--text-secondary)]">
+                        <LoaderCircle className="h-4 w-4 animate-spin text-[var(--ai)]"/> Restoring your conversation…
                       </div>
                     )}
                     {historyError && (
-                      <div className="mb-5 rounded-xl border border-rose-300/20 bg-rose-300/[0.06] px-4 py-3 text-[12px] text-rose-200">{historyError}</div>
+                      <div className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--status-critical-soft)] px-4 py-3 text-[12px] text-[var(--status-critical)]">{historyError}</div>
                     )}
                     {!messages.length && !isLoadingHistory && (
                       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-[720px] py-8 sm:py-16">
-                        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-300/25 bg-violet-300/10 text-violet-200">
+                        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--ai-soft)] text-[var(--ai-ink)]">
                           <Sparkles className="h-6 w-6"/>
                         </div>
-                        <h3 className="text-[27px] font-semibold tracking-tight text-white sm:text-[34px]">What are we investigating?</h3>
-                        <p className="mt-3 max-w-[620px] text-[14px] leading-7 text-slate-400">Ask about competitors, markets, financial performance, hiring, technology or emerging risks. RivalMap will keep the thread and show the evidence behind its answers.</p>
+                        <h3 className="text-[27px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-[34px]">What are we investigating?</h3>
+                        <p className="mt-3 max-w-[620px] text-[14px] leading-7 text-[var(--text-secondary)]">Ask about competitors, markets, financial performance, hiring, technology or emerging risks. RivalMap will keep the thread and show the evidence behind its answers.</p>
                         <div className="mt-8 grid gap-3 sm:grid-cols-3">
                           {STARTER_PROMPTS.map((prompt) => (
-                            <button key={prompt} type="button" onClick={() => { setQuestion(prompt); composerRef.current?.focus(); }} className="rounded-xl border border-white/10 bg-white/[0.035] p-4 text-left text-[12px] leading-5 text-slate-300 transition hover:border-violet-300/30 hover:bg-white/[0.06] hover:text-white">
+                            <button key={prompt} type="button" onClick={() => { setQuestion(prompt); composerRef.current?.focus(); }} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left text-[12px] leading-5 text-[var(--text-secondary)] transition hover:border-[var(--ai)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
                               {prompt}
-                              <ChevronRight className="mt-3 h-4 w-4 text-violet-300"/>
+                              <ChevronRight className="mt-3 h-4 w-4 text-[var(--ai)]"/>
                             </button>
                           ))}
                         </div>
@@ -578,30 +589,30 @@ export default function ExecutiveCopilot({
                           <motion.article key={message.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} className="group">
                             {message.role === "user" ? (
                               <div className="flex justify-end">
-                                <div className="max-w-[88%] rounded-2xl rounded-br-md border border-slate-500/20 bg-[#263852] px-4 py-3.5 sm:max-w-[78%] sm:px-5">
+                                <div className="max-w-[88%] rounded-2xl rounded-br-md border border-[var(--border)] bg-[var(--accent-soft)] px-4 py-3.5 sm:max-w-[78%] sm:px-5">
                                   <MarkdownAnswer content={message.content}/>
                                 </div>
                               </div>
                             ) : (
                               <div className="flex items-start gap-3 sm:gap-4">
-                                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-300/20 bg-violet-300/10 text-violet-200">
+                                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--ai-soft)] text-[var(--ai-ink)]">
                                   <BrainCircuit className="h-[18px] w-[18px]"/>
                                 </span>
                                 <div className="min-w-0 flex-1 pt-0.5">
                                   <div className="mb-3 flex flex-wrap items-center gap-2">
-                                    <span className="text-[13px] font-semibold text-white">RivalMap AI</span>
+                                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">RivalMap AI</span>
                                     {message.answerMode && (
-                                      <span className={`rounded-full border px-2 py-0.5 text-[10px] ${message.answerMode === "evidence" ? "border-emerald-300/20 bg-emerald-300/[0.06] text-emerald-200" : message.answerMode === "mixed" ? "border-amber-300/20 bg-amber-300/[0.06] text-amber-200" : "border-slate-400/20 bg-white/[0.04] text-slate-400"}`}>
+                                      <span className={`rounded-full border px-2 py-0.5 text-[10px] ${message.answerMode === "evidence" ? "border-[var(--border)] bg-[var(--status-positive-soft)] text-[var(--status-positive)]" : message.answerMode === "mixed" ? "border-[var(--border)] bg-[var(--status-high-soft)] text-[var(--status-high)]" : "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)]"}`}>
                                         {message.answerMode === "evidence" ? "Evidence-backed" : message.answerMode === "mixed" ? "Evidence + context" : "General response"}
                                       </span>
                                     )}
                                   </div>
                                   <MarkdownAnswer content={message.content}/>
                                   {message.citations.length > 0 && (
-                                    <div className="mt-5 border-t border-white/[0.08] pt-4">
+                                    <div className="mt-5 border-t border-[var(--border)] pt-4">
                                       <div className="mb-3 flex items-center justify-between gap-3">
-                                        <p className="text-[11px] font-semibold text-slate-300">Sources used</p>
-                                        <span className="text-[10px] text-slate-500">{message.citations.length} linked records</span>
+                                        <p className="text-[11px] font-semibold text-[var(--text-secondary)]">Sources used</p>
+                                        <span className="text-[10px] text-[var(--text-muted)]">{message.citations.length} linked records</span>
                                       </div>
                                       <div className="grid gap-2 sm:grid-cols-2">
                                         {message.citations.map((citation) => (
@@ -612,20 +623,20 @@ export default function ExecutiveCopilot({
                                   )}
                                   {message.followups?.length ? (
                                     <div className="mt-5">
-                                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">Continue investigating</p>
+                                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">Continue investigating</p>
                                       <div className="flex flex-wrap gap-2">
                                         {message.followups.map((followup) => (
-                                          <button key={followup} type="button" disabled={isSending} onClick={() => { setQuestion(followup); composerRef.current?.focus(); }} className="rounded-full border border-violet-300/20 bg-violet-300/[0.06] px-3 py-2 text-[11px] text-violet-100 transition hover:border-violet-200/50 hover:bg-violet-300/10 disabled:opacity-50">{followup}</button>
+                                          <button key={followup} type="button" disabled={isSending} onClick={() => { setQuestion(followup); composerRef.current?.focus(); }} className="rounded-full border border-[var(--border)] bg-[var(--ai-soft)] px-3 py-2 text-[11px] text-[var(--ai-ink)] transition hover:border-[var(--ai)] hover:bg-[var(--ai-soft)] disabled:opacity-50">{followup}</button>
                                         ))}
                                       </div>
                                     </div>
                                   ) : null}
                                   <div className="mt-3 flex items-center gap-1 opacity-70 transition group-hover:opacity-100">
-                                    <button type="button" onClick={() => void copyMessage(message)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[10px] text-slate-500 transition hover:bg-white/[0.05] hover:text-slate-200">
+                                    <button type="button" onClick={() => void copyMessage(message)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[10px] text-[var(--text-muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
                                       {copiedMessageId === message.id ? <Check className="h-3.5 w-3.5"/> : <Copy className="h-3.5 w-3.5"/>}
                                       {copiedMessageId === message.id ? "Copied" : "Copy"}
                                     </button>
-                                    {message.createdAt && <span className="text-[10px] text-slate-600">{formatRelativeDate(message.createdAt)}</span>}
+                                    {message.createdAt && <span className="text-[10px] text-[var(--text-muted)]">{formatRelativeDate(message.createdAt)}</span>}
                                   </div>
                                 </div>
                               </div>
@@ -637,12 +648,12 @@ export default function ExecutiveCopilot({
 
                     {isSending && (
                       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-7 flex items-center gap-3 pl-1">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-300/10 text-violet-200"><BrainCircuit className="h-4 w-4"/></span>
-                        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-4 py-3">
-                          <div className="flex items-center gap-2 text-[12px] text-slate-300">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--ai-soft)] text-[var(--ai-ink)]"><BrainCircuit className="h-4 w-4"/></span>
+                        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+                          <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
                             <span>Thinking through your question</span>
                             <span className="flex gap-1">
-                              {[0, 1, 2].map((dot) => <motion.i key={dot} className="h-1.5 w-1.5 rounded-full bg-violet-300" animate={{ opacity: [0.25, 1, 0.25], y: [0, -3, 0] }} transition={{ duration: 0.9, repeat: Infinity, delay: dot * 0.16 }}/>)}
+                              {[0, 1, 2].map((dot) => <motion.i key={dot} className="h-1.5 w-1.5 rounded-full bg-[var(--ai)]" animate={{ opacity: [0.25, 1, 0.25], y: [0, -3, 0] }} transition={{ duration: 0.9, repeat: Infinity, delay: dot * 0.16 }}/>)}
                             </span>
                           </div>
                         </div>
@@ -651,9 +662,9 @@ export default function ExecutiveCopilot({
                   </div>
                 </div>
 
-                <div className="shrink-0 border-t border-white/10 bg-[#101a2a]/95 px-4 py-4 backdrop-blur sm:px-7">
+                <div className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-4 backdrop-blur sm:px-7">
                   <form onSubmit={submitQuestion} className="mx-auto max-w-[900px]">
-                    <div className="rounded-2xl border border-white/15 bg-[#0b1422] p-2 shadow-[0_12px_40px_rgba(0,0,0,.18)] transition focus-within:border-violet-300/45 focus-within:ring-2 focus-within:ring-violet-300/10">
+                    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--card-shadow)] transition focus-within:border-[var(--ai)] focus-within:ring-2 focus-within:ring-[var(--ai-soft)]">
                       <textarea
                         ref={composerRef}
                         value={question}
@@ -667,11 +678,11 @@ export default function ExecutiveCopilot({
                         rows={2}
                         disabled={isSending}
                         placeholder="Ask RivalMap about your competitive landscape…"
-                        className="max-h-36 min-h-[54px] w-full resize-y bg-transparent px-3 py-2 text-[14px] leading-6 text-white outline-none placeholder:text-slate-500 disabled:opacity-60"
+                        className="max-h-36 min-h-[54px] w-full resize-y bg-transparent px-3 py-2 text-[14px] leading-6 text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"
                       />
                       <div className="flex items-center justify-between gap-3 px-2 pb-1">
-                        <p className="text-[10px] text-slate-500">Enter to send · Shift + Enter for a new line</p>
-                        <button type="submit" disabled={!question.trim() || isSending} className="inline-flex h-9 items-center gap-2 rounded-xl bg-violet-300 px-4 text-[12px] font-semibold text-[#17122d] transition hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-35">
+                        <p className="text-[10px] text-[var(--text-muted)]">Enter to send · Shift + Enter for a new line</p>
+                        <button type="submit" disabled={!question.trim() || isSending} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--ai)] px-4 text-[12px] font-semibold text-[var(--action-primary-foreground)] transition hover:bg-[var(--ai-soft)] disabled:cursor-not-allowed disabled:opacity-35">
                           Send <Send className="h-3.5 w-3.5"/>
                         </button>
                       </div>
@@ -680,26 +691,26 @@ export default function ExecutiveCopilot({
                 </div>
               </main>
 
-              <aside className="hidden min-h-0 flex-col border-l border-white/10 bg-[#0e1726] xl:flex">
-                <div className="border-b border-white/10 p-5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Workspace context</p>
-                  <p className="mt-2 text-[14px] font-semibold text-white">Current investigation</p>
-                  <p className="mt-1 text-[11px] leading-5 text-slate-400">{contextSummary}</p>
+              <aside className="hidden min-h-0 flex-col border-l border-[var(--border)] bg-[var(--surface-muted)] xl:flex">
+                <div className="border-b border-[var(--border)] p-5">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Workspace context</p>
+                  <p className="mt-2 text-[14px] font-semibold text-[var(--text-primary)]">Current investigation</p>
+                  <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">{contextSummary}</p>
                   <div className="mt-4 grid grid-cols-2 gap-2">
-                    <div className="rounded-lg bg-white/[0.04] p-3">
-                      <p className="text-[10px] text-slate-500">Competitors</p>
-                      <p className="mt-1 text-[20px] font-semibold text-white">{competitorRows.length}</p>
+                    <div className="rounded-lg bg-[var(--surface-muted)] p-3">
+                      <p className="text-[10px] text-[var(--text-muted)]">Competitors</p>
+                      <p className="mt-1 text-[20px] font-semibold text-[var(--text-primary)]">{competitorRows.length}</p>
                     </div>
-                    <div className="rounded-lg bg-white/[0.04] p-3">
-                      <p className="text-[10px] text-slate-500">Records in view</p>
-                      <p className="mt-1 text-[20px] font-semibold text-white">{intelligence.length.toLocaleString()}</p>
+                    <div className="rounded-lg bg-[var(--surface-muted)] p-3">
+                      <p className="text-[10px] text-[var(--text-muted)]">Records in view</p>
+                      <p className="mt-1 text-[20px] font-semibold text-[var(--text-primary)]">{intelligence.length.toLocaleString()}</p>
                     </div>
                   </div>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-4">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Evidence in this thread</p>
-                    <span className="text-[10px] text-violet-200">{latestEvidence.length}</span>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Evidence in this thread</p>
+                    <span className="text-[10px] text-[var(--ai-ink)]">{latestEvidence.length}</span>
                   </div>
                   {latestEvidence.length ? (
                     <div className="space-y-2">
@@ -708,13 +719,13 @@ export default function ExecutiveCopilot({
                       ))}
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-white/10 p-4 text-[11px] leading-relaxed text-slate-500">
+                    <div className="rounded-xl border border-dashed border-[var(--border)] p-4 text-[11px] leading-relaxed text-[var(--text-muted)]">
                       Sources will appear here after RivalMap retrieves supporting records.
                     </div>
                   )}
                 </div>
-                <div className="border-t border-white/10 p-4 text-[10px] leading-relaxed text-slate-500">
-                  <div className="flex items-center gap-2 text-slate-300"><FileSearch className="h-3.5 w-3.5 text-violet-300"/> Evidence stays attached to its answer</div>
+                <div className="border-t border-[var(--border)] p-4 text-[10px] leading-relaxed text-[var(--text-muted)]">
+                  <div className="flex items-center gap-2 text-[var(--text-secondary)]"><FileSearch className="h-3.5 w-3.5 text-[var(--ai)]"/> Evidence stays attached to its answer</div>
                   The assistant can reuse this thread&apos;s sources for follow-up questions and search again when new evidence is needed.
                 </div>
               </aside>
