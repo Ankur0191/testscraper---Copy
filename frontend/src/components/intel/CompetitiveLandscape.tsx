@@ -265,6 +265,7 @@ export default function CompetitiveLandscape({
                         )}
                         <CompanyLogo
                           name={competitor.name}
+                          companyId={competitor.id}
                           domain={competitor.domain}
                           logoUrl={competitor.logo_url}
                           size={28}
