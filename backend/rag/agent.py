@@ -336,11 +336,10 @@ def _persist_answer(
                             {
                                 "retrieval_count": len(citations),
                                 "intent": route["intent"],
-                                "mode": mode,
+                                "mode": route["intent"],
                                 "cache_hit": cache_hit,
                                 "retrieval_strategy": (
-                                    "conversation_memory" if route["intent"] == "conversation_followup"
-                                    else "evidence_cache" if cache_hit
+                                    "evidence_cache" if cache_hit
                                     else "fresh_rag" if route["requires_rag"]
                                     else "no_rag"
                                 ),
@@ -448,10 +447,13 @@ def _direct_answer(message: str, model: str) -> str | None:
 
 
 def _followups(message: str, citations: list[dict[str, Any]]) -> list[str]:
-    text = message.lower()
-    if re.fullmatch(r"\\s*(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|thx|got it|understood)[!. ]*\\s*", text):
-        return []
-    if re.search(r"\\b(which|what) (ai )?(model|llm)\\b|\\bwhat model powers this\\b", text):
+    text = " ".join(message.strip().lower().split())
+    small_talk = re.fullmatch(
+        r"(?:(?:hi|hello|hey)[, ]+)?(?:how are you(?: doing)?(?: today)?|hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|thx|got it|understood)[?.! ]*",
+        text,
+        re.I,
+    )
+    if small_talk or re.search(r"\b(which|what) (ai )?(model|llm)\b|\bwhat model powers this\b", text, re.I):
         return []
     tables = {str(item.get("source_table") or "") for item in citations}
     if "hiring_jobs" in tables or re.search(r"\b(hiring|jobs|recruitment|employees)\b", text):
@@ -460,13 +462,13 @@ def _followups(message: str, citations: list[dict[str, Any]]) -> list[str]:
             "Break down roles by country and function",
             "Identify the newest hiring signals",
         ]
-    if "financial" in text or "revenue" in text or "margin" in text:
+    if re.search(r"\b(financial|revenue|margin)\b", text):
         return [
             "Compare the key financial ratios",
             "Show the trend over recent periods",
             "Explain the strategic implications",
         ]
-    if "technology_assets" in tables or "technology" in text or "digital" in text:
+    if "technology_assets" in tables or re.search(r"\b(technology|digital)\b", text):
         return [
             "Compare technology capabilities across competitors",
             "Identify newly observed technology assets",
@@ -484,9 +486,9 @@ def _suggested_actions(
     citations: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     text = " ".join(message.strip().lower().split())
-    if re.fullmatch(r"(hi|hello|hey|how are you( doing)?( today)?|good morning|good afternoon|good evening|thanks|thank you|thx|got it|understood)[?.! ]*", text):
+    if re.fullmatch(r"(?:(?:hi|hello|hey)[, ]+)?(?:how are you(?: doing)?(?: today)?|hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you|thx|got it|understood)[?.! ]*", text, re.I):
         return []
-    if re.search(r"\\b(which|what) (ai )?(model|llm)\\b|\\bwhat model powers this\\b", text):
+    if re.search(r"\b(which|what) (ai )?(model|llm)\b|\bwhat model powers this\b", text, re.I):
         return []
     first_pillar = next(
         (slug for source in citations for slug in (source.get("pillar_slugs") or [])),
@@ -695,7 +697,7 @@ def _answer_chat_impl(
         "citations": citations,
         "model": model,
         "intent": route["intent"],
-        "mode": mode,
+        "mode": route["intent"],
         "suggested_actions": suggested_actions,
         "retrieval": {
             "strategy": "conversation_memory" if route["intent"] == "conversation_followup"
