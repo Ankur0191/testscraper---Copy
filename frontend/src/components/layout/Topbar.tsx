@@ -33,6 +33,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
   const router = useRouter();
   const { organizationId } = useOrgContext();
   const [primaryCompany, setPrimaryCompany] = useState<{
+    id: string;
     name: string;
     domain: string | null;
     logo_url: string | null;
@@ -59,13 +60,14 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
         const supabase = createClient();
         const { data, error } = await supabase
           .from("competitors")
-          .select("name,domain,logo_url")
+          .select("id,name,domain,logo_url")
           .eq("organization_id", organizationId)
           .eq("is_primary", true)
           .maybeSingle();
 
         if (!cancelled && !error && data?.name) {
           setPrimaryCompany({
+            id: data.id,
             name: data.name,
             domain: data.domain ?? null,
             logo_url: data.logo_url ?? null,
@@ -104,6 +106,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
             <>
               <CompanyLogo
                 name={primaryCompany.name}
+                companyId={primaryCompany.id}
                 domain={primaryCompany.domain}
                 logoUrl={primaryCompany.logo_url}
                 size={36}
