@@ -128,6 +128,16 @@ def _validate_filters(organization_id: str, pillars: list[str], competitor_ids: 
 def chat(body: ChatRequest, user: AuthenticatedUser = Depends(require_user)) -> dict[str, Any]:
     organization_id = _resolve_organization(user.user_id, body.organization_id)
     pillars, competitors = _validate_filters(organization_id, body.pillar_slugs, body.competitor_ids)
+    screen_context = body.screen_context.model_dump() if body.screen_context else None
+    if screen_context:
+        captured_chars = sum(
+            len(item) if isinstance(item, str)
+            else sum(len(str(part)) for part in item) if isinstance(item, list)
+            else 0
+            for item in screen_context.values()
+        )
+        if captured_chars > 11500:
+            raise HTTPException(status_code=422, detail="Screen context is too large. Capture a shorter visible page.")
     try:
         return answer_chat(
             organization_id=organization_id,
@@ -135,7 +145,7 @@ def chat(body: ChatRequest, user: AuthenticatedUser = Depends(require_user)) -> 
             message=body.message,
             conversation_id=body.conversation_id,
             mode=body.mode,
-            screen_context=body.screen_context.model_dump() if body.screen_context else None,
+            screen_context=screen_context,
             pillar_slugs=pillars,
             competitor_ids=competitors,
         )
