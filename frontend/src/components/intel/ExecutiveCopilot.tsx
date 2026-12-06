@@ -83,9 +83,9 @@ const STARTER_PROMPTS = [
 ];
 
 function resolveNavigationCommand(message: string): { href: string } | null {
-  const match = message.trim().match(/^(?:please\\s+)?(?:(?:can|could) you\\s+)?(?:take me to|go to|open|navigate to|switch to|show me)\\s+(?:the\\s+)?(.+?)\\s*[.!?]*$/i);
+  const match = message.trim().match(/^(?:please\s+)?(?:(?:can|could) you\s+)?(?:take me to|go to|open|navigate to|switch to|show me)\s+(?:the\s+)?(.+?)\s*[.!?]*$/i);
   if (!match) return null;
-  const target = match[1].trim().toLowerCase().replace(/\\s+/g, " ");
+  const target = match[1].trim().toLowerCase().replace(/\s+/g, " ");
   const routes: Record<string, string> = {
     "dashboard": "/",
     "executive briefing": "/",
@@ -574,7 +574,7 @@ export default function ExecutiveCopilot({
       void sendMessage(launch.prompt || "Explain this screen.", "investigate", launch.screen_context || null);
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [isOpen, isLoadingHistory, isSending, pendingScreenLaunch]);
+  }, [isOpen, isLoadingHistory, isSending, pendingScreenLaunch, sendMessage]);
 
   const copyMessage = async (message: ChatMessage) => {
     try {
@@ -644,7 +644,9 @@ export default function ExecutiveCopilot({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="hidden text-[11px] text-[var(--text-muted)] lg:inline">{recentSignals.length.toLocaleString()} recent records · {themeCounts.length} categories · {geographyCounts.length} markets</span>
+                {(recentSignals.length > 0 || themeCounts.length > 0 || geographyCounts.length > 0) && (
+                  <span className="hidden text-[11px] text-[var(--text-muted)] lg:inline">{recentSignals.length.toLocaleString()} recent records · {themeCounts.length} categories · {geographyCounts.length} markets</span>
+                )}
                 <button type="button" onClick={() => setIsOpen(false)} aria-label="Close Copilot" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
                   <X className="h-4 w-4"/>
                 </button>
