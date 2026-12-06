@@ -31,6 +31,7 @@ import CompanyLogo from "@/components/ui/CompanyLogo";
 export type SnapshotView = "moves" | "opportunities" | "risks";
 
 type Competitor = {
+  id: string;
   slug: string;
   name: string;
   domain?: string | null;
