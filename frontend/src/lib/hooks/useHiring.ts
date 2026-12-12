@@ -13,6 +13,9 @@ import { useOrgContext } from "@/lib/context/OrgContext";
 import { fetchClientCached, readClientCache } from "@/lib/cache/clientDataCache";
 import type { HiringJobDisplay, HiringSummary } from "@/lib/supabase/queries/hiring";
 
+// Module-wide sequence avoids topic reuse across effect replays and quick component remounts.
+let hiringRealtimeChannelSequence = 0;
+
 type UseHiringResult = {
   jobs: HiringJobDisplay[];
   summary: HiringSummary | null;
@@ -99,10 +102,6 @@ export function useHiring(
   const [refreshing, setRefreshing] = useState(() => Boolean(cachedAtMount));
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const realtimeConnectedRef = useRef(false);
-  // Each effect setup gets its own topic. React can replay effects before the
-  // previous asynchronous removeChannel() has finished; reusing a topic would
-  // return an already-subscribed channel and Supabase rejects additional .on().
-  const realtimeChannelSequence = useRef(0);
   const [error, setError] = useState<string | null>(null);
 
   const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
@@ -170,7 +169,7 @@ export function useHiring(
     };
 
     let disposed = false;
-    const channelTopic = `hiring:${organizationId}:${competitorId}:${++realtimeChannelSequence.current}`;
+    const channelTopic = `hiring:${organizationId}:${competitorId}:${++hiringRealtimeChannelSequence}`;
     const channel = supabase
       .channel(channelTopic)
       .on("postgres_changes", {
