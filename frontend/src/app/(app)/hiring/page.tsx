@@ -8,6 +8,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { fetchAllHiringJobs } from "../actions";
 import type { HiringJobRow } from "@/lib/supabase/types";
+import { buildHiringAnalytics, classifyHiringSeniority } from "@/lib/supabase/queries/hiring";
 import {
   MapPin, ExternalLink, Search, RefreshCw,
   ChevronDown, ChevronUp, Users, Briefcase, Zap, TrendingUp, AlertCircle, BarChart2
@@ -59,12 +60,7 @@ function getFunction(title: string): string {
 }
 
 function getSeniority(title: string): string {
-  const t = title.toLowerCase();
-  if (t.includes("vp") || t.includes("vice president") || t.includes("chief") || t.includes("c-level") || t.includes("ceo") || t.includes("cto") || t.includes("cmo") || t.includes("president")) return "Executive";
-  if (t.includes("director") || t.includes("head") || t.includes("manager")) return "Manager / Director";
-  if (t.includes("senior") || t.includes("sr") || t.includes("lead") || t.includes("principal") || t.includes("staff")) return "Senior / Lead";
-  if (t.includes("junior") || t.includes("jr") || t.includes("intern") || t.includes("associate") || t.includes("entry")) return "Junior / Entry";
-  return "Mid-Level";
+  return classifyHiringSeniority(title);
 }
 
 // --- Components ---
@@ -250,14 +246,19 @@ export default function HiringPage() {
     );
   }, [allJobs, search]);
 
-  // KPIs
-  const totalActive = filtered.length;
+  // Shared workforce analytics: counts, period movement, locations, seniority and leadership roles.
+  const hiringAnalytics = useMemo(() => buildHiringAnalytics(filtered.map(job => ({
+    id: job.id,
+    title: job.title,
+    location: job.location,
+    firstSeenAt: job.first_seen_at,
+    canonicalUrl: job.canonical_url,
+    companyName: job.company_name,
+    isActive: job.is_active,
+  }))), [filtered]);
+  const totalActive = hiringAnalytics.totalActive;
   const uniqueCompanies = new Set(filtered.map(j => j.company_name)).size;
-  const newLast7 = filtered.filter(j => new Date(j.first_seen_at).getTime() > Date.now() - 7 * 86400000).length;
-  // Hiring velocity approximation (New jobs / month based on oldest and newest job)
-  const oldestJobDate = filtered.length ? Math.min(...filtered.map(j => new Date(j.first_seen_at).getTime())) : Date.now();
-  const daysDiff = Math.max(1, (Date.now() - oldestJobDate) / 86400000);
-  const hiringVelocity = filtered.length ? Math.round((filtered.length / daysDiff) * 30) : 0;
+  const newLast7 = hiringAnalytics.newLast7Days;
 
   // Chart Data Calculations
   const metrics = useMemo(() => {
@@ -404,22 +405,22 @@ export default function HiringPage() {
           
           <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 relative overflow-hidden group hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-shadow">
             <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#1BCFB4]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform group-hover:scale-110" />
-            <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest mb-2 relative z-10">New Jobs (7D)</p>
+            <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest mb-2 relative z-10">Newly detected (7D)</p>
             <div className="flex items-baseline gap-3 relative z-10">
-              <p className="text-[40px] font-black text-[#1BCFB4] leading-none tracking-tight">{newLast7}</p>
-              <span className="text-[13px] font-extrabold text-[#1BCFB4] bg-[#1BCFB4]/10 px-2.5 py-1 rounded-md flex items-center gap-1.5 shadow-sm">
-                <TrendingUp className="w-3.5 h-3.5" /> Recent
-              </span>
+              <p className="text-[40px] font-black text-[#1BCFB4] leading-none tracking-tight">{newLast7.toLocaleString()}</p>
+              <span className="text-[11px] font-bold text-slate-500">vs prior 7 days: {hiringAnalytics.previous7Days.toLocaleString()}</span>
             </div>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 relative overflow-hidden group hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-shadow">
             <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[#4BCBEB]/10 to-transparent rounded-bl-full -mr-8 -mt-8 transition-transform group-hover:scale-110" />
-            <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest mb-2 relative z-10">Hiring Velocity</p>
+            <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest mb-2 relative z-10">Week-on-week change</p>
             <div className="flex items-baseline gap-2 relative z-10">
-              <p className="text-[40px] font-black text-[#4BCBEB] leading-none tracking-tight">{hiringVelocity}</p>
-              <span className="text-[14px] font-bold text-slate-500">jobs/mo</span>
+              <p className={cn("text-[34px] font-black leading-none tracking-tight", hiringAnalytics.weeklyChangePercent === null ? "text-slate-500" : hiringAnalytics.weeklyChangePercent >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                {hiringAnalytics.weeklyChangePercent === null ? "—" : (hiringAnalytics.weeklyChangePercent > 0 ? "+" : "") + hiringAnalytics.weeklyChangePercent.toFixed(1) + "%"}
+              </p>
             </div>
+            <p className="mt-2 text-[10px] font-medium leading-4 text-slate-500">Based on first detection date, not original posting date.</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] p-6 relative overflow-hidden group hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-shadow">
@@ -430,6 +431,26 @@ export default function HiringPage() {
             </div>
           </div>
         </div>
+
+        {!loading && !error && filtered.length > 0 && (
+          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Highest hiring concentration</p>
+              <h2 className="mt-2 text-[19px] font-black leading-tight text-slate-950">{hiringAnalytics.topLocationCounts[0]?.location ?? "Location not available"}</h2>
+              <p className="mt-1 text-[12px] text-slate-500">{hiringAnalytics.topLocationCounts[0]?.count.toLocaleString() ?? "0"} active listings at the leading location.</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Most common seniority level</p>
+              <h2 className="mt-2 text-[19px] font-black leading-tight text-slate-950">{hiringAnalytics.dominantSeniority ?? "Not available"}</h2>
+              <p className="mt-1 text-[12px] text-slate-500">{hiringAnalytics.seniorityBreakdown[0]?.count.toLocaleString() ?? "0"} listings · {hiringAnalytics.seniorityBreakdown[0]?.sharePercent.toFixed(1) ?? "0.0"}% of active roles.</p>
+            </div>
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-5 shadow-sm">
+              <p className="text-[10px] font-black uppercase tracking-widest text-rose-700">Director / head / executive openings</p>
+              <h2 className="mt-2 text-[27px] font-black leading-tight text-rose-800">{hiringAnalytics.leadershipRoleCount.toLocaleString()}</h2>
+              <p className="mt-1 text-[12px] text-rose-900/75">Detected from job titles. Review the individual competitor record for the exact vacancy and source link.</p>
+            </div>
+          </section>
+        )}
 
         {loading ? (
           <RivalMapLoader
@@ -453,6 +474,27 @@ export default function HiringPage() {
           </div>
         ) : (
           <>
+            {hiringAnalytics.leadershipRoles.length > 0 && (
+              <section className="rounded-2xl border border-rose-200 bg-white p-6 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-rose-700">Leadership hiring watch</p>
+                    <h2 className="mt-1 text-[18px] font-black text-slate-950">{hiringAnalytics.leadershipRoleCount.toLocaleString()} director, head and executive-level vacancies detected</h2>
+                  </div>
+                  <span className="rounded-full bg-rose-50 px-3 py-1.5 text-[10px] font-black text-rose-700">Title-based signal</span>
+                </div>
+                <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {hiringAnalytics.leadershipRoles.map((job, index) => (
+                    <div key={job.id ?? job.title + index} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                      <p className="text-[13px] font-extrabold leading-snug text-slate-950">{job.title}</p>
+                      <p className="mt-1 text-[11px] text-slate-500">{job.companyName ?? "Company not specified"} · {job.location ?? "Location not specified"}</p>
+                      {job.canonicalUrl && <a href={job.canonicalUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-violet-700 hover:text-violet-900"><ExternalLink className="h-3 w-3"/>Open listing</a>}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* Hiring Signals */}
             <div className="bg-white rounded-2xl border border-[#A05AFF]/20 shadow-[0_8px_30px_rgb(160,90,255,0.06)] p-8 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-[#A05AFF]/10 via-[#1BCFB4]/5 to-transparent rounded-bl-[100px] -mr-20 -mt-20 pointer-events-none" />
