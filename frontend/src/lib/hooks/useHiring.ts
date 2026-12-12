@@ -13,6 +13,9 @@ import { useOrgContext } from "@/lib/context/OrgContext";
 import { fetchClientCached, readClientCache } from "@/lib/cache/clientDataCache";
 import type { HiringJobDisplay, HiringSummary } from "@/lib/supabase/queries/hiring";
 
+// Module-wide sequence avoids topic reuse across effect replays and quick component remounts.
+let hiringRealtimeChannelSequence = 0;
+
 type UseHiringResult = {
   jobs: HiringJobDisplay[];
   summary: HiringSummary | null;
@@ -165,8 +168,10 @@ export function useHiring(
       refreshTimer = setTimeout(() => { void load(); }, 300);
     };
 
+    let disposed = false;
+    const channelTopic = `hiring:${organizationId}:${competitorId}:${++hiringRealtimeChannelSequence}`;
     const channel = supabase
-      .channel(`hiring:${organizationId}:${competitorId}`)
+      .channel(channelTopic)
       .on("postgres_changes", {
         event: "*",
         schema: "public",
@@ -174,6 +179,7 @@ export function useHiring(
         filter: `organization_id=eq.${organizationId}`,
       }, scheduleRefresh)
       .subscribe((status) => {
+        if (disposed) return;
         const connected = status === "SUBSCRIBED";
         realtimeConnectedRef.current = connected;
         setRealtimeConnected(connected);
@@ -194,6 +200,7 @@ export function useHiring(
     document.addEventListener("visibilitychange", refreshWhenVisible);
 
     return () => {
+      disposed = true;
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(fallbackTimer);
       window.removeEventListener("focus", refreshWhenVisible);
