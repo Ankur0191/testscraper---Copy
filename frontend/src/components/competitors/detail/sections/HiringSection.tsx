@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useHiring } from "@/lib/hooks/useHiring";
 import {
   Activity, MapPin, Briefcase, Clock, Users, ExternalLink,
-  TrendingUp, Inbox, RefreshCw,
+  TrendingUp, TrendingDown, Inbox, RefreshCw,
 } from "lucide-react";
 import IntelligenceLoadingPanel from "@/components/ui/IntelligenceLoadingPanel";
 import { cn } from "@/lib/utils";
@@ -139,6 +139,104 @@ export default function HiringSection({ competitorId, competitorName, organizati
           <StatCard icon={TrendingUp} label="New (30 days)" value={summary.newLast30Days} accent="#4BCBEB" />
           <StatCard icon={Users} label="With Applicant Data" value={jobs.filter(j => j.applicantCount != null).length} accent="#F5A623" />
         </div>
+      )}
+
+      {/* Executive workforce briefing — generated from the complete active competitor dataset. */}
+      {summary && (
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-100 bg-gradient-to-r from-violet-50 via-white to-cyan-50 px-5 py-5">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-700">Workforce intelligence briefing</p>
+            <h3 className="mt-1 text-[20px] font-black tracking-tight text-slate-950">
+              {competitorName}: {summary.totalActive.toLocaleString()} active job openings
+            </h3>
+            <p className="mt-1 text-[12px] font-medium text-slate-500">
+              Hiring concentration, seniority mix and leadership vacancies, calculated across the complete active feed.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 border-b border-slate-100 p-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Detected in last 7 days</p>
+              <p className="mt-1 text-[27px] font-black tabular-nums text-slate-950">{summary.newLast7Days.toLocaleString()}</p>
+              <p className="mt-1 text-[11px] text-slate-500">Newly detected active listings</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Week-on-week movement</p>
+              <div className="mt-1 flex items-center gap-2">
+                {summary.weeklyChangePercent === null ? (
+                  <span className="text-[21px] font-black text-slate-700">No baseline</span>
+                ) : (
+                  <>
+                    {summary.weeklyChangePercent >= 0 ? <TrendingUp className="h-5 w-5 text-emerald-600" /> : <TrendingDown className="h-5 w-5 text-rose-600" />}
+                    <span className={cn("text-[27px] font-black tabular-nums", summary.weeklyChangePercent >= 0 ? "text-emerald-700" : "text-rose-700")}>
+                      {summary.weeklyChangePercent > 0 ? "+" : ""}{summary.weeklyChangePercent.toFixed(1)}%
+                    </span>
+                  </>
+                )}
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">{summary.newLast7Days.toLocaleString()} now vs {summary.previous7Days.toLocaleString()} in the prior 7 days</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Largest hiring location</p>
+              <p className="mt-1 line-clamp-2 text-[17px] font-black leading-tight text-slate-950">{summary.topLocationCounts[0]?.location ?? "Not available"}</p>
+              <p className="mt-1 text-[11px] text-slate-500">{summary.topLocationCounts[0] ? summary.topLocationCounts[0].count.toLocaleString() + " active roles" : "No location evidence"}</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Most common seniority</p>
+              <p className="mt-1 line-clamp-2 text-[17px] font-black leading-tight text-slate-950">{summary.dominantSeniority ?? "Not available"}</p>
+              <p className="mt-1 text-[11px] text-slate-500">{summary.seniorityBreakdown[0] ? summary.seniorityBreakdown[0].count.toLocaleString() + " roles · " + summary.seniorityBreakdown[0].sharePercent.toFixed(1) + "%" : "No title evidence"}</p>
+            </div>
+          </div>
+          <div className="grid gap-5 p-5 xl:grid-cols-[0.9fr_1.1fr]">
+            <div>
+              <h4 className="text-[13px] font-black uppercase tracking-wider text-slate-800">Seniority distribution</h4>
+              <div className="mt-3 space-y-3">
+                {summary.seniorityBreakdown.map((item) => (
+                  <div key={item.level}>
+                    <div className="mb-1 flex items-center justify-between gap-3 text-[11px]">
+                      <span className="font-bold text-slate-700">{item.level}</span>
+                      <span className="font-black tabular-nums text-slate-900">{item.count.toLocaleString()} · {item.sharePercent.toFixed(1)}%</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-500" style={{ width: item.sharePercent + "%" }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-[10px] leading-5 text-slate-400">Seniority is inferred from the published job title, not an employer-provided grade.</p>
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-[13px] font-black uppercase tracking-wider text-slate-800">Leadership vacancies to watch</h4>
+                <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-black text-rose-700">{summary.leadershipRoleCount.toLocaleString()} detected</span>
+              </div>
+              {summary.leadershipRoles.length > 0 ? (
+                <div className="mt-3 space-y-2">
+                  {summary.leadershipRoles.map((job) => (
+                    <div key={job.id ?? job.title} className="rounded-xl border border-slate-200 bg-white px-3.5 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-extrabold leading-snug text-slate-950">{job.title}</p>
+                          <p className="mt-1 text-[11px] font-medium text-slate-500">{job.location ?? "Location not specified"} · First detected {formatDate(job.firstSeenAt) ?? "date unavailable"}</p>
+                        </div>
+                        {job.canonicalUrl && (
+                          <a href={job.canonicalUrl} target="_blank" rel="noreferrer" aria-label={"Open " + job.title}
+                            className="shrink-0 rounded-lg border border-violet-200 bg-violet-50 p-2 text-violet-700 hover:bg-violet-100">
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-3 rounded-xl bg-slate-50 p-4 text-[12px] text-slate-500">No director, head, vice-president or C-suite titles were detected in the active listings.</p>
+              )}
+            </div>
+          </div>
+          <div className="border-t border-amber-100 bg-amber-50/70 px-5 py-3 text-[11px] leading-5 text-amber-900">
+            <span className="font-extrabold">How to read the comparison:</span> {summary.comparisonNote}
+          </div>
+        </section>
       )}
 
       {/* Top locations */}
