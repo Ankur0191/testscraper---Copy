@@ -99,6 +99,10 @@ export function useHiring(
   const [refreshing, setRefreshing] = useState(() => Boolean(cachedAtMount));
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const realtimeConnectedRef = useRef(false);
+  // Each effect setup gets its own topic. React can replay effects before the
+  // previous asynchronous removeChannel() has finished; reusing a topic would
+  // return an already-subscribed channel and Supabase rejects additional .on().
+  const realtimeChannelSequence = useRef(0);
   const [error, setError] = useState<string | null>(null);
 
   const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
@@ -165,8 +169,10 @@ export function useHiring(
       refreshTimer = setTimeout(() => { void load(); }, 300);
     };
 
+    let disposed = false;
+    const channelTopic = `hiring:${organizationId}:${competitorId}:${++realtimeChannelSequence.current}`;
     const channel = supabase
-      .channel(`hiring:${organizationId}:${competitorId}`)
+      .channel(channelTopic)
       .on("postgres_changes", {
         event: "*",
         schema: "public",
@@ -174,6 +180,7 @@ export function useHiring(
         filter: `organization_id=eq.${organizationId}`,
       }, scheduleRefresh)
       .subscribe((status) => {
+        if (disposed) return;
         const connected = status === "SUBSCRIBED";
         realtimeConnectedRef.current = connected;
         setRealtimeConnected(connected);
@@ -194,6 +201,7 @@ export function useHiring(
     document.addEventListener("visibilitychange", refreshWhenVisible);
 
     return () => {
+      disposed = true;
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(fallbackTimer);
       window.removeEventListener("focus", refreshWhenVisible);
