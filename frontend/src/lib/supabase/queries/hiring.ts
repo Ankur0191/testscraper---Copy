@@ -165,11 +165,12 @@ export async function getHiringJobsForCompetitor(
       .from("hiring_jobs")
       .select("id, organization_id, competitor_id, source_type, title, canonical_url, company_name, location, posted_text, posted_at, applicant_count, employment_type, work_arrangement, first_seen_at, last_seen_at, is_active, raw_data, created_at, updated_at")
       .eq("organization_id", organizationId)
-      .eq("competitor_id", competitorId)
+      .eq("competitor_id", competitorId);
+    if (options.activeOnly !== false) query = query.eq("is_active", true);
+    query = query
       .order("first_seen_at", { ascending: false })
       .order("id", { ascending: true })
       .range(from, from + remaining - 1);
-    if (options.activeOnly !== false) query = query.eq("is_active", true);
     const { data, error } = await query;
     if (error) return { data: [], error: error.message };
     const page = (data ?? []) as unknown as HiringJobRow[];
@@ -193,11 +194,12 @@ export async function getAllHiringJobs(
     let query = supabase
       .from("hiring_jobs")
       .select("*")
-      .eq("organization_id", organizationId)
+      .eq("organization_id", organizationId);
+    if (options.activeOnly !== false) query = query.eq("is_active", true);
+    query = query
       .order("first_seen_at", { ascending: false })
       .order("id", { ascending: true })
       .range(from, from + remaining - 1);
-    if (options.activeOnly !== false) query = query.eq("is_active", true);
     const { data, error } = await query;
     if (error) return { data: [], error: error.message };
     const page = (data ?? []) as HiringJobRow[];
