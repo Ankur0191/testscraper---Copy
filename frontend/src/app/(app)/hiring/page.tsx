@@ -259,7 +259,6 @@ export default function HiringPage() {
   const totalActive = hiringAnalytics.totalActive;
   const uniqueCompanies = new Set(filtered.map(j => j.company_name)).size;
   const newLast7 = hiringAnalytics.newLast7Days;
-  const hiringVelocity = hiringAnalytics.newLast30Days;
 
   // Chart Data Calculations
   const metrics = useMemo(() => {
