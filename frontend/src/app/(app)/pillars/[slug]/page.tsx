@@ -29,5 +29,5 @@ export default async function PillarPage({ params }: { params: Promise<{ slug: s
   }
 
   const initialData = await getPillarWorkspaceData(tenant.id, slug);
-  return <PillarCompanyWorkspace pillar={pillar} initialData={initialData} />;
+  return <PillarCompanyWorkspace pillar={pillar} initialData={initialData} organizationId={tenant.id} />;
 }
