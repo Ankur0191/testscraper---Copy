@@ -579,13 +579,13 @@ export default function BriefingPage() {
   const manualRunActive = manualRun?.status === "running" || manualRun?.status === "queued";
 
   return (
-    <main className="min-h-full bg-[var(--background)] px-3 py-5 sm:px-5 lg:px-7 lg:py-7">
+    <main className="min-h-full bg-[var(--background)] px-3 py-2 sm:px-5 lg:px-7 lg:py-3">
       <div className="mx-auto max-w-[1500px]">
-        <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+        <div className="mb-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0">
-            <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[var(--accent)]">RivalMap Intelligence</p>
-            <h1 className="text-2xl font-black tracking-[-0.035em] text-[var(--text-primary)] sm:text-3xl">Executive briefing</h1>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">Prepared competitor intelligence, cross-checked against the latest available RivalMap evidence.</p>
+            <p className="mb-0.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-[var(--accent)]">RivalMap Intelligence</p>
+            <h1 className="text-xl font-black leading-tight tracking-[-0.035em] text-[var(--text-primary)] sm:text-2xl">Executive briefing</h1>
+            <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-secondary)]">Prepared competitor intelligence, cross-checked against the latest available RivalMap evidence.</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -594,7 +594,7 @@ export default function BriefingPage() {
                 type="button"
                 onClick={() => setDropdownOpen((open) => !open)}
                 aria-expanded={dropdownOpen}
-                className="flex h-10 min-w-[210px] items-center justify-between gap-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-sm font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]"
+                className="flex h-9 min-w-[180px] items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-xs font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]"
               >
                 <span className="min-w-0 truncate">{selectedCompetitor?.name ?? (competitorsLoading ? "Loading companies..." : "Select competitor")}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
@@ -623,31 +623,42 @@ export default function BriefingPage() {
               )}
             </div>
 
-            <select aria-label="Briefing reporting period" value={period} onChange={(event) => setPeriod(event.target.value)} className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text-primary)] shadow-sm outline-none focus:border-[var(--accent)]">
+            <select aria-label="Briefing reporting period" value={period} onChange={(event) => setPeriod(event.target.value)} className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-[11px] font-semibold text-[var(--text-primary)] shadow-sm outline-none focus:border-[var(--accent)]">
               {PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
+            <button
+              type="button"
+              onClick={() => void toggleLiveEffects()}
+              disabled={effectsSaving}
+              aria-pressed={liveEffects}
+              title="Save the typing and image reveal preference to your personal profile"
+              className={"inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[10px] font-bold shadow-sm transition " + (liveEffects ? "border-violet-300 bg-violet-50 text-violet-800" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]") + " disabled:opacity-60"}
+            >
+              {effectsSaving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              Live reveal {liveEffects ? "On" : "Off"}
+            </button>
             <button
               type="button"
               onClick={() => void startManualPreparation()}
               disabled={!selectedId || manualRequestLoading || manualRunActive}
               title="Force-generate the selected competitor briefing now"
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-xs font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-[11px] font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {manualRunActive || manualRequestLoading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
               {manualRunActive ? "Preparing..." : "Prepare now"}
             </button>
-            <button type="button" onClick={() => void refreshSnapshot()} disabled={snapshotLoading || !selectedId} title="Reload the latest prepared snapshot" className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm transition hover:text-[var(--accent)] disabled:opacity-50">
+            <button type="button" onClick={() => void refreshSnapshot()} disabled={snapshotLoading || !selectedId} title="Reload the latest prepared snapshot" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm transition hover:text-[var(--accent)] disabled:opacity-50">
               {snapshotLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             </button>
           </div>
         </div>
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-          <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+          <div className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)]">
             <Clock3 className="h-3.5 w-3.5" />
             {currentSnapshot ? <>Prepared {formatDate(currentSnapshot.generated_at, true)} · {formatDate(currentSnapshot.snapshot_date)}</> : "Waiting for the first prepared briefing snapshot"}
           </div>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+          <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
             {manualRunActive ? "Preparing · " + manualRun?.progress + "%" : manualRun?.status === "failed" ? "Last attempt failed" : currentSnapshot?.status === "limited_evidence" ? "Limited source coverage" : currentSnapshot ? "Precomputed intelligence" : "No snapshot yet"}
           </span>
         </div>
@@ -739,55 +750,62 @@ export default function BriefingPage() {
                 <>
                   <div className="flex transition-transform duration-700 ease-in-out" style={{ width: (cards.length * 100) + "%", transform: "translateX(-" + (activeSlide * (100 / cards.length)) + "%)" }}>
                     {cards.map((card, index) => (
-                      <article key={currentSnapshot.id + "-" + period + "-" + index} className="grid min-h-[310px] grid-cols-1 md:min-h-[300px] md:grid-cols-[minmax(0,1.12fr)_minmax(300px,0.88fr)]" style={{ width: (100 / cards.length) + "%" }}>
-                        <div className="flex min-w-0 flex-col justify-between p-5 sm:p-7 lg:p-8">
+                      <article key={currentSnapshot.id + "-" + period + "-" + index} className="grid min-h-[275px] grid-cols-1 md:min-h-[275px] md:grid-cols-[minmax(0,1.12fr)_minmax(300px,0.88fr)]" style={{ width: (100 / cards.length) + "%" }}>
+                        <div className="flex min-w-0 flex-col justify-between p-4 sm:p-5 lg:p-5">
                           <div>
-                            <div className="mb-4 flex flex-wrap items-center gap-2">
+                            <div className="mb-2 flex flex-wrap items-center gap-2">
                               <span className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.17em] text-[var(--accent)]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Executive briefing</span>
                               <span className={"rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wide " + classificationStyle(card.classification)}>{card.classification}</span>
                               <span className={"inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-bold " + verificationStyle(card.verification_status)}>
                                 <ShieldCheck className="h-3 w-3" />{verificationLabel(card.verification_status)}
                               </span>
                             </div>
-                            <h2 className="max-w-3xl text-[25px] font-black leading-[1.12] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[30px] lg:text-[34px]">{card.headline}</h2>
-                            <p className="mt-4 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">{card.description}</p>
-                            {card.why_it_matters && <p className="mt-3 max-w-2xl border-l-2 border-[var(--accent)]/35 pl-3 text-xs leading-5 text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Why it matters: </strong>{card.why_it_matters}</p>}
+                            <h2 className="max-w-3xl text-[22px] font-black leading-[1.1] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[25px] lg:text-[28px]">{index === activeSlide ? displayedHeadline : card.headline}</h2>
+                            <p className="mt-2 max-w-2xl text-[12px] leading-[1.5] text-[var(--text-secondary)]">{index === activeSlide ? displayedDescription : card.description}</p>
+                            {card.why_it_matters && <p className="mt-2 max-w-2xl border-l-2 border-[var(--accent)]/35 pl-2.5 text-[11px] leading-[1.45] text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Why it matters: </strong>{card.why_it_matters}</p>}
                             {(card.hiring_checks.length > 0 || card.cross_checks.length > 0) && (
-                              <div className="mt-4 max-w-2xl rounded-lg border border-[var(--border)] bg-[var(--background)]/70 p-3">
-                                <p className="mb-2 text-[9px] font-extrabold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
-                                  Corroborating evidence
-                                </p>
-                                {card.hiring_checks.slice(0, 2).map((check) => (
-                                  <div key={check.id} className="mb-2 last:mb-0">
-                                    <p className="text-[11px] font-bold text-[var(--text-primary)]">
-                                      {check.location} · {check.active_openings.toLocaleString("en-IN")} active openings
-                                    </p>
-                                    {check.common_functions.length > 0 && (
-                                      <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
-                                        Hiring functions: {check.common_functions.slice(0, 3).join(", ")}
-                                      </p>
-                                    )}
-                                    {check.examples.slice(0, 2).map((job, jobIndex) => (
-                                      <p key={check.id + "-job-" + jobIndex} className="mt-0.5 truncate text-[10px] text-[var(--text-secondary)]">
-                                        {job.url ? (
-                                          <a href={job.url} target="_blank" rel="noreferrer" className="hover:text-[var(--accent)] hover:underline">
-                                            {job.title || "View active opening"} ↗
-                                          </a>
-                                        ) : (job.title || "Active opening")}
-                                      </p>
+                              <div className="mt-2.5 max-w-2xl rounded-xl border border-[var(--border)] bg-gradient-to-br from-[var(--background)] to-[var(--surface)] p-2.5 shadow-[0_1px_2px_rgba(16,34,54,0.04)]">
+                                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
+                                    <p className="text-[9px] font-extrabold uppercase tracking-[0.13em] text-[var(--text-primary)]">Corroborating evidence</p>
+                                  </div>
+                                  <span className="text-[9px] font-semibold text-[var(--text-secondary)]">
+                                    {card.hiring_checks.length} location checks · {card.cross_checks.length} related records
+                                  </span>
+                                </div>
+                                {card.hiring_checks.length > 0 && (
+                                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                    {card.hiring_checks.slice(0, 2).map((check) => (
+                                      <div key={check.id} className="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2">
+                                        <div className="flex items-start justify-between gap-2">
+                                          <p className="min-w-0 truncate text-[10px] font-bold text-[var(--text-primary)]">{check.location}</p>
+                                          <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-extrabold tabular-nums text-[var(--accent)]">{check.active_openings.toLocaleString("en-IN")} jobs</span>
+                                        </div>
+                                        {check.common_functions.length > 0 && (
+                                          <p className="mt-1 truncate text-[9px] text-[var(--text-secondary)]">{check.common_functions.slice(0, 2).join(" · ")}</p>
+                                        )}
+                                        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
+                                          {check.examples.slice(0, 2).map((job, jobIndex) => (
+                                            <span key={check.id + "-job-" + jobIndex} className="max-w-full truncate text-[9px] text-[var(--text-secondary)]">
+                                              {job.url ? <a href={job.url} target="_blank" rel="noreferrer" className="hover:text-[var(--accent)] hover:underline">{job.title || "View opening"} ↗</a> : (job.title || "Active opening")}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      </div>
                                     ))}
                                   </div>
-                                ))}
-                                {card.cross_checks.slice(0, 2).map((check, checkIndex) => (
-                                  <p key={check.source_table + "-" + checkIndex} className="mt-1 truncate text-[10px] text-[var(--text-secondary)]">
-                                    Related {check.source_table.replaceAll("_", " ")}:{" "}
-                                    {check.source_url ? (
-                                      <a href={check.source_url} target="_blank" rel="noreferrer" className="font-semibold hover:text-[var(--accent)] hover:underline">
-                                        {check.title} ↗
+                                )}
+                                {card.cross_checks.length > 0 && (
+                                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                    {card.cross_checks.slice(0, 2).map((check, checkIndex) => (
+                                      <a key={check.source_table + "-" + checkIndex} href={check.source_url || undefined} target={check.source_url ? "_blank" : undefined} rel="noreferrer" className="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[9px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent)]">
+                                        <span className="truncate">{sourceCategory(check.source_table)} · {check.title}</span>
+                                        {check.source_url && <ArrowUpRight className="h-2.5 w-2.5 shrink-0" />}
                                       </a>
-                                    ) : check.title}
-                                  </p>
-                                ))}
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             )}
                           </div>
@@ -802,10 +820,10 @@ export default function BriefingPage() {
                             ))}
                           </div>
                         </div>
-                        <div className="relative min-h-[230px] overflow-hidden bg-slate-100 md:min-h-full">
+                        <div className="relative min-h-[210px] overflow-hidden bg-slate-100 md:min-h-full">
                           {card.image_url ? (
                             <a href={card.sources[0]?.url || "#"} target="_blank" rel="noreferrer" aria-label={"Open source for " + card.headline} className="absolute inset-0 block">
-                              <img src={card.image_url} alt={card.headline} className="h-full w-full object-cover transition duration-500 hover:scale-[1.025]" loading={index === activeSlide ? "eager" : "lazy"} />
+                              <img key={currentSnapshot.id + "-" + period + "-" + activeSlide + "-" + index} src={card.image_url} alt={card.headline} className={"h-full w-full object-cover transition duration-500 hover:scale-[1.025] " + (liveEffects && index === activeSlide ? "briefing-image-reveal" : "")} loading={index === activeSlide ? "eager" : "lazy"} />
                               <span className="absolute bottom-3 left-3 rounded-md bg-black/55 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">Open source image ↗</span>
                             </a>
                           ) : <EditorialVisual companyName={selectedCompetitor.name} card={card} />}

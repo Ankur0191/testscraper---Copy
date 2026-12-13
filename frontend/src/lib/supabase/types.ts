@@ -22,6 +22,7 @@ export type ProfileRow = {
   id: string;           // = auth.users.id
   full_name: string | null;
   avatar_url: string | null;
+  briefing_live_effects: boolean;
   created_at: string;
   updated_at: string;
 };

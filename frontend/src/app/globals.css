@@ -1158,3 +1158,15 @@ body {
   --sidebar-muted: #D5DEE9;
   --sidebar-subtle: #AEBFD2;
 }
+
+/* Optional live-reveal effect used by the Executive Briefing page. */
+@keyframes briefing-image-uncover {
+  from { clip-path: inset(0 100% 0 0); transform: scale(1.035); }
+  to { clip-path: inset(0 0 0 0); transform: scale(1); }
+}
+.briefing-image-reveal {
+  animation: briefing-image-uncover 1.25s cubic-bezier(0.2, 0.7, 0.15, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .briefing-image-reveal { animation: none !important; clip-path: none !important; }
+}
