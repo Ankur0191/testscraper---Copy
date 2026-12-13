@@ -12,7 +12,7 @@ import { useOrgContext } from "@/lib/context/OrgContext";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 
 const QUICK_LINKS = [
-  { label: "Executive briefing", href: "/", keywords: "signals intelligence overview brief" },
+  { label: "Command Center", href: "/", keywords: "signals intelligence overview brief command center" },
   { label: "Competitors & market landscape", href: "/competitors", keywords: "companies competition market map" },
   { label: "Market developments", href: "/news", keywords: "news contracts acquisitions partnerships launches" },
   { label: "Leadership & governance", href: "/governance", keywords: "board executives shareholders" },
