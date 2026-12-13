@@ -738,6 +738,29 @@ def _build_one(
         "status": "ready" if any(item["cards"] for item in valid_periods.values()) else "limited_evidence",
     }
 
+def _upsert_snapshot(
+    supabase: Any,
+    result: dict[str, Any],
+    model: str,
+    now: datetime,
+) -> None:
+    payload = {
+        "organization_id": result["organization_id"],
+        "competitor_id": result["competitor_id"],
+        "snapshot_date": now.date().isoformat(),
+        "generated_at": now.isoformat(),
+        "model": model,
+        "periods": result["periods"],
+        "source_counts": result["source_counts"],
+        "status": result["status"],
+        "updated_at": now.isoformat(),
+    }
+    supabase.table("competitor_briefing_snapshots").upsert(
+        payload,
+        on_conflict="organization_id,competitor_id,snapshot_date",
+    ).execute()
+
+
 def generate_all_briefings() -> dict[str, Any]:
     """Generate one daily snapshot for every tracked workspace company."""
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
@@ -830,6 +853,9 @@ def generate_all_briefings() -> dict[str, Any]:
             competitor = futures[future]
             try:
                 result = future.result()
+                # Persist each completed competitor immediately. If this bounded
+                # scheduled run is interrupted later, earlier snapshots remain visible.
+                _upsert_snapshot(supabase, result, model, now)
                 results.append(result)
                 logger.info(
                     "Prepared briefing snapshot: competitor=%s sources=%s cards_7d=%s",
@@ -868,21 +894,8 @@ def generate_all_briefings() -> dict[str, Any]:
 
     saved = 0
     for result in results:
-        payload = {
-            "organization_id": result["organization_id"],
-            "competitor_id": result["competitor_id"],
-            "snapshot_date": now.date().isoformat(),
-            "generated_at": now.isoformat(),
-            "model": model,
-            "periods": result["periods"],
-            "source_counts": result["source_counts"],
-            "status": result["status"],
-            "updated_at": now.isoformat(),
-        }
-        supabase.table("competitor_briefing_snapshots").upsert(
-            payload,
-            on_conflict="organization_id,competitor_id,snapshot_date",
-        ).execute()
+        # Refresh snapshots with the workspace-wide activity ranking computed above.
+        _upsert_snapshot(supabase, result, model, now)
         saved += 1
 
     return {
