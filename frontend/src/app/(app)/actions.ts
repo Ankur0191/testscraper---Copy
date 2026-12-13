@@ -3,6 +3,7 @@
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import type { HiringJobRow, TechnologyAssetRow, TechnologyObservationRow, TechnologyDetectionRow, CompetitorRow, TechnologyIntelligenceFindingRow, IndustrialFacilityRow, IndustrialEquipmentInventoryRow } from "@/lib/supabase/types";
 import { updateTag } from "next/cache";
+import { getActualHiringLocation } from "@/lib/supabase/queries/hiring";
 import { getTenantContext } from "@/lib/tenant/getTenantContext";
 import {
   fetchDashboardDataForOrganization,
@@ -13,16 +14,31 @@ import {
 // authenticated user's organization membership have been verified.
 
 export async function fetchAllHiringJobs() {
+  const { tenant, serverUser } = await getTenantContext();
+  if (!tenant || !serverUser || serverUser.member?.organizationId !== tenant.id) {
+    throw new Error("You do not have access to the active workspace.");
+  }
   const supabase = await createServiceRoleClient();
-  const { data, error } = await supabase
-    .from("hiring_jobs")
-    .select("*")
-    .order("company_name", { ascending: true })
-    .order("first_seen_at", { ascending: false })
-    .limit(1000);
-  
-  if (error) throw new Error(error.message);
-  return data as HiringJobRow[];
+  const rows: HiringJobRow[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase
+      .from("hiring_jobs")
+      .select("*")
+      .eq("organization_id", tenant.id)
+      .eq("is_active", true)
+      .order("id")
+      .range(offset, offset + 999);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as HiringJobRow[];
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
+  return rows.map(row => ({
+    ...row,
+    location: getActualHiringLocation(row),
+    description: null,
+    raw_data: null,
+  }));
 }
 
 export async function fetchAllTechnologyData() {
