@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, Clock3,
-  LoaderCircle, Newspaper, Radio, RefreshCw, Search, ShieldCheck, Target,
+  LoaderCircle, Newspaper, Radio, RefreshCw, Search, ShieldCheck, Sparkles, Target,
 } from "lucide-react";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
@@ -52,6 +52,21 @@ type Snapshot = {
   status: string;
 };
 
+type ManualBriefingRun = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  progress: number;
+  stage: string;
+  message: string;
+  error_message: string | null;
+  created_at: string;
+  started_at: string | null;
+  updated_at: string;
+  completed_at: string | null;
+};
+
 const PERIODS = [
   { value: "7", label: "Last 7 days" },
   { value: "10", label: "Last 10 days" },
@@ -90,6 +105,8 @@ export default function BriefingPage() {
   const [competitorsLoading, setCompetitorsLoading] = useState(true);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const [manualRun, setManualRun] = useState<ManualBriefingRun | null>(null);
+  const [manualRequestLoading, setManualRequestLoading] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -135,6 +152,7 @@ export default function BriefingPage() {
     let cancelled = false;
     async function loadPreparedSnapshot() {
       setSnapshots([]);
+      setManualRun(null);
       setActiveSlide(0);
       if (!organizationId || !selectedId || !SUPABASE_CONFIGURED) return;
       setSnapshotLoading(true);
@@ -150,6 +168,26 @@ export default function BriefingPage() {
           .limit(2);
         if (error) throw error;
         if (!cancelled) setSnapshots((data ?? []) as unknown as Snapshot[]);
+
+        const { data: runs, error: runError } = await supabase
+          .from("competitor_briefing_runs")
+          .select("id,organization_id,competitor_id,status,progress,stage,message,error_message,created_at,started_at,updated_at,completed_at")
+          .eq("organization_id", organizationId)
+          .eq("competitor_id", selectedId)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (runError) throw runError;
+        if (!cancelled && runs?.[0]) {
+          const latestRun = runs[0] as ManualBriefingRun;
+          const isStale = ["queued", "running"].includes(latestRun.status)
+            && Date.now() - new Date(latestRun.updated_at).getTime() > 6 * 60 * 1000;
+          setManualRun(isStale ? {
+            ...latestRun,
+            status: "failed",
+            error_message: "This preparation attempt stopped responding. Start it again to retry.",
+            message: "The previous preparation attempt stopped responding.",
+          } : latestRun);
+        }
       } catch (error) {
         if (!cancelled) setPageError(error instanceof Error ? error.message : "Prepared competitor briefing could not be loaded.");
       } finally {
@@ -190,6 +228,52 @@ export default function BriefingPage() {
   }, [cards.length, paused]);
   useEffect(() => { setActiveSlide(0); }, [selectedId, period]);
 
+  // Poll durable progress while a manual preparation is running. The run survives
+  // page refreshes because status and percentage are written to Supabase.
+  useEffect(() => {
+    if (!manualRun || !["queued", "running"].includes(manualRun.status) || !organizationId || !selectedId) return;
+    let cancelled = false;
+    const supabase = createClient();
+    const poll = async () => {
+      const { data, error } = await supabase
+        .from("competitor_briefing_runs")
+        .select("id,organization_id,competitor_id,status,progress,stage,message,error_message,created_at,started_at,updated_at,completed_at")
+        .eq("id", manualRun.id)
+        .eq("organization_id", organizationId)
+        .maybeSingle();
+      if (cancelled || error || !data) return;
+      const run = data as ManualBriefingRun;
+      const stale = ["queued", "running"].includes(run.status)
+        && Date.now() - new Date(run.updated_at).getTime() > 6 * 60 * 1000;
+      if (stale) {
+        setManualRun({
+          ...run,
+          status: "failed",
+          error_message: "This preparation attempt stopped responding. Start it again to retry.",
+          message: "The previous preparation attempt stopped responding.",
+        });
+        return;
+      }
+      setManualRun(run);
+      if (run.status === "completed") {
+        const { data: prepared } = await supabase
+          .from("competitor_briefing_snapshots")
+          .select("id,snapshot_date,generated_at,model,periods,source_counts,status")
+          .eq("organization_id", organizationId)
+          .eq("competitor_id", selectedId)
+          .order("snapshot_date", { ascending: false })
+          .limit(2);
+        if (!cancelled && prepared) setSnapshots(prepared as unknown as Snapshot[]);
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 1200);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [manualRun?.id, manualRun?.status, organizationId, selectedId]);
+
   const selectCompetitor = (company: CompetitorOption) => {
     setSelectedId(company.id);
     setDropdownOpen(false);
@@ -217,6 +301,87 @@ export default function BriefingPage() {
       setSnapshotLoading(false);
     }
   };
+
+  const startManualPreparation = async () => {
+    if (!selectedId || !organizationId || manualRequestLoading) return;
+    setManualRequestLoading(true);
+    setPageError(null);
+    const runId = crypto.randomUUID();
+    const startedAt = new Date().toISOString();
+    setManualRun({
+      id: runId,
+      organization_id: organizationId,
+      competitor_id: selectedId,
+      status: "running",
+      progress: 2,
+      stage: "starting",
+      message: "Connecting to the RivalMap intelligence engine.",
+      error_message: null,
+      created_at: startedAt,
+      started_at: startedAt,
+      updated_at: startedAt,
+      completed_at: null,
+    });
+    try {
+      const supabase = createClient();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error("Your session has expired. Sign in again to prepare this briefing.");
+
+      const apiBase = (process.env.NEXT_PUBLIC_RIVALMAP_AI_API_URL || "").replace(/\\/+$/, "");
+      if (!apiBase) throw new Error("The RivalMap intelligence API is not configured.");
+
+      const response = await fetch(apiBase + "/briefings/manual", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + accessToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ run_id: runId, competitor_id: selectedId }),
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(responseBody.detail || "The briefing could not be started.");
+      }
+      await refreshSnapshot();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The briefing could not be prepared.";
+      setPageError(message);
+      // Prefer the durable server status if the API request ended after the run started.
+      try {
+        const supabase = createClient();
+        const { data } = await supabase
+          .from("competitor_briefing_runs")
+          .select("id,organization_id,competitor_id,status,progress,stage,message,error_message,created_at,started_at,updated_at,completed_at")
+          .eq("id", runId)
+          .maybeSingle();
+        if (data) {
+          setManualRun(data as ManualBriefingRun);
+        } else {
+          setManualRun((current) => current?.id === runId ? {
+            ...current,
+            status: "failed",
+            stage: "failed",
+            message: "The briefing could not be started.",
+            error_message: message,
+          } : current);
+        }
+      } catch {
+        setManualRun((current) => current?.id === runId ? {
+          ...current,
+          status: "failed",
+          stage: "failed",
+          message: "The briefing could not be started.",
+          error_message: message,
+        } : current);
+      }
+    } finally {
+      setManualRequestLoading(false);
+    }
+  };
+
+  const manualRunActive = manualRun?.status === "running" || manualRun?.status === "queued";
 
   return (
     <main className="min-h-full bg-[var(--background)] px-3 py-5 sm:px-5 lg:px-7 lg:py-7">
@@ -266,6 +431,16 @@ export default function BriefingPage() {
             <select aria-label="Briefing reporting period" value={period} onChange={(event) => setPeriod(event.target.value)} className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text-primary)] shadow-sm outline-none focus:border-[var(--accent)]">
               {PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
+            <button
+              type="button"
+              onClick={() => void startManualPreparation()}
+              disabled={!selectedId || manualRequestLoading || manualRunActive}
+              title="Force-generate the selected competitor briefing now"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-xs font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {manualRunActive || manualRequestLoading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {manualRunActive ? "Preparing..." : "Prepare now"}
+            </button>
             <button type="button" onClick={() => void refreshSnapshot()} disabled={snapshotLoading || !selectedId} title="Reload the latest prepared snapshot" className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm transition hover:text-[var(--accent)] disabled:opacity-50">
               {snapshotLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             </button>
@@ -278,13 +453,22 @@ export default function BriefingPage() {
             {currentSnapshot ? <>Prepared {formatDate(currentSnapshot.generated_at, true)} · {formatDate(currentSnapshot.snapshot_date)}</> : "Waiting for the first prepared briefing snapshot"}
           </div>
           <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
-            {currentSnapshot?.status === "limited_evidence" ? "Limited source coverage" : currentSnapshot ? "Precomputed intelligence" : "No snapshot yet"}
+            {manualRunActive ? "Preparing · " + manualRun?.progress + "%" : manualRun?.status === "failed" ? "Last attempt failed" : currentSnapshot?.status === "limited_evidence" ? "Limited source coverage" : currentSnapshot ? "Precomputed intelligence" : "No snapshot yet"}
           </span>
         </div>
 
         {pageError && (
           <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{pageError}</span>
+          </div>
+        )}
+
+        {manualRun?.status === "failed" && currentSnapshot && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+            <span>{manualRun.error_message || "The latest manual preparation failed. Your previous briefing is still available."}</span>
+            <button type="button" onClick={() => void startManualPreparation()} disabled={manualRequestLoading} className="inline-flex items-center gap-1.5 font-bold underline underline-offset-2 disabled:opacity-50">
+              <Sparkles className="h-3.5 w-3.5" /> Retry preparation
+            </button>
           </div>
         )}
 
@@ -301,8 +485,51 @@ export default function BriefingPage() {
         ) : !currentSnapshot || !currentPeriod ? (
           <section className="flex min-h-[330px] flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center">
             {selectedCompetitor.logo_url && <img src={selectedCompetitor.logo_url} alt="" className="mb-4 h-12 max-w-[150px] object-contain" />}
-            <h2 className="text-lg font-bold text-[var(--text-primary)]">Briefing is being prepared</h2>
-            <p className="mt-2 max-w-lg text-sm leading-6 text-[var(--text-secondary)]">No prepared {period}-day briefing is available for {selectedCompetitor.name} yet. The background intelligence run will publish a snapshot here when analysis is complete.</p>
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">
+              {manualRunActive ? "Preparing the briefing" : manualRun?.status === "failed" ? "Briefing preparation stopped" : "No briefing available yet"}
+            </h2>
+            <p className="mt-2 max-w-lg text-sm leading-6 text-[var(--text-secondary)]">
+              {manualRunActive
+                ? manualRun?.message
+                : manualRun?.status === "failed"
+                  ? manualRun.error_message || "The preparation did not finish. Retry the briefing."
+                  : "No prepared " + period + "-day briefing is available for " + selectedCompetitor.name + " yet. You can start a fresh analysis now."}
+            </p>
+            {manualRunActive && manualRun && (
+              <div className="mt-6 w-full max-w-xl text-left" aria-live="polite">
+                <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+                  <span className="font-semibold text-[var(--text-primary)]">{manualRun.message}</span>
+                  <span className="shrink-0 font-black tabular-nums text-[var(--accent)]">{manualRun.progress}%</span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Briefing preparation progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={manualRun.progress}
+                  className="h-2.5 overflow-hidden rounded-full bg-[var(--background)]"
+                >
+                  <div className="h-full rounded-full bg-[var(--accent)] transition-all duration-500" style={{ width: manualRun.progress + "%" }} />
+                </div>
+                <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+                  {manualRun.stage.replaceAll("_", " ")}
+                </p>
+              </div>
+            )}
+            {!manualRunActive && (
+              <button
+                type="button"
+                onClick={() => void startManualPreparation()}
+                disabled={manualRequestLoading}
+                className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-5 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:opacity-50"
+              >
+                {manualRequestLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {manualRun?.status === "failed" ? "Retry briefing" : "Prepare briefing now"}
+              </button>
+            )}
+            {manualRun?.status === "completed" && !currentSnapshot && (
+              <p className="mt-3 text-xs text-amber-700">The generator completed, but the saved briefing is not visible yet. Refresh the snapshot or run it again.</p>
+            )}
           </section>
         ) : (
           <>
