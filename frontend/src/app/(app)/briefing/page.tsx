@@ -124,7 +124,7 @@ function EditorialVisual({ companyName, card }: { companyName: string; card: Bri
     : ["developments", "news_events", "news_items"].includes(table || "") ? Newspaper
     : Building2;
   return (
-    <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#eaf0f7] via-[#dce7f2] to-[#b8cce0]">
+    <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#eaf0f7] via-[#dce7f2] to-[#b8cce0] briefing-editorial-visual">
       <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-white/50 blur-3xl" />
       <div className="absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#4a79aa]/15 blur-3xl" />
       <div className="absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(36,69,105,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(36,69,105,.12)_1px,transparent_1px)] [background-size:28px_28px]" />
