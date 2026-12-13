@@ -62,6 +62,10 @@ For each period, select up to three stories that matter most within that period.
 A period may legitimately have fewer than three cards, or none. Never pad the
 briefing with filler. Headlines should be specific and executive-friendly;
 descriptions should be short, factual and explain why the development matters.
+Also provide up to four "what to watch next" items. Every item must be a
+specific, observable follow-up tied to supplied source IDs; do not invent a
+future event or imply certainty. If no useful monitoring trigger exists, return
+an empty list. Keep implications separate from verified facts.
 Return only the requested structured output."""
 
 def _iso(value: Any) -> str | None:
@@ -159,8 +163,27 @@ class _PublicRedirectHandler(urllib.request.HTTPRedirectHandler):
             raise urllib.error.HTTPError(newurl, code, "Redirect to a non-public address blocked", headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
+def _jsonld_image_candidates(value: Any) -> list[str]:
+    """Collect image URLs from common JSON-LD image and thumbnail fields."""
+    found: list[str] = []
+    if isinstance(value, str):
+        if value.startswith(("http://", "https://", "/")):
+            found.append(value)
+    elif isinstance(value, list):
+        for item in value[:20]:
+            found.extend(_jsonld_image_candidates(item))
+    elif isinstance(value, dict):
+        for key in ("image", "thumbnailUrl", "contentUrl", "url"):
+            if key in value:
+                found.extend(_jsonld_image_candidates(value[key]))
+        for key, item in value.items():
+            if key not in {"image", "thumbnailUrl", "contentUrl", "url"} and isinstance(item, (dict, list)):
+                found.extend(_jsonld_image_candidates(item))
+    return found[:30]
+
+
 def _fetch_open_graph_image(article_url: str | None) -> str | None:
-    """Extract a public og:image from an original source page; never fetch private hosts."""
+    """Extract a relevant public editorial image without using logos or private hosts."""
     if not article_url or not _safe_public_url(article_url):
         return None
     try:
@@ -172,21 +195,64 @@ def _fetch_open_graph_image(article_url: str | None) -> str | None:
             },
         )
         opener = urllib.request.build_opener(_PublicRedirectHandler())
-        with opener.open(request, timeout=3) as response:
+        with opener.open(request, timeout=4) as response:
             if "text/html" not in (response.headers.get("Content-Type") or "").lower():
                 return None
-            html = response.read(500_000).decode("utf-8", errors="replace")
+            html = response.read(750_000).decode("utf-8", errors="replace")
+            final_url = response.geturl()
         soup = BeautifulSoup(html, "html.parser")
-        candidates = []
-        for selector, attr in (
-            ({"property": "og:image"}, "content"),
-            ({"name": "twitter:image"}, "content"),
-            ({"property": "og:image:secure_url"}, "content"),
+        candidates: list[str] = []
+
+        # Preferred editorial and social preview metadata.
+        for selector in (
+            {"property": "og:image"},
+            {"property": "og:image:secure_url"},
+            {"name": "twitter:image"},
+            {"name": "twitter:image:src"},
+            {"itemprop": "image"},
         ):
-            node = soup.find("meta", attrs=selector)
-            if node and node.get(attr):
-                candidates.append(urllib.parse.urljoin(article_url, node.get(attr)))
+            for node in soup.find_all("meta", attrs=selector, limit=3):
+                raw = node.get("content")
+                if raw:
+                    candidates.append(urllib.parse.urljoin(final_url, raw))
+
+        # JSON-LD frequently contains the primary article image when Open Graph is absent.
+        for script in soup.find_all("script", attrs={"type": "application/ld+json"}, limit=8):
+            try:
+                payload = json.loads(script.string or script.get_text() or "{}")
+                candidates.extend(
+                    urllib.parse.urljoin(final_url, item)
+                    for item in _jsonld_image_candidates(payload)
+                )
+            except (json.JSONDecodeError, TypeError, ValueError):
+                continue
+
+        # Last resort: article/figure images, including lazy-loaded CMS attributes.
+        for image in soup.select("article img, main img, figure img")[:12]:
+            raw_values = [
+                image.get("src"),
+                image.get("data-src"),
+                image.get("data-lazy-src"),
+                image.get("data-original"),
+            ]
+            for attr in ("srcset", "data-srcset"):
+                srcset = image.get(attr) or ""
+                if srcset:
+                    # Prefer the largest declared image variant.
+                    raw_values.append(srcset.split(",")[-1].strip().split(" ")[0])
+            for raw in raw_values:
+                if raw:
+                    candidates.append(urllib.parse.urljoin(final_url, raw))
+
+        seen: set[str] = set()
         for candidate in candidates:
+            candidate = candidate.strip()
+            if not candidate or candidate in seen:
+                continue
+            seen.add(candidate)
+            lowered = urllib.parse.urlparse(candidate).path.lower()
+            if any(token in lowered for token in ("logo", "avatar", "favicon", "icon", "sprite", "social-share")):
+                continue
             if _safe_public_url(candidate):
                 return candidate
     except Exception as exc:
@@ -451,7 +517,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                 str(days): {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": ["executive_headline", "executive_summary", "cards", "opportunities", "risks", "latest_developments"],
+                    "required": ["executive_headline", "executive_summary", "cards", "opportunities", "risks", "latest_developments", "what_to_watch"],
                     "properties": {
                         "executive_headline": {"type": "string"},
                         "executive_summary": {"type": "string"},
@@ -510,6 +576,18 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                                 },
                             },
                         },
+                        "what_to_watch": {
+                            "type": "array", "maxItems": 4,
+                            "items": {
+                                "type": "object", "additionalProperties": False,
+                                "required": ["headline", "description", "source_ids"],
+                                "properties": {
+                                    "headline": {"type": "string"},
+                                    "description": {"type": "string"},
+                                    "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
+                                },
+                            },
+                        },
                     },
                 }
                 for days in PERIODS
@@ -563,11 +641,24 @@ def _prepare_period(
         if not source_ids:
             continue
         cross_ids = _valid_source_ids(card.get("cross_check_ids"), all_valid_ids)
-        source_tables = {evidence_by_id[item]["source_table"] for item in source_ids + cross_ids}
         hiring_ids = [item for item in card.get("hiring_group_ids", []) if str(item) in hiring_by_id]
         primary = evidence_by_id[source_ids[0]]
         image_url = image_cache.get(primary.get("url") or "") or None
-        verification = "cross_checked" if len(source_tables) >= 2 or hiring_ids else "single_source"
+        # A second database table or a related job listing is not automatically
+        # an independent source. Count distinct public source hosts instead.
+        source_hosts = set()
+        for source_id in source_ids + cross_ids:
+            source_url = evidence_by_id[source_id].get("url")
+            if source_url:
+                host = (urllib.parse.urlparse(source_url).hostname or "").lower()
+                if host:
+                    source_hosts.add(host.removeprefix("www."))
+        if len(source_hosts) >= 3:
+            verification = "strong_evidence"
+        elif len(source_hosts) >= 2:
+            verification = "cross_corroborated"
+        else:
+            verification = "source_supported"
         cross_checks = [
             {
                 "source_table": evidence_by_id[item]["source_table"],
@@ -606,19 +697,26 @@ def _prepare_period(
             "source_url": source["url"],
             "source_name": source["source_name"],
             "source_id": source["id"],
+            "source_table": source["source_table"],
+            "category": source.get("category"),
         })
+    what_to_watch = _filter_period_items(raw.get("what_to_watch"), period_valid_ids)
     return {
         "days": days,
         "executive_headline": _as_text(raw.get("executive_headline"), 220),
         "executive_summary": _as_text(raw.get("executive_summary"), 700),
         "cards": cards,
         "metrics": {
+            # Evidence items are deduplicated, dated source records — not AI scores.
             "signals": len(period_evidence),
+            "evidence_reviewed": len(period_evidence),
+            "featured_developments": len(cards),
             "opportunities": len(opportunities),
             "risks": len(risks),
         },
         "opportunities": opportunities,
         "risks": risks,
+        "what_to_watch": what_to_watch,
         "latest_developments": developments,
         "activity_ranking": [],
     }

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, Clock3,
+  AlertTriangle, ArrowUpRight, Building2, BriefcaseBusiness, CheckCircle2,
+  ChevronDown, ChevronLeft, ChevronRight, Clock3, Cpu, Eye, Factory,
   LoaderCircle, Newspaper, Radio, RefreshCw, Search, ShieldCheck, Sparkles, Target,
 } from "lucide-react";
 import { useOrgContext } from "@/lib/context/OrgContext";
@@ -29,18 +30,19 @@ type BriefingCard = {
   source_ids: string[]; sources: SourceItem[];
   cross_checks: { source_table: string; title: string; source_url: string | null }[];
   hiring_checks: HiringCheck[];
-  verification_status: "cross_checked" | "single_source";
+  verification_status: "strong_evidence" | "cross_corroborated" | "source_supported" | "cross_checked" | "single_source";
   image_url: string | null;
 };
 type BriefingPeriod = {
   days: number; executive_headline: string; executive_summary: string;
   cards: BriefingCard[];
-  metrics: { signals: number; opportunities: number; risks: number };
+  metrics: { signals: number; evidence_reviewed?: number; featured_developments?: number; opportunities: number; risks: number };
   opportunities: { headline: string; description: string; source_ids: string[] }[];
   risks: { headline: string; description: string; source_ids: string[] }[];
+  what_to_watch?: { headline: string; description: string; source_ids: string[] }[];
   latest_developments: {
     date: string; headline: string; description: string; source_url: string | null;
-    source_name: string; source_id: string;
+    source_name: string; source_id: string; source_table?: string; category?: string | null;
   }[];
   activity_ranking: {
     competitor_id: string; competitor_name: string; signal_count: number; rank: number;
@@ -95,6 +97,56 @@ function classificationStyle(value: BriefingCard["classification"]) {
   return "border-blue-200 bg-blue-50 text-blue-700";
 }
 
+function verificationLabel(value: BriefingCard["verification_status"]) {
+  if (value === "strong_evidence") return "Multiple independent sources";
+  if (value === "cross_corroborated" || value === "cross_checked") return "Cross-corroborated";
+  return "Source-supported";
+}
+function verificationStyle(value: BriefingCard["verification_status"]) {
+  if (value === "strong_evidence") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  if (value === "cross_corroborated" || value === "cross_checked") return "border-sky-200 bg-sky-50 text-sky-700";
+  return "border-slate-200 bg-slate-50 text-slate-600";
+}
+function sourceCategory(table?: string) {
+  if (table === "technology_intelligence_findings") return "Technology";
+  if (table === "industrial_facilities") return "Facilities";
+  if (table === "social_posts") return "Social";
+  if (table === "hiring_jobs") return "Hiring";
+  if (["developments", "news_events", "news_items"].includes(table || "")) return "News";
+  return "Other";
+}
+function EditorialVisual({ companyName, card }: { companyName: string; card: BriefingCard }) {
+  const table = card.sources?.[0]?.source_table;
+  const category = sourceCategory(table);
+  const VisualIcon = table === "technology_intelligence_findings" ? Cpu
+    : table === "industrial_facilities" ? Factory
+    : table === "social_posts" ? BriefcaseBusiness
+    : ["developments", "news_events", "news_items"].includes(table || "") ? Newspaper
+    : Building2;
+  return (
+    <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#eaf0f7] via-[#dce7f2] to-[#b8cce0]">
+      <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-white/50 blur-3xl" />
+      <div className="absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#4a79aa]/15 blur-3xl" />
+      <div className="absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(36,69,105,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(36,69,105,.12)_1px,transparent_1px)] [background-size:28px_28px]" />
+      <div className="relative flex h-full min-h-[230px] flex-col justify-between p-6 sm:p-8">
+        <div className="flex items-center justify-between gap-2">
+          <span className="rounded-full border border-white/70 bg-white/60 px-3 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#315477] backdrop-blur">{category} intelligence</span>
+          <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#526e8b]">RivalMap</span>
+        </div>
+        <div className="flex flex-col items-center text-center">
+          <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-[28px] border border-white/80 bg-white/55 text-[#315d8a] shadow-xl shadow-[#496d91]/10 backdrop-blur"><VisualIcon className="h-12 w-12" strokeWidth={1.35} /></div>
+          <p className="max-w-sm text-lg font-black tracking-tight text-[#213d5a]">{card.business_line || category + " development"}</p>
+          <p className="mt-1 text-xs font-medium text-[#57718c]">{card.geography || "Competitive landscape"}</p>
+        </div>
+        <div className="flex items-end justify-between gap-3">
+          <div><p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#55718f]">Company briefing</p><p className="mt-1 text-sm font-black text-[#254766]">{companyName}</p></div>
+          <span className="rounded-md border border-white/70 bg-white/55 px-2 py-1 text-[8px] font-semibold text-[#58718b]">Illustrative category visual</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function BriefingPage() {
   const { organizationId } = useOrgContext();
   const [competitors, setCompetitors] = useState<CompetitorOption[]>([]);
@@ -104,6 +156,9 @@ export default function BriefingPage() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [competitorsLoading, setCompetitorsLoading] = useState(true);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const [peerSnapshots, setPeerSnapshots] = useState<Snapshot[]>([]);
+  const [peerRefreshKey, setPeerRefreshKey] = useState(0);
+  const [developmentFilter, setDevelopmentFilter] = useState("all");
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const [manualRun, setManualRun] = useState<ManualBriefingRun | null>(null);
   const [manualRequestLoading, setManualRequestLoading] = useState(false);
@@ -147,6 +202,35 @@ export default function BriefingPage() {
     void loadCompetitors();
     return () => { cancelled = true; };
   }, [organizationId]);
+
+  useEffect(() => {
+    if (!organizationId || !competitors.length || !SUPABASE_CONFIGURED) {
+      setPeerSnapshots([]);
+      return;
+    }
+    let cancelled = false;
+    async function loadPeerSnapshots() {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("competitor_briefing_snapshots")
+          .select("id,snapshot_date,generated_at,model,periods,source_counts,status,competitor_id")
+          .eq("organization_id", organizationId)
+          .in("competitor_id", competitors.map((company) => company.id))
+          .order("generated_at", { ascending: false })
+          .limit(200);
+        if (error) throw error;
+        if (!cancelled) setPeerSnapshots((data ?? []) as unknown as Snapshot[]);
+      } catch (error) {
+        if (!cancelled) {
+          console.warn("Could not load peer briefing snapshots:", error);
+          setPeerSnapshots([]);
+        }
+      }
+    }
+    void loadPeerSnapshots();
+    return () => { cancelled = true; };
+  }, [organizationId, competitors, peerRefreshKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -216,10 +300,29 @@ export default function BriefingPage() {
   const previousPeriod = previousSnapshot?.periods?.[period] ?? null;
   const cards = currentPeriod?.cards ?? [];
   const latest = currentPeriod?.latest_developments ?? [];
-  const ranking = currentPeriod?.activity_ranking ?? [];
-  const maxSignalCount = Math.max(1, ...ranking.map((item) => item.signal_count));
-  const currentMetrics = currentPeriod?.metrics ?? { signals: 0, opportunities: 0, risks: 0 };
+  const currentMetrics = currentPeriod?.metrics ?? { signals: 0, evidence_reviewed: 0, featured_developments: 0, opportunities: 0, risks: 0 };
   const previousMetrics = previousPeriod?.metrics;
+  const evidenceReviewed = currentMetrics.evidence_reviewed ?? currentMetrics.signals ?? 0;
+  const featuredDevelopments = currentMetrics.featured_developments ?? cards.length;
+  const ranking = useMemo(() => {
+    const latestByCompetitor = new Map<string, Snapshot>();
+    for (const snapshot of peerSnapshots) {
+      const competitorId = (snapshot as Snapshot & { competitor_id?: string }).competitor_id;
+      if (competitorId && !latestByCompetitor.has(competitorId)) latestByCompetitor.set(competitorId, snapshot);
+    }
+    return competitors.map((company) => {
+      const snapshot = latestByCompetitor.get(company.id);
+      const metric = snapshot?.periods?.[period]?.metrics;
+      return { competitor_id: company.id, competitor_name: company.name,
+        signal_count: metric?.evidence_reviewed ?? metric?.signals ?? 0, snapshot_available: !!snapshot };
+    }).sort((a, b) => Number(b.snapshot_available) - Number(a.snapshot_available)
+      || b.signal_count - a.signal_count || a.competitor_name.localeCompare(b.competitor_name))
+      .map((item, index) => ({ ...item, rank: index + 1 }));
+  }, [competitors, peerSnapshots, period]);
+  const maxSignalCount = Math.max(1, ...ranking.map((item) => item.signal_count));
+  const visibleLatest = useMemo(() => developmentFilter === "all" ? latest
+    : latest.filter((item) => sourceCategory(item.source_table) === developmentFilter),
+  [latest, developmentFilter]);
 
   useEffect(() => {
     if (cards.length < 2 || paused) return;
@@ -264,6 +367,7 @@ export default function BriefingPage() {
           .order("snapshot_date", { ascending: false })
           .limit(2);
         if (!cancelled && prepared) setSnapshots(prepared as unknown as Snapshot[]);
+        if (!cancelled) setPeerRefreshKey((value) => value + 1);
       }
     };
     void poll();
@@ -294,6 +398,7 @@ export default function BriefingPage() {
         .limit(2);
       if (error) throw error;
       setSnapshots((data ?? []) as unknown as Snapshot[]);
+      setPeerRefreshKey((value) => value + 1);
       setPageError(null);
     } catch (error) {
       setPageError(error instanceof Error ? error.message : "Could not refresh the prepared briefing.");
@@ -550,9 +655,9 @@ export default function BriefingPage() {
                             <div className="mb-4 flex flex-wrap items-center gap-2">
                               <span className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.17em] text-[var(--accent)]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Executive briefing</span>
                               <span className={"rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wide " + classificationStyle(card.classification)}>{card.classification}</span>
-                              {card.verification_status === "cross_checked" ? (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700"><ShieldCheck className="h-3 w-3" />Cross-checked</span>
-                              ) : <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-semibold text-slate-600">Source linked</span>}
+                              <span className={"inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-bold " + verificationStyle(card.verification_status)}>
+                                <ShieldCheck className="h-3 w-3" />{verificationLabel(card.verification_status)}
+                              </span>
                             </div>
                             <h2 className="max-w-3xl text-[25px] font-black leading-[1.12] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[30px] lg:text-[34px]">{card.headline}</h2>
                             <p className="mt-4 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">{card.description}</p>
@@ -607,24 +712,25 @@ export default function BriefingPage() {
                             ))}
                           </div>
                         </div>
-                        <div className="relative min-h-[210px] overflow-hidden bg-slate-100 md:min-h-full">
+                        <div className="relative min-h-[230px] overflow-hidden bg-slate-100 md:min-h-full">
                           {card.image_url ? (
-                            <img src={card.image_url} alt={card.headline} className="absolute inset-0 h-full w-full object-cover" loading={index === activeSlide ? "eager" : "lazy"} />
-                          ) : selectedCompetitor.logo_url ? (
-                            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 p-10"><img src={selectedCompetitor.logo_url} alt={selectedCompetitor.name + " logo"} className="max-h-24 max-w-[65%] object-contain" /></div>
-                          ) : (
-                            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#dbe7f2] to-[#a9bfd4]"><span className="text-5xl font-black text-slate-600/40">{selectedCompetitor.name.slice(0, 1)}</span></div>
-                          )}
-                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent" />
-                          <span className="absolute bottom-3 right-3 rounded-md bg-black/45 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">{selectedCompetitor.name}</span>
+                            <a href={card.sources[0]?.url || "#"} target="_blank" rel="noreferrer" aria-label={"Open source for " + card.headline} className="absolute inset-0 block">
+                              <img src={card.image_url} alt={card.headline} className="h-full w-full object-cover transition duration-500 hover:scale-[1.025]" loading={index === activeSlide ? "eager" : "lazy"} />
+                              <span className="absolute bottom-3 left-3 rounded-md bg-black/55 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">Open source image ↗</span>
+                            </a>
+                          ) : <EditorialVisual companyName={selectedCompetitor.name} card={card} />}
                         </div>
                       </article>
                     ))}
                   </div>
                   {cards.length > 1 && (
                     <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-2.5">
-                      <div className="flex items-center gap-1.5">
-                        {cards.map((_, index) => <button key={index} type="button" aria-label={"Show briefing story " + (index + 1)} onClick={() => setActiveSlide(index)} className={"h-1.5 rounded-full transition-all " + (index === activeSlide ? "w-6 bg-[var(--accent)]" : "w-1.5 bg-[var(--border)] hover:bg-[var(--text-secondary)]")} />)}
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setActiveSlide((activeSlide - 1 + cards.length) % cards.length)} aria-label="Previous briefing story" className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--background)]"><ChevronLeft className="h-3.5 w-3.5" /></button>
+                        <div className="flex items-center gap-1.5">
+                          {cards.map((_, index) => <button key={index} type="button" aria-label={"Show briefing story " + (index + 1)} onClick={() => setActiveSlide(index)} className={"h-1.5 rounded-full transition-all " + (index === activeSlide ? "w-6 bg-[var(--accent)]" : "w-1.5 bg-[var(--border)] hover:bg-[var(--text-secondary)]")} />)}
+                        </div>
+                        <button type="button" onClick={() => setActiveSlide((activeSlide + 1) % cards.length)} aria-label="Next briefing story" className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--background)]"><ChevronRight className="h-3.5 w-3.5" /></button>
                       </div>
                       <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">{activeSlide + 1} / {cards.length} · Auto briefing</span>
                     </div>
@@ -640,14 +746,19 @@ export default function BriefingPage() {
             </section>
 
             <section className="mt-5">
-              <div className="mb-2 flex items-center justify-between">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--text-secondary)]">Executive snapshot</h2>
-                <span className="text-[10px] text-[var(--text-secondary)]">{currentSnapshot.source_counts?.total_evidence_records ?? 0} source records analysed · {currentSnapshot.source_counts?.active_hiring_openings_observed ?? 0} active openings cross-checked</span>
+                <span className="text-[10px] text-[var(--text-secondary)]">
+                  {currentSnapshot.source_counts?.total_evidence_records ?? 0} records in 90-day evidence pool
+                  {" · "}{(currentSnapshot.source_counts?.active_hiring_openings_observed ?? 0).toLocaleString("en-IN")} active job listings observed
+                  {" · "}{currentSnapshot.source_counts?.hiring_locations_observed ?? 0} hiring locations
+                </span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <MetricCard icon={<Radio className="h-4 w-4" />} label="Signals" value={currentMetrics.signals} change={changeLabel(currentMetrics.signals, previousMetrics?.signals)} subtitle="Source-backed records in this period" tone="blue" />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <MetricCard icon={<Radio className="h-4 w-4" />} label="Evidence items" value={evidenceReviewed} change={changeLabel(evidenceReviewed, previousMetrics?.evidence_reviewed ?? previousMetrics?.signals)} subtitle="Deduplicated source records in the selected period" tone="blue" />
+                <MetricCard icon={<Newspaper className="h-4 w-4" />} label="Featured developments" value={featuredDevelopments} change={changeLabel(featuredDevelopments, previousMetrics?.featured_developments)} subtitle="Material stories selected for executive attention" tone="violet" />
                 <MetricCard icon={<Target className="h-4 w-4" />} label="Opportunities" value={currentMetrics.opportunities} change={changeLabel(currentMetrics.opportunities, previousMetrics?.opportunities)} subtitle="Evidence-supported opportunities" tone="green" />
-                <MetricCard icon={<AlertTriangle className="h-4 w-4" />} label="Risks" value={currentMetrics.risks} change={changeLabel(currentMetrics.risks, previousMetrics?.risks)} subtitle="Evidence-supported risk indicators" tone="amber" />
+                <MetricCard icon={<AlertTriangle className="h-4 w-4" />} label="Risks" value={currentMetrics.risks} change={changeLabel(currentMetrics.risks, previousMetrics?.risks)} subtitle={currentMetrics.risks === 0 ? "No material risks identified in this period" : "Evidence-supported risk indicators"} tone="amber" />
               </div>
               <p className="mt-2 text-right text-[9px] text-[var(--text-secondary)]">Change compares with the previous daily briefing snapshot, when available.</p>
             </section>
@@ -655,20 +766,29 @@ export default function BriefingPage() {
             <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)]">
               <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
                 <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
-                  <div><h2 className="text-sm font-extrabold text-[var(--text-primary)]">Latest developments</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">Chronological source-backed updates</p></div>
+                  <div><h2 className="text-sm font-extrabold text-[var(--text-primary)]">Latest developments</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">Up to six curated, chronological source-backed updates</p></div>
                   <Newspaper className="h-4 w-4 text-[var(--text-secondary)]" />
                 </div>
+                <div className="flex flex-wrap gap-1.5 border-b border-[var(--border)] px-3 py-2">
+                  {[
+                    { value: "all", label: "All" },
+                    { value: "News", label: "News" },
+                    { value: "Technology", label: "Technology" },
+                    { value: "Facilities", label: "Facilities" },
+                    { value: "Social", label: "Social" },
+                  ].map((filter) => <button key={filter.value} type="button" onClick={() => setDevelopmentFilter(filter.value)} className={"rounded-full px-2.5 py-1 text-[9px] font-bold transition " + (developmentFilter === filter.value ? "bg-[var(--accent)] text-white" : "bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]")}>{filter.label}</button>)}
+                </div>
                 <div className="divide-y divide-[var(--border)]">
-                  {latest.length ? latest.map((item) => (
+                  {visibleLatest.length ? visibleLatest.map((item) => (
                     <div key={item.source_id} className="flex gap-3 px-4 py-3">
                       <span className="w-[76px] shrink-0 pt-0.5 text-[9px] font-semibold text-[var(--text-secondary)]">{formatDate(item.date)}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold leading-5 text-[var(--text-primary)]">{item.headline}</p>
+                        <div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold leading-5 text-[var(--text-primary)]">{item.headline}</p><span className="rounded-full bg-[var(--background)] px-2 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">{sourceCategory(item.source_table)}</span></div>
                         {item.description && <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[var(--text-secondary)]">{item.description}</p>}
                         {item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-[var(--accent)] hover:underline">{item.source_name || "Source"} <ArrowUpRight className="h-2.5 w-2.5" /></a>}
                       </div>
                     </div>
-                  )) : <p className="px-4 py-8 text-center text-xs text-[var(--text-secondary)]">No source-backed developments in this window.</p>}
+                  )) : <p className="px-4 py-8 text-center text-xs text-[var(--text-secondary)]">{latest.length ? "No developments match this filter." : "No source-backed developments in this window."}</p>}
                 </div>
               </div>
 
@@ -679,24 +799,32 @@ export default function BriefingPage() {
                 </div>
                 <div className="space-y-3 px-4 py-4">
                   {ranking.length ? ranking.map((item) => (
-                    <button key={item.competitor_id} type="button" onClick={() => setSelectedId(item.competitor_id)} className="group grid w-full grid-cols-[minmax(90px,120px)_minmax(0,1fr)_32px] items-center gap-2 text-left">
+                    <button key={item.competitor_id} type="button" onClick={() => setSelectedId(item.competitor_id)} className="group grid w-full grid-cols-[minmax(90px,120px)_minmax(0,1fr)_70px] items-center gap-2 text-left">
                       <span className={"truncate text-[10px] font-semibold " + (item.competitor_id === selectedId ? "text-[var(--accent)]" : "text-[var(--text-primary)]")}>{item.competitor_name}</span>
                       <span className="h-2 overflow-hidden rounded-full bg-[var(--background)]">
-                        <span className="block h-full rounded-full bg-[#2777D7] transition-all group-hover:bg-[var(--accent)]" style={{ width: Math.max(2, (item.signal_count / maxSignalCount) * 100) + "%" }} />
+                        <span className="block h-full rounded-full bg-[#2777D7] transition-all group-hover:bg-[var(--accent)]" style={{ width: item.snapshot_available ? Math.max(2, (item.signal_count / maxSignalCount) * 100) + "%" : "0%" }} />
                       </span>
-                      <span className="text-right text-[10px] font-bold tabular-nums text-[var(--text-secondary)]">{item.signal_count}</span>
+                      <span className="text-right text-[9px] font-bold tabular-nums text-[var(--text-secondary)]">{item.snapshot_available ? item.signal_count.toLocaleString("en-IN") : "Pending"}</span>
                     </button>
-                  )) : <p className="py-8 text-center text-xs text-[var(--text-secondary)]">No activity ranking is available yet.</p>}
+                  )) : <p className="py-8 text-center text-xs text-[var(--text-secondary)]">Peer briefing snapshots have not been prepared yet.</p>}
                 </div>
               </div>
             </section>
 
-            {(currentPeriod.opportunities.length > 0 || currentPeriod.risks.length > 0) && (
-              <section className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {currentPeriod.opportunities.length > 0 && <InsightList title="Opportunity signals" icon={<Target className="h-4 w-4 text-emerald-600" />} items={currentPeriod.opportunities} />}
-                {currentPeriod.risks.length > 0 && <InsightList title="Strategic risks" icon={<AlertTriangle className="h-4 w-4 text-amber-600" />} items={currentPeriod.risks} />}
-              </section>
-            )}
+            <section className="mt-5 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                <div><h2 className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]"><Eye className="h-4 w-4 text-[var(--accent)]" />Strategic outlook</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">AI interpretation of this evidence window · implications are not confirmed facts</p></div>
+                <span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[9px] font-semibold text-[var(--text-secondary)]">{period}-day view</span>
+              </div>
+              <div className="px-4 py-4">
+                {currentPeriod.executive_summary ? <p className="max-w-5xl text-sm leading-6 text-[var(--text-secondary)]">{currentPeriod.executive_summary}</p> : <p className="text-xs text-[var(--text-secondary)]">There is not enough source-backed evidence to produce a broader strategic summary for this period.</p>}
+                <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
+                  <InsightList title="Emerging opportunities" icon={<Target className="h-4 w-4 text-emerald-600" />} items={currentPeriod.opportunities} emptyText="No material opportunity identified." />
+                  <InsightList title="Strategic risks" icon={<AlertTriangle className="h-4 w-4 text-amber-600" />} items={currentPeriod.risks} emptyText="No material risks identified in this period." />
+                  <InsightList title="What to watch next" icon={<Eye className="h-4 w-4 text-sky-600" />} items={currentPeriod.what_to_watch ?? []} emptyText="No specific follow-up trigger was identified." />
+                </div>
+              </div>
+            </section>
           </>
         )}
       </div>
@@ -714,6 +842,7 @@ function MetricCard({
     blue: "border-t-blue-600 bg-blue-50/40",
     green: "border-t-emerald-600 bg-emerald-50/40",
     amber: "border-t-amber-500 bg-amber-50/40",
+    violet: "border-t-violet-600 bg-violet-50/40",
   }[tone];
   return (
     <div className={"rounded-xl border border-[var(--border)] border-t-[3px] p-4 shadow-sm " + styles}>
@@ -728,21 +857,22 @@ function MetricCard({
 }
 
 function InsightList({
-  title, icon, items,
+  title, icon, items, emptyText = "No supported items in this period.",
 }: {
   title: string; icon: React.ReactNode;
   items: { headline: string; description: string; source_ids: string[] }[];
+  emptyText?: string;
 }) {
   return (
     <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
       <div className="mb-3 flex items-center gap-2">{icon}<h2 className="text-xs font-extrabold text-[var(--text-primary)]">{title}</h2></div>
       <div className="space-y-3">
-        {items.map((item, index) => (
+        {items.length ? items.map((item, index) => (
           <div key={item.headline + "-" + index} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
             <p className="text-xs font-bold text-[var(--text-primary)]">{item.headline}</p>
             <p className="mt-1 text-[10px] leading-4 text-[var(--text-secondary)]">{item.description}</p>
           </div>
-        ))}
+        )) : <p className="py-2 text-[10px] leading-4 text-[var(--text-secondary)]">{emptyText}</p>}
       </div>
     </div>
   );
