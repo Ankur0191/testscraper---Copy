@@ -349,7 +349,7 @@ export default function Sidebar({
           ease: "easeOut",
         }}
         className={cn(
-          "rivalmap-chrome h-screen bg-[var(--sidebar)] text-[var(--sidebar-fg)] flex flex-col shrink-0 z-50 relative",
+          "rivalmap-chrome h-screen md:h-full min-h-0 bg-[var(--sidebar)] text-[var(--sidebar-fg)] flex flex-col shrink-0 z-50 relative",
           "fixed md:relative top-0 left-0",
           "border-r border-[var(--sidebar-border)] shadow-sm md:shadow-none",
           "max-md:!w-[220px]",

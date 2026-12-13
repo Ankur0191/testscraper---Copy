@@ -75,7 +75,7 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
     <NotificationProvider>
       <WorkspaceThemeSync />
       <NavigationDiagnostics />
-      <div className="flex h-screen w-full bg-[var(--color-background)] overflow-hidden">
+      <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[var(--color-background)]">
         <Sidebar
           isCollapsed={isSidebarCollapsed}
           setIsCollapsed={setIsSidebarCollapsed}
@@ -83,10 +83,10 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
           mounted={mounted}
         />
 
-        <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)} serverUser={serverUser} />
           {pathname !== "/briefing" && !pathname.startsWith("/briefing/") && <GlobalFinancialCurrencyBar />}
-          <main className="flex-1 overflow-y-auto bg-[var(--background)]">
+          <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[var(--background)]">
             {children}
           </main>
         </div>

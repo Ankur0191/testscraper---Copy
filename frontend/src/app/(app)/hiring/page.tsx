@@ -22,7 +22,20 @@ const work = (j: HiringJobRow) => {
   return value === "onsite" || value === "on site" ? "On-site" : value.replace(/\b\w/g, s => s.toUpperCase());
 };
 const detected = (j: HiringJobRow) => Date.parse(j.first_seen_at);
-const fmt = (s: string | null) => s && Number.isFinite(Date.parse(s)) ? new Date(s).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const fmt = (value: string | null) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+};
+const formatPosted = (postedText: string | null, postedAt: string | null) => {
+  const value = postedText?.trim();
+  if (!value) return fmt(postedAt);
+  // Some sources put a raw ISO timestamp in posted_text instead of a human label.
+  if (/^\\d{4}-\\d{2}-\\d{2}(?:[Tt ]|$)/.test(value)) return fmt(value);
+  return value;
+};
 
 function roleFunction(title: string) {
   if (/\b(engineer\w*|developer\w*|software|architect\w*|technician\w*|data|qa)\b/i.test(title)) return "Engineering";
@@ -64,7 +77,7 @@ function safeUrl(value: string | null) { try { const u = new URL(value || ""); r
 function Source({ job }: { job: HiringJobRow }) { const url = safeUrl(job.canonical_url); return url ? <a className={link + " inline-flex items-center gap-1"} href={url} target="_blank" rel="noopener noreferrer" aria-label={"Open source for " + job.title}><ExternalLink size={15}/><span className="sr-only">Open source</span></a> : <span className="text-slate-400">—</span>; }
 function exportCsv(jobs: HiringJobRow[]) {
   const cell = (v: unknown) => { let t = String(v ?? ""); if (/^[\s]*[=+@-]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
-  const rows = [["Company","Role","Location","Function","Seniority","Work arrangement","Employment type","Applicants","Posted","First detected","Source","URL"], ...jobs.map(j => [company(j), j.title, location(j), roleFunction(j.title), seniority(j.title), work(j), j.employment_type, j.applicant_count, j.posted_text ?? j.posted_at, j.first_seen_at, j.source_type, safeUrl(j.canonical_url)])];
+  const rows = [["Company","Role","Location","Function","Seniority","Work arrangement","Employment type","Applicants","Posted","First detected","Source","URL"], ...jobs.map(j => [company(j), j.title, location(j), roleFunction(j.title), seniority(j.title), work(j), j.employment_type, j.applicant_count, formatPosted(j.posted_text, j.posted_at), fmt(j.first_seen_at), j.source_type, safeUrl(j.canonical_url)])];
   const url = URL.createObjectURL(new Blob(["\uFEFF" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a"); a.href = url; a.download = "rivalmap-hiring.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -135,7 +148,7 @@ export default function HiringPage() {
     {label:"Week-on-week", value:change === null ? "—" : (change > 0 ? "+" : "")+change.toFixed(1)+"%", icon:change !== null && change>0 ? <ArrowUpRight size={25}/> : <ArrowDownRight size={25}/>, color:"bg-amber-50 text-amber-700", note:"First detection"},
     {label:"Companies with openings", value:number(metrics.companies.filter(r=>r.name!=="Unknown").length), icon:<Users size={25}/>, color:"bg-blue-50 text-blue-700"},
   ];
-  return <div className="min-h-full bg-[#edf2fa] p-4 text-[#122039] sm:p-6">
+  return <div className="min-h-full w-full min-w-0 overflow-x-clip bg-[#edf2fa] p-4 text-[#122039] sm:p-6">
     <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-3xl font-bold tracking-tight text-[#0b1931]">Hiring Intelligence</h1><p className="mt-1 text-sm text-[#455873]">Monitor competitor hiring activity and emerging talent priorities.</p></div><div className="flex flex-wrap gap-2"><button className={button} disabled={loading || !visible.length} onClick={()=>exportCsv(visible)}><Download size={17}/>Export</button><button className={button+" border-[#1559e8] bg-[#1559e8] text-white hover:bg-blue-700"} onClick={()=>void load()} disabled={loading}><RefreshCw size={17} className={loading?"animate-spin":""}/>Refresh data</button></div></header>
     {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error} <button className="underline" onClick={()=>void load()}>Retry</button></div>}
     {loading && !jobs.length ? <div className="flex min-h-[45vh] items-center justify-center"><RivalMapLoader/></div> : <>
@@ -156,7 +169,27 @@ export default function HiringPage() {
       <Card title="Leadership watch"><div className="overflow-x-auto"><table className="w-full min-w-[480px] text-left text-xs"><thead className="bg-[#e8edf5] text-[#20334f]"><tr>{["Company","Role","Location","Source"].map(h=><th key={h} className="px-2 py-2 font-semibold">{h}</th>)}</tr></thead><tbody>{metrics.leadership.slice(0,3).map(j=><tr key={j.id} className="border-b border-slate-100 hover:bg-blue-50"><td className="px-2 py-2"><span className="flex items-center gap-2"><Logo name={company(j)}/>{company(j)}</span></td><td className="px-2 py-2 font-medium">{j.title}</td><td className="px-2 py-2 text-slate-600">{location(j)}</td><td className="px-2 py-2"><Source job={j}/></td></tr>)}</tbody></table>{!metrics.leadership.length&&<p className="py-3 text-sm text-slate-500">No title-based leadership vacancies detected.</p>}</div><button className={link+" mt-2 text-xs font-semibold"} onClick={()=>selectSeniority("Director / Executive")}>View all {number(metrics.leadership.length)} leadership listings</button></Card>
     </div>
     <Card title="Function mix" className="mb-3"><Mix rows={metrics.functions} total={total} onSelect={selectFunction}/><p className="mt-2 text-xs text-slate-500">Title-based classification; Operations &amp; Other includes unclassified roles.</p></Card>
-    <section id="hiring-listings" className={panel+" scroll-mt-4"}><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Job listings</h2><p className="text-xs text-slate-500">{number(visible.length)} matching active openings</p></div><div className="flex flex-wrap items-center gap-2"><label className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-500"/><input className={control+" pl-9 pr-3"} aria-label="Search roles, companies or locations" placeholder="Search roles, companies…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></label><button className={button} onClick={clear}>Clear filters</button></div></div><div className="mb-3 flex flex-wrap gap-2">{[selectedCompany,selectedRegion,selectedFunction,selectedSeniority,selectedWork,selectedMonth].filter(Boolean).map((s,i)=><span key={i} className="rounded bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800">{s}</span>)}</div><div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead className="bg-[#e8edf5]"><tr>{["Company","Role","Location","Seniority","Work arrangement","Employment type","Applicants","Posted","First detected","Source"].map(h=><th className="px-2 py-2 font-semibold" key={h}>{h}</th>)}</tr></thead><tbody>{visible.slice((currentPage-1)*25,currentPage*25).map(j=><tr key={j.id} className="border-b border-slate-100 hover:bg-blue-50"><td className="px-2 py-2"><span className="flex items-center gap-2"><Logo name={company(j)}/>{company(j)}</span></td><td className="px-2 py-2 font-medium">{j.title}</td><td className="px-2 py-2">{location(j)}</td><td className="px-2 py-2">{seniority(j.title)}</td><td className="px-2 py-2">{work(j)}</td><td className="px-2 py-2">{j.employment_type||"—"}</td><td className="px-2 py-2">{j.applicant_count??"—"}</td><td className="px-2 py-2">{j.posted_text??fmt(j.posted_at)}</td><td className="px-2 py-2 whitespace-nowrap">{fmt(j.first_seen_at)}</td><td className="px-2 py-2"><span className="flex gap-1">{j.source_type}<Source job={j}/></span></td></tr>)}</tbody></table>{!visible.length&&<p className="p-6 text-center text-sm text-slate-500">No matching active openings. Try clearing filters.</p>}</div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600"><span>{visible.length?number((currentPage-1)*25+1):"0"}–{number(Math.min(currentPage*25,visible.length))} of {number(visible.length)}</span><div className="flex items-center gap-2"><button className={button} onClick={()=>setPage(currentPage-1)} disabled={currentPage===1}>Previous</button><span>Page {currentPage} / {pageCount}</span><button className={button} onClick={()=>setPage(currentPage+1)} disabled={currentPage===pageCount}>Next</button></div></div></section>
+    <section id="hiring-listings" className={panel+" scroll-mt-4"}><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Job listings</h2><p className="text-xs text-slate-500">{number(visible.length)} matching active openings</p></div><div className="flex flex-wrap items-center gap-2"><label className="relative"><Search size={16} className="absolute left-3 top-3 text-slate-500"/><input className={control+" pl-9 pr-3"} aria-label="Search roles, companies or locations" placeholder="Search roles, companies…" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></label><button className={button} onClick={clear}>Clear filters</button></div></div><div className="mb-3 flex flex-wrap gap-2">{[selectedCompany,selectedRegion,selectedFunction,selectedSeniority,selectedWork,selectedMonth].filter(Boolean).map((s,i)=><span key={i} className="rounded bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800">{s}</span>)}</div><div className="max-w-full overflow-x-auto overscroll-x-contain"><table aria-label="Hiring job listings" className="w-full min-w-[1180px] table-fixed text-left text-xs"><colgroup><col style={{width:"10%"}}/><col style={{width:"20%"}}/><col style={{width:"15%"}}/><col style={{width:"10%"}}/><col style={{width:"10%"}}/><col style={{width:"9%"}}/><col style={{width:"6%"}}/><col style={{width:"8%"}}/><col style={{width:"7%"}}/><col style={{width:"5%"}}/></colgroup><thead className="bg-[#e8edf5]"><tr>{["Company","Role","Location","Seniority","Work arrangement","Employment type","Applicants","Posted","First detected","Source"].map(h=><th scope="col" className="px-2 py-2 font-semibold leading-tight" key={h}>{h}</th>)}</tr></thead><tbody>
+{visible.slice((currentPage-1)*25,currentPage*25).map(j=>(
+  <tr key={j.id} className="border-b border-slate-100 hover:bg-blue-50">
+    <td className="px-2 py-2 align-top">
+      <span className="flex min-w-0 items-center gap-2">
+        <Logo name={company(j)}/>
+        <span className="min-w-0 break-words">{company(j)}</span>
+      </span>
+    </td>
+    <td className="px-2 py-2 align-top break-words font-medium leading-snug">{j.title}</td>
+    <td className="px-2 py-2 align-top break-words">{location(j)}</td>
+    <td className="px-2 py-2 align-top break-words">{seniority(j.title)}</td>
+    <td className="px-2 py-2 align-top break-words">{work(j)}</td>
+    <td className="px-2 py-2 align-top break-words">{j.employment_type||"—"}</td>
+    <td className="px-2 py-2 align-top whitespace-nowrap">{j.applicant_count??"—"}</td>
+    <td className="px-2 py-2 align-top whitespace-nowrap">{formatPosted(j.posted_text,j.posted_at)}</td>
+    <td className="px-2 py-2 align-top whitespace-nowrap">{fmt(j.first_seen_at)}</td>
+    <td className="px-2 py-2 align-top break-words"><span className="flex items-center gap-1">{j.source_type}<Source job={j}/></span></td>
+  </tr>
+))}
+</tbody></table>{!visible.length&&<p className="p-6 text-center text-sm text-slate-500">No matching active openings. Try clearing filters.</p>}</div><div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600"><span>{visible.length?number((currentPage-1)*25+1):"0"}–{number(Math.min(currentPage*25,visible.length))} of {number(visible.length)}</span><div className="flex items-center gap-2"><button className={button} onClick={()=>setPage(currentPage-1)} disabled={currentPage===1}>Previous</button><span>Page {currentPage} / {pageCount}</span><button className={button} onClick={()=>setPage(currentPage+1)} disabled={currentPage===pageCount}>Next</button></div></div></section>
     </>}
   </div>;
 }
