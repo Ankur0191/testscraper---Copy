@@ -699,6 +699,13 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Authenticated RivalMap layout: the app shell/main is the only vertical scroller. */
+html.rivalmap-app-shell,
+html.rivalmap-app-shell body {
+  height: 100%;
+  overflow: hidden;
+}
+
 @layer utilities {
   .scrollbar-hide::-webkit-scrollbar {
     display: none;

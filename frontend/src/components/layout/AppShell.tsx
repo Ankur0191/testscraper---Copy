@@ -32,6 +32,14 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
+  // The authenticated app owns scrolling inside <main>; prevent a second
+  // scrollbar on the document itself. The class is removed on route exit.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("rivalmap-app-shell");
+    return () => root.classList.remove("rivalmap-app-shell");
+  }, []);
+
   // Download competitor logos once per workspace in small authenticated batches.
   useEffect(() => {
     if (!organizationId) return;
