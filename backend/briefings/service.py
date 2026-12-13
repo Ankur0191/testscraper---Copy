@@ -543,17 +543,26 @@ def _prepare_period(
     job_groups: list[dict[str, Any]],
     image_cache: dict[str, str | None],
 ) -> dict[str, Any]:
-    valid_ids = {item["id"] for item in evidence}
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=days)
     evidence_by_id = {item["id"]: item for item in evidence}
+    period_evidence = [
+        item for item in evidence
+        if (_datetime(item["published_at"]) or datetime.min.replace(tzinfo=timezone.utc)) >= cutoff
+    ]
+    period_valid_ids = {item["id"] for item in period_evidence}
+    all_valid_ids = set(evidence_by_id)
     hiring_by_id = {item["id"]: item for item in job_groups}
     cards = []
     for card in raw.get("cards", [])[:3]:
         if not isinstance(card, dict):
             continue
-        source_ids = _valid_source_ids(card.get("source_ids"), valid_ids)
+        # A headline must be anchored to a source published inside its own window.
+        # Cross-check evidence may come from the wider 90-day context.
+        source_ids = _valid_source_ids(card.get("source_ids"), period_valid_ids)
         if not source_ids:
             continue
-        cross_ids = _valid_source_ids(card.get("cross_check_ids"), valid_ids)
+        cross_ids = _valid_source_ids(card.get("cross_check_ids"), all_valid_ids)
         source_tables = {evidence_by_id[item]["source_table"] for item in source_ids + cross_ids}
         hiring_ids = [item for item in card.get("hiring_group_ids", []) if str(item) in hiring_by_id]
         primary = evidence_by_id[source_ids[0]]
@@ -583,11 +592,11 @@ def _prepare_period(
             "verification_status": verification,
             "image_url": image_url,
         })
-    opportunities = _filter_period_items(raw.get("opportunities"), valid_ids)
-    risks = _filter_period_items(raw.get("risks"), valid_ids)
+    opportunities = _filter_period_items(raw.get("opportunities"), period_valid_ids)
+    risks = _filter_period_items(raw.get("risks"), period_valid_ids)
     developments = []
     for item in raw.get("latest_developments", [])[:6]:
-        if not isinstance(item, dict) or str(item.get("source_id")) not in valid_ids:
+        if not isinstance(item, dict) or str(item.get("source_id")) not in period_valid_ids:
             continue
         source = evidence_by_id[str(item["source_id"])]
         developments.append({
@@ -598,11 +607,6 @@ def _prepare_period(
             "source_name": source["source_name"],
             "source_id": source["id"],
         })
-    period_evidence = [
-        item for item in evidence
-        if (_datetime(item["published_at"]) or datetime.min.replace(tzinfo=timezone.utc))
-        >= datetime.now(timezone.utc) - timedelta(days=days)
-    ]
     return {
         "days": days,
         "executive_headline": _as_text(raw.get("executive_headline"), 220),
@@ -637,6 +641,14 @@ def _analyse_competitor(
         },
         "reporting_cutoff_utc": datetime.now(timezone.utc).isoformat(),
         "available_periods_days": list(PERIODS),
+        "period_evidence_source_ids": {
+            str(days): [
+                item["id"] for item in evidence
+                if (_datetime(item["published_at"]) or datetime.min.replace(tzinfo=timezone.utc))
+                >= datetime.now(timezone.utc) - timedelta(days=days)
+            ]
+            for days in PERIODS
+        },
         "evidence_records": evidence,
         "active_hiring_cross_checks": {
             "active_opening_count_observed": active_job_count,
