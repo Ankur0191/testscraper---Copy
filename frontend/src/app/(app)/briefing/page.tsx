@@ -1,245 +1,484 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, LoaderCircle, Search, X } from "lucide-react";
+import {
+  AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, Clock3,
+  LoaderCircle, Newspaper, Radio, RefreshCw, Search, ShieldCheck, Target,
+} from "lucide-react";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 
 type CompetitorOption = {
-  id: string;
-  name: string;
-  slug: string;
-  domain: string | null;
+  id: string; name: string; slug: string; domain: string | null;
+  logo_url: string | null; is_primary: boolean;
+};
+type SourceItem = {
+  id: string; title: string; source_name: string; url: string | null;
+  published_at: string; source_table: string;
+};
+type HiringCheck = {
+  id: string; location: string; active_openings: number;
+  common_functions: string[];
+  examples: { title: string; url: string | null; posted_at: string | null }[];
+};
+type BriefingCard = {
+  headline: string; description: string; why_it_matters: string;
+  classification: "signal" | "opportunity" | "risk";
+  priority: "high" | "medium" | "low";
+  geography: string | null; business_line: string | null;
+  source_ids: string[]; sources: SourceItem[];
+  cross_checks: { source_table: string; title: string; source_url: string | null }[];
+  hiring_checks: HiringCheck[];
+  verification_status: "cross_checked" | "single_source";
+  image_url: string | null;
+};
+type BriefingPeriod = {
+  days: number; executive_headline: string; executive_summary: string;
+  cards: BriefingCard[];
+  metrics: { signals: number; opportunities: number; risks: number };
+  opportunities: { headline: string; description: string; source_ids: string[] }[];
+  risks: { headline: string; description: string; source_ids: string[] }[];
+  latest_developments: {
+    date: string; headline: string; description: string; source_url: string | null;
+    source_name: string; source_id: string;
+  }[];
+  activity_ranking: {
+    competitor_id: string; competitor_name: string; signal_count: number; rank: number;
+  }[];
+};
+type Snapshot = {
+  id: string; snapshot_date: string; generated_at: string; model: string;
+  periods: Record<string, BriefingPeriod>; source_counts: Record<string, number>;
+  status: string;
 };
 
-const REPORT_PERIODS = [
-  { label: "Past 10 days", value: "10" },
-  { label: "Past 30 days", value: "30" },
-  { label: "Past 90 days", value: "90" },
-  { label: "Past 180 days", value: "180" },
-  { label: "Past 365 days", value: "365" },
-  { label: "Custom range", value: "custom" },
+const PERIODS = [
+  { value: "7", label: "Last 7 days" },
+  { value: "10", label: "Last 10 days" },
+  { value: "30", label: "Last 30 days" },
+  { value: "90", label: "Last 90 days" },
 ];
+
+function formatDate(value?: string | null, withTime = false) {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleString("en-GB", withTime
+    ? { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }
+    : { day: "2-digit", month: "short", year: "numeric" });
+}
+function changeLabel(current: number, previous?: number) {
+  if (previous === undefined || previous === null) return null;
+  if (previous === 0 && current === 0) return "No change";
+  if (previous === 0) return "New";
+  const change = Math.round(((current - previous) / previous) * 100);
+  return (change > 0 ? "+" : "") + change + "%";
+}
+function classificationStyle(value: BriefingCard["classification"]) {
+  if (value === "opportunity") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  if (value === "risk") return "border-amber-200 bg-amber-50 text-amber-800";
+  return "border-blue-200 bg-blue-50 text-blue-700";
+}
 
 export default function BriefingPage() {
   const { organizationId } = useOrgContext();
   const [competitors, setCompetitors] = useState<CompetitorOption[]>([]);
-  const [selected, setSelected] = useState<CompetitorOption[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [period, setPeriod] = useState("7");
   const [search, setSearch] = useState("");
-  const [period, setPeriod] = useState("10");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [competitorsLoading, setCompetitorsLoading] = useState(true);
+  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-
     async function loadCompetitors() {
+      setCompetitorsLoading(true);
+      setPageError(null);
       if (!organizationId || !SUPABASE_CONFIGURED) {
         setCompetitors([]);
-        setLoading(false);
+        setCompetitorsLoading(false);
         return;
       }
-
-      setLoading(true);
-      setLoadError(null);
       try {
         const supabase = createClient();
         const { data, error } = await supabase
           .from("competitors")
-          .select("id,name,slug,domain,is_primary,is_tracked")
+          .select("id,name,slug,domain,logo_url,is_primary,is_tracked")
           .eq("organization_id", organizationId)
           .eq("is_tracked", true)
-          .eq("is_primary", false)
+          .order("is_primary", { ascending: false })
           .order("name", { ascending: true });
-
         if (error) throw error;
         if (!cancelled) {
-          setCompetitors((data ?? []).map((row) => ({
-            id: row.id,
-            name: row.name,
-            slug: row.slug,
-            domain: row.domain ?? null,
-          })));
+          const rows = (data ?? []) as CompetitorOption[];
+          setCompetitors(rows);
+          setSelectedId((current) => current && rows.some((row) => row.id === current)
+            ? current
+            : (rows.find((row) => row.is_primary)?.id ?? rows[0]?.id ?? ""));
         }
       } catch (error) {
-        if (!cancelled) {
-          setLoadError(error instanceof Error ? error.message : "Competitors could not be loaded.");
-        }
+        if (!cancelled) setPageError(error instanceof Error ? error.message : "Competitors could not be loaded.");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setCompetitorsLoading(false);
       }
     }
-
     void loadCompetitors();
     return () => { cancelled = true; };
   }, [organizationId]);
 
-  const matchingCompetitors = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return [];
-    return competitors
-      .filter((company) =>
-        !selected.some((chosen) => chosen.id === company.id) &&
-        [company.name, company.domain ?? "", company.slug].some((value) => value.toLowerCase().includes(query))
-      )
-      .slice(0, 8);
-  }, [competitors, search, selected]);
+  useEffect(() => {
+    let cancelled = false;
+    async function loadPreparedSnapshot() {
+      setSnapshots([]);
+      setActiveSlide(0);
+      if (!organizationId || !selectedId || !SUPABASE_CONFIGURED) return;
+      setSnapshotLoading(true);
+      setPageError(null);
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("competitor_briefing_snapshots")
+          .select("id,snapshot_date,generated_at,model,periods,source_counts,status")
+          .eq("organization_id", organizationId)
+          .eq("competitor_id", selectedId)
+          .order("snapshot_date", { ascending: false })
+          .limit(2);
+        if (error) throw error;
+        if (!cancelled) setSnapshots((data ?? []) as unknown as Snapshot[]);
+      } catch (error) {
+        if (!cancelled) setPageError(error instanceof Error ? error.message : "Prepared competitor briefing could not be loaded.");
+      } finally {
+        if (!cancelled) setSnapshotLoading(false);
+      }
+    }
+    void loadPreparedSnapshot();
+    return () => { cancelled = true; };
+  }, [organizationId, selectedId]);
 
-  const addCompetitor = (company: CompetitorOption) => {
-    setSelected((current) => current.some((item) => item.id === company.id) ? current : [...current, company]);
+  const selectedCompetitor = useMemo(
+    () => competitors.find((company) => company.id === selectedId) ?? null,
+    [competitors, selectedId],
+  );
+  const filteredCompetitors = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return competitors.filter((company) =>
+      !query || [company.name, company.domain ?? "", company.slug]
+        .some((value) => value.toLowerCase().includes(query))
+    );
+  }, [competitors, search]);
+
+  const currentSnapshot = snapshots[0] ?? null;
+  const previousSnapshot = snapshots[1] ?? null;
+  const currentPeriod = currentSnapshot?.periods?.[period] ?? null;
+  const previousPeriod = previousSnapshot?.periods?.[period] ?? null;
+  const cards = currentPeriod?.cards ?? [];
+  const latest = currentPeriod?.latest_developments ?? [];
+  const ranking = currentPeriod?.activity_ranking ?? [];
+  const maxSignalCount = Math.max(1, ...ranking.map((item) => item.signal_count));
+  const currentMetrics = currentPeriod?.metrics ?? { signals: 0, opportunities: 0, risks: 0 };
+  const previousMetrics = previousPeriod?.metrics;
+
+  useEffect(() => {
+    if (cards.length < 2 || paused) return;
+    const timer = window.setInterval(() => setActiveSlide((index) => (index + 1) % cards.length), 6500);
+    return () => window.clearInterval(timer);
+  }, [cards.length, paused]);
+  useEffect(() => { setActiveSlide(0); }, [selectedId, period]);
+
+  const selectCompetitor = (company: CompetitorOption) => {
+    setSelectedId(company.id);
+    setDropdownOpen(false);
     setSearch("");
   };
 
-  const removeCompetitor = (id: string) => {
-    setSelected((current) => current.filter((company) => company.id !== id));
+  const refreshSnapshot = async () => {
+    if (!organizationId || !selectedId) return;
+    setSnapshotLoading(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("competitor_briefing_snapshots")
+        .select("id,snapshot_date,generated_at,model,periods,source_counts,status")
+        .eq("organization_id", organizationId)
+        .eq("competitor_id", selectedId)
+        .order("snapshot_date", { ascending: false })
+        .limit(2);
+      if (error) throw error;
+      setSnapshots((data ?? []) as unknown as Snapshot[]);
+      setPageError(null);
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : "Could not refresh the prepared briefing.");
+    } finally {
+      setSnapshotLoading(false);
+    }
   };
 
   return (
-    <main className="min-h-full bg-[var(--background)] px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-7">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
-            RivalMap Intelligence
-          </p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            Briefing
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--text-secondary)]">
-            Prepare competitor briefings from recent developments across your tracked companies.
-          </p>
-        </header>
+    <main className="min-h-full bg-[var(--background)] px-3 py-5 sm:px-5 lg:px-7 lg:py-7">
+      <div className="mx-auto max-w-[1500px]">
+        <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+          <div className="min-w-0">
+            <p className="mb-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[var(--accent)]">RivalMap Intelligence</p>
+            <h1 className="text-2xl font-black tracking-[-0.035em] text-[var(--text-primary)] sm:text-3xl">Executive briefing</h1>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">Prepared competitor intelligence, cross-checked against the latest available RivalMap evidence.</p>
+          </div>
 
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_240px]">
-            <div className="min-w-0">
-              <label htmlFor="briefing-company-search" className="mb-2 block text-xs font-semibold text-[var(--text-primary)]">
-                Select competitors
-              </label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
-                <input
-                  id="briefing-company-search"
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search company name or domain..."
-                  autoComplete="off"
-                  className="h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-10 pr-4 text-sm text-[var(--text-primary)] outline-none transition placeholder:text-[var(--text-secondary)]/70 focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-                />
-                {search.trim() && (
-                  <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-xl">
-                    {loading ? (
-                      <div className="flex items-center gap-2 px-3 py-3 text-xs text-[var(--text-secondary)]">
-                        <LoaderCircle className="h-4 w-4 animate-spin" /> Loading competitors...
-                      </div>
-                    ) : matchingCompetitors.length ? (
-                      matchingCompetitors.map((company) => (
-                        <button
-                          key={company.id}
-                          type="button"
-                          onClick={() => addCompetitor(company)}
-                          className="flex w-full items-center justify-between gap-3 border-b border-[var(--border)] px-3 py-3 text-left last:border-0 hover:bg-[var(--background)]"
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold text-[var(--text-primary)]">{company.name}</span>
-                            {company.domain && <span className="mt-0.5 block truncate text-[11px] text-[var(--text-secondary)]">{company.domain}</span>}
-                          </span>
-                          <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">Add</span>
-                        </button>
-                      ))
-                    ) : (
-                      <p className="px-3 py-3 text-xs text-[var(--text-secondary)]">
-                        {loadError ? "Company search is unavailable." : "No matching tracked competitors."}
-                      </p>
-                    )}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setDropdownOpen((open) => !open)}
+                aria-expanded={dropdownOpen}
+                className="flex h-10 min-w-[210px] items-center justify-between gap-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-sm font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]"
+              >
+                <span className="min-w-0 truncate">{selectedCompetitor?.name ?? (competitorsLoading ? "Loading companies..." : "Select competitor")}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+              </button>
+              {dropdownOpen && (
+                <div className="absolute right-0 top-11 z-30 w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+                  <div className="border-b border-[var(--border)] p-2.5">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+                      <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search a company..." className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
+                    </div>
                   </div>
-                )}
-              </div>
-
-              <div className="mt-3 flex min-h-9 flex-wrap gap-2">
-                {selected.map((company) => (
-                  <span key={company.id} className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--accent)]/25 bg-[var(--accent)]/10 py-1 pl-3 pr-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                    <span className="max-w-[220px] truncate">{company.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeCompetitor(company.id)}
-                      aria-label={`Remove ${company.name}`}
-                      className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--text-primary)]"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-                {!selected.length && (
-                  <span className="py-1 text-xs text-[var(--text-secondary)]">No companies selected yet.</span>
-                )}
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="briefing-period" className="mb-2 block text-xs font-semibold text-[var(--text-primary)]">
-                Reporting period
-              </label>
-              <div className="relative">
-                <select
-                  id="briefing-period"
-                  value={period}
-                  onChange={(event) => setPeriod(event.target.value)}
-                  className="h-11 w-full appearance-none rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 pr-9 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-                >
-                  {REPORT_PERIODS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
-              </div>
-
-              {period === "custom" && (
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <label className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                    From
-                    <input
-                      type="date"
-                      value={startDate}
-                      max={endDate || undefined}
-                      onChange={(event) => setStartDate(event.target.value)}
-                      className="mt-1 h-9 w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 text-xs text-[var(--text-primary)]"
-                    />
-                  </label>
-                  <label className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                    To
-                    <input
-                      type="date"
-                      value={endDate}
-                      min={startDate || undefined}
-                      onChange={(event) => setEndDate(event.target.value)}
-                      className="mt-1 h-9 w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--background)] px-2 text-xs text-[var(--text-primary)]"
-                    />
-                  </label>
+                  <div className="max-h-72 overflow-y-auto p-1.5">
+                    {filteredCompetitors.map((company) => (
+                      <button key={company.id} type="button" onClick={() => selectCompetitor(company)} className={"flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition " + (company.id === selectedId ? "bg-[var(--accent)]/10 text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--background)] hover:text-[var(--text-primary)]")}>
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-bold">{company.name}</span>
+                          <span className="mt-0.5 block truncate text-[10px] opacity-70">{company.is_primary ? "Primary company" : company.domain ?? company.slug}</span>
+                        </span>
+                        {company.id === selectedId && <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />}
+                      </button>
+                    ))}
+                    {!filteredCompetitors.length && <p className="px-3 py-4 text-xs text-[var(--text-secondary)]">No matching companies.</p>}
+                  </div>
                 </div>
               )}
             </div>
-          </div>
-        </section>
 
-        <section className="mt-5 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)]/50 px-5 py-12 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[var(--background)] text-[var(--text-secondary)]">
-            <Check className="h-5 w-5" />
+            <select aria-label="Briefing reporting period" value={period} onChange={(event) => setPeriod(event.target.value)} className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text-primary)] shadow-sm outline-none focus:border-[var(--accent)]">
+              {PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <button type="button" onClick={() => void refreshSnapshot()} disabled={snapshotLoading || !selectedId} title="Reload the latest prepared snapshot" className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm transition hover:text-[var(--accent)] disabled:opacity-50">
+              {snapshotLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            </button>
           </div>
-          <h2 className="mt-3 text-sm font-semibold text-[var(--text-primary)]">Briefing workspace</h2>
-          <p className="mx-auto mt-1 max-w-lg text-xs leading-5 text-[var(--text-secondary)]">
-            {selected.length
-              ? `${selected.length} competitor${selected.length === 1 ? "" : "s"} selected · ${period === "custom" ? "Custom date range" : `Past ${period} days`}. The briefing layout will be added after you share the design reference.`
-              : "Search for and select one or more competitors, then choose how far back the briefing should look. The report layout will follow your design reference."}
-          </p>
-          {loadError && <p className="mt-3 text-xs text-red-600">Could not load competitor list: {loadError}</p>}
-          {!loading && !loadError && competitors.length === 0 && (
-            <p className="mt-3 text-xs text-[var(--text-secondary)]">No tracked competitors were found in this workspace.</p>
-          )}
-        </section>
+        </div>
+
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <Clock3 className="h-3.5 w-3.5" />
+            {currentSnapshot ? <>Prepared {formatDate(currentSnapshot.generated_at, true)} · {formatDate(currentSnapshot.snapshot_date)}</> : "Waiting for the first prepared briefing snapshot"}
+          </div>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+            {currentSnapshot?.status === "limited_evidence" ? "Limited source coverage" : currentSnapshot ? "Precomputed intelligence" : "No snapshot yet"}
+          </span>
+        </div>
+
+        {pageError && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{pageError}</span>
+          </div>
+        )}
+
+        {(competitorsLoading || snapshotLoading) && !currentSnapshot ? (
+          <section className="flex min-h-[330px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <div className="flex items-center gap-3 text-sm text-[var(--text-secondary)]"><LoaderCircle className="h-5 w-5 animate-spin text-[var(--accent)]" />Loading prepared briefing...</div>
+          </section>
+        ) : !selectedCompetitor ? (
+          <section className="flex min-h-[330px] flex-col items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+            <Newspaper className="h-8 w-8 text-[var(--text-secondary)]" />
+            <h2 className="mt-3 text-base font-bold text-[var(--text-primary)]">No tracked competitors found</h2>
+            <p className="mt-1 max-w-md text-xs leading-5 text-[var(--text-secondary)]">Add tracked companies to this workspace before preparing competitor briefings.</p>
+          </section>
+        ) : !currentSnapshot || !currentPeriod ? (
+          <section className="flex min-h-[330px] flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+            {selectedCompetitor.logo_url && <img src={selectedCompetitor.logo_url} alt="" className="mb-4 h-12 max-w-[150px] object-contain" />}
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">Briefing is being prepared</h2>
+            <p className="mt-2 max-w-lg text-sm leading-6 text-[var(--text-secondary)]">No prepared {period}-day briefing is available for {selectedCompetitor.name} yet. The background intelligence run will publish a snapshot here when analysis is complete.</p>
+          </section>
+        ) : (
+          <>
+            <section
+              className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm"
+              onMouseEnter={() => setPaused(true)}
+              onMouseLeave={() => setPaused(false)}
+              onFocus={() => setPaused(true)}
+              onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false); }}
+            >
+              {cards.length ? (
+                <>
+                  <div className="flex transition-transform duration-700 ease-in-out" style={{ width: (cards.length * 100) + "%", transform: "translateX(-" + (activeSlide * (100 / cards.length)) + "%)" }}>
+                    {cards.map((card, index) => (
+                      <article key={currentSnapshot.id + "-" + period + "-" + index} className="grid min-h-[310px] grid-cols-1 md:min-h-[300px] md:grid-cols-[minmax(0,1.12fr)_minmax(300px,0.88fr)]" style={{ width: (100 / cards.length) + "%" }}>
+                        <div className="flex min-w-0 flex-col justify-between p-5 sm:p-7 lg:p-8">
+                          <div>
+                            <div className="mb-4 flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.17em] text-[var(--accent)]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Executive briefing</span>
+                              <span className={"rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wide " + classificationStyle(card.classification)}>{card.classification}</span>
+                              {card.verification_status === "cross_checked" ? (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700"><ShieldCheck className="h-3 w-3" />Cross-checked</span>
+                              ) : <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-semibold text-slate-600">Source linked</span>}
+                            </div>
+                            <h2 className="max-w-3xl text-[25px] font-black leading-[1.12] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[30px] lg:text-[34px]">{card.headline}</h2>
+                            <p className="mt-4 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">{card.description}</p>
+                            {card.why_it_matters && <p className="mt-3 max-w-2xl border-l-2 border-[var(--accent)]/35 pl-3 text-xs leading-5 text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Why it matters: </strong>{card.why_it_matters}</p>}
+                          </div>
+                          <div className="mt-5 flex flex-wrap items-center gap-2">
+                            {card.geography && <span className="rounded-md bg-[var(--background)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)]">{card.geography}</span>}
+                            {card.business_line && <span className="rounded-md bg-[var(--background)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)]">{card.business_line}</span>}
+                            {card.priority === "high" && <span className="rounded-md bg-rose-50 px-2.5 py-1.5 text-[10px] font-bold text-rose-700">High priority</span>}
+                            {card.sources.slice(0, 2).map((source) => source.url && (
+                              <a key={source.id} href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]">
+                                {source.source_name || "View source"} <ArrowUpRight className="h-3 w-3" />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="relative min-h-[210px] overflow-hidden bg-slate-100 md:min-h-full">
+                          {card.image_url ? (
+                            <img src={card.image_url} alt={card.headline} className="absolute inset-0 h-full w-full object-cover" loading={index === activeSlide ? "eager" : "lazy"} />
+                          ) : selectedCompetitor.logo_url ? (
+                            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 p-10"><img src={selectedCompetitor.logo_url} alt={selectedCompetitor.name + " logo"} className="max-h-24 max-w-[65%] object-contain" /></div>
+                          ) : (
+                            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#dbe7f2] to-[#a9bfd4]"><span className="text-5xl font-black text-slate-600/40">{selectedCompetitor.name.slice(0, 1)}</span></div>
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent" />
+                          <span className="absolute bottom-3 right-3 rounded-md bg-black/45 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">{selectedCompetitor.name}</span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                  {cards.length > 1 && (
+                    <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-2.5">
+                      <div className="flex items-center gap-1.5">
+                        {cards.map((_, index) => <button key={index} type="button" aria-label={"Show briefing story " + (index + 1)} onClick={() => setActiveSlide(index)} className={"h-1.5 rounded-full transition-all " + (index === activeSlide ? "w-6 bg-[var(--accent)]" : "w-1.5 bg-[var(--border)] hover:bg-[var(--text-secondary)]")} />)}
+                      </div>
+                      <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">{activeSlide + 1} / {cards.length} · Auto briefing</span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex min-h-[220px] flex-col items-center justify-center p-8 text-center">
+                  <Newspaper className="h-7 w-7 text-[var(--text-secondary)]" />
+                  <h2 className="mt-3 text-base font-bold text-[var(--text-primary)]">No material headline for this period</h2>
+                  <p className="mt-1 max-w-lg text-xs leading-5 text-[var(--text-secondary)]">RivalMap did not identify a sufficiently significant, source-supported story for {selectedCompetitor.name} in the selected {period}-day window.</p>
+                </div>
+              )}
+            </section>
+
+            <section className="mt-5">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--text-secondary)]">Executive snapshot</h2>
+                <span className="text-[10px] text-[var(--text-secondary)]">{currentSnapshot.source_counts?.total_evidence_records ?? 0} source records analysed · {currentSnapshot.source_counts?.active_hiring_openings_observed ?? 0} active openings cross-checked</span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <MetricCard icon={<Radio className="h-4 w-4" />} label="Signals" value={currentMetrics.signals} change={changeLabel(currentMetrics.signals, previousMetrics?.signals)} subtitle="Source-backed records in this period" tone="blue" />
+                <MetricCard icon={<Target className="h-4 w-4" />} label="Opportunities" value={currentMetrics.opportunities} change={changeLabel(currentMetrics.opportunities, previousMetrics?.opportunities)} subtitle="Evidence-supported opportunities" tone="green" />
+                <MetricCard icon={<AlertTriangle className="h-4 w-4" />} label="Risks" value={currentMetrics.risks} change={changeLabel(currentMetrics.risks, previousMetrics?.risks)} subtitle="Evidence-supported risk indicators" tone="amber" />
+              </div>
+              <p className="mt-2 text-right text-[9px] text-[var(--text-secondary)]">Change compares with the previous daily briefing snapshot, when available.</p>
+            </section>
+
+            <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)]">
+              <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+                  <div><h2 className="text-sm font-extrabold text-[var(--text-primary)]">Latest developments</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">Chronological source-backed updates</p></div>
+                  <Newspaper className="h-4 w-4 text-[var(--text-secondary)]" />
+                </div>
+                <div className="divide-y divide-[var(--border)]">
+                  {latest.length ? latest.map((item) => (
+                    <div key={item.source_id} className="flex gap-3 px-4 py-3">
+                      <span className="w-[76px] shrink-0 pt-0.5 text-[9px] font-semibold text-[var(--text-secondary)]">{formatDate(item.date)}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold leading-5 text-[var(--text-primary)]">{item.headline}</p>
+                        {item.description && <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[var(--text-secondary)]">{item.description}</p>}
+                        {item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-[var(--accent)] hover:underline">{item.source_name || "Source"} <ArrowUpRight className="h-2.5 w-2.5" /></a>}
+                      </div>
+                    </div>
+                  )) : <p className="px-4 py-8 text-center text-xs text-[var(--text-secondary)]">No source-backed developments in this window.</p>}
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+                  <div><h2 className="text-sm font-extrabold text-[var(--text-primary)]">Competitor activity ranking</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">Tracked companies ranked by evidence volume</p></div>
+                  <Target className="h-4 w-4 text-[var(--text-secondary)]" />
+                </div>
+                <div className="space-y-3 px-4 py-4">
+                  {ranking.length ? ranking.map((item) => (
+                    <button key={item.competitor_id} type="button" onClick={() => setSelectedId(item.competitor_id)} className="group grid w-full grid-cols-[minmax(90px,120px)_minmax(0,1fr)_32px] items-center gap-2 text-left">
+                      <span className={"truncate text-[10px] font-semibold " + (item.competitor_id === selectedId ? "text-[var(--accent)]" : "text-[var(--text-primary)]")}>{item.competitor_name}</span>
+                      <span className="h-2 overflow-hidden rounded-full bg-[var(--background)]">
+                        <span className="block h-full rounded-full bg-[#2777D7] transition-all group-hover:bg-[var(--accent)]" style={{ width: Math.max(2, (item.signal_count / maxSignalCount) * 100) + "%" }} />
+                      </span>
+                      <span className="text-right text-[10px] font-bold tabular-nums text-[var(--text-secondary)]">{item.signal_count}</span>
+                    </button>
+                  )) : <p className="py-8 text-center text-xs text-[var(--text-secondary)]">No activity ranking is available yet.</p>}
+                </div>
+              </div>
+            </section>
+
+            {(currentPeriod.opportunities.length > 0 || currentPeriod.risks.length > 0) && (
+              <section className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-2">
+                {currentPeriod.opportunities.length > 0 && <InsightList title="Opportunity signals" icon={<Target className="h-4 w-4 text-emerald-600" />} items={currentPeriod.opportunities} />}
+                {currentPeriod.risks.length > 0 && <InsightList title="Strategic risks" icon={<AlertTriangle className="h-4 w-4 text-amber-600" />} items={currentPeriod.risks} />}
+              </section>
+            )}
+          </>
+        )}
       </div>
     </main>
+  );
+}
+
+function MetricCard({
+  icon, label, value, change, subtitle, tone,
+}: {
+  icon: React.ReactNode; label: string; value: number; change: string | null;
+  subtitle: string; tone: "blue" | "green" | "amber";
+}) {
+  const styles = {
+    blue: "border-t-blue-600 bg-blue-50/40",
+    green: "border-t-emerald-600 bg-emerald-50/40",
+    amber: "border-t-amber-500 bg-amber-50/40",
+  }[tone];
+  return (
+    <div className={"rounded-xl border border-[var(--border)] border-t-[3px] p-4 shadow-sm " + styles}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-[11px] font-bold text-[var(--text-secondary)]">{icon}{label}</span>
+        {change && <span className="text-[9px] font-bold text-[var(--text-secondary)]">{change}</span>}
+      </div>
+      <div className="mt-2 text-3xl font-black tracking-tight text-[var(--text-primary)] tabular-nums">{value.toLocaleString("en-IN")}</div>
+      <p className="mt-1 text-[9px] text-[var(--text-secondary)]">{subtitle}</p>
+    </div>
+  );
+}
+
+function InsightList({
+  title, icon, items,
+}: {
+  title: string; icon: React.ReactNode;
+  items: { headline: string; description: string; source_ids: string[] }[];
+}) {
+  return (
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <div className="mb-3 flex items-center gap-2">{icon}<h2 className="text-xs font-extrabold text-[var(--text-primary)]">{title}</h2></div>
+      <div className="space-y-3">
+        {items.map((item, index) => (
+          <div key={item.headline + "-" + index} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
+            <p className="text-xs font-bold text-[var(--text-primary)]">{item.headline}</p>
+            <p className="mt-1 text-[10px] leading-4 text-[var(--text-secondary)]">{item.description}</p>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
