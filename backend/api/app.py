@@ -20,6 +20,8 @@ Security rules:
 """
 from __future__ import annotations
 
+import hmac
+import logging
 import os
 from typing import Any
 
@@ -68,6 +70,39 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-Api-Key"],
 )
 app.include_router(rag_router)
+
+
+# ── Precomputed competitor briefing worker ────────────────────────────────────
+
+@app.get("/briefings/cron")
+def generate_competitor_briefings(
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> dict[str, Any]:
+    """
+    Vercel daily cron entry point. No browser session or workspace ID is accepted.
+    The service resolves tracked companies and tenant IDs from Supabase itself.
+    """
+    expected = os.getenv("CRON_SECRET", "").strip()
+    if not expected:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Briefing scheduler is not configured.",
+        )
+    if not authorization or not hmac.compare_digest(authorization, f"Bearer {expected}"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized.",
+        )
+
+    try:
+        from briefings.service import generate_all_briefings
+        return generate_all_briefings()
+    except Exception as exc:
+        logging.getLogger("rivalmap.briefings").exception("Scheduled briefing run failed")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Competitor briefing generation failed. See backend logs.",
+        ) from exc
 
 
 # ── Authentication ─────────────────────────────────────────────────────────────
