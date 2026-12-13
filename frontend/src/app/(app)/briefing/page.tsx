@@ -167,8 +167,6 @@ export default function BriefingPage() {
   const [paused, setPaused] = useState(false);
   const [liveEffects, setLiveEffects] = useState(false);
   const [effectsSaving, setEffectsSaving] = useState(false);
-  const [headlineChars, setHeadlineChars] = useState(0);
-  const [descriptionChars, setDescriptionChars] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -353,42 +351,6 @@ export default function BriefingPage() {
   [latest, developmentFilter]);
 
   const activeCard = cards[activeSlide] ?? null;
-  const displayedHeadline = liveEffects && activeCard
-    ? activeCard.headline.slice(0, headlineChars)
-    : (activeCard?.headline ?? "");
-  const displayedDescription = liveEffects && activeCard
-    ? activeCard.description.slice(0, descriptionChars)
-    : (activeCard?.description ?? "");
-
-  useEffect(() => {
-    if (!activeCard || !liveEffects) {
-      setHeadlineChars(activeCard?.headline.length ?? 0);
-      setDescriptionChars(activeCard?.description.length ?? 0);
-      return;
-    }
-    setHeadlineChars(0);
-    setDescriptionChars(0);
-    let headlineIndex = 0;
-    let descriptionIndex = 0;
-    let descriptionTimer: number | undefined;
-    const headlineTimer = window.setInterval(() => {
-      headlineIndex += 1;
-      setHeadlineChars(Math.min(headlineIndex, activeCard.headline.length));
-      if (headlineIndex >= activeCard.headline.length) window.clearInterval(headlineTimer);
-    }, 18);
-    const descriptionStart = window.setTimeout(() => {
-      descriptionTimer = window.setInterval(() => {
-        descriptionIndex += 2;
-        setDescriptionChars(Math.min(descriptionIndex, activeCard.description.length));
-        if (descriptionIndex >= activeCard.description.length && descriptionTimer) window.clearInterval(descriptionTimer);
-      }, 12);
-    }, Math.min(650, activeCard.headline.length * 12));
-    return () => {
-      window.clearInterval(headlineTimer);
-      window.clearTimeout(descriptionStart);
-      if (descriptionTimer) window.clearInterval(descriptionTimer);
-    };
-  }, [activeCard?.headline, activeCard?.description, activeSlide, selectedId, period, liveEffects]);
 
   useEffect(() => {
     if (cards.length < 2 || paused) return;
@@ -579,16 +541,16 @@ export default function BriefingPage() {
   const manualRunActive = manualRun?.status === "running" || manualRun?.status === "queued";
 
   return (
-    <main className="min-h-full bg-[var(--background)] px-3 py-2 sm:px-5 lg:px-7 lg:py-3">
-      <div className="mx-auto max-w-[1500px]">
-        <div className="mb-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+    <main className={"min-h-full bg-[var(--background)] px-3 py-2 sm:px-5 lg:px-7 lg:py-3 " + (liveEffects ? "briefing-live-enabled" : "")}>
+      <div key={liveEffects ? selectedId + "-" + period + "-" + (currentSnapshot?.id ?? "empty") + "-live" : "briefing-static"} className="mx-auto max-w-[1500px]">
+        <div className="mb-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between briefing-reveal-stage briefing-stage-header">
           <div className="min-w-0">
             <p className="mb-0.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-[var(--accent)]">RivalMap Intelligence</p>
             <h1 className="text-xl font-black leading-tight tracking-[-0.035em] text-[var(--text-primary)] sm:text-2xl">Executive briefing</h1>
             <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-secondary)]">Prepared competitor intelligence, cross-checked against the latest available RivalMap evidence.</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 briefing-reveal-stage briefing-stage-controls">
             <div className="relative">
               <button
                 type="button"
@@ -653,7 +615,7 @@ export default function BriefingPage() {
           </div>
         </div>
 
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2 briefing-reveal-stage briefing-stage-meta">
           <div className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)]">
             <Clock3 className="h-3.5 w-3.5" />
             {currentSnapshot ? <>Prepared {formatDate(currentSnapshot.generated_at, true)} · {formatDate(currentSnapshot.snapshot_date)}</> : "Waiting for the first prepared briefing snapshot"}
@@ -740,7 +702,8 @@ export default function BriefingPage() {
         ) : (
           <>
             <section
-              className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm"
+              key={currentSnapshot.id + "-" + period + "-story-" + activeSlide}
+              className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm briefing-reveal-stage briefing-stage-featured"
               onMouseEnter={() => setPaused(true)}
               onMouseLeave={() => setPaused(false)}
               onFocus={() => setPaused(true)}
@@ -750,9 +713,9 @@ export default function BriefingPage() {
                 <>
                   <div className="flex transition-transform duration-700 ease-in-out" style={{ width: (cards.length * 100) + "%", transform: "translateX(-" + (activeSlide * (100 / cards.length)) + "%)" }}>
                     {cards.map((card, index) => (
-                      <article key={currentSnapshot.id + "-" + period + "-" + index} className="grid min-h-[275px] grid-cols-1 md:min-h-[275px] md:grid-cols-[minmax(0,1.12fr)_minmax(300px,0.88fr)]" style={{ width: (100 / cards.length) + "%" }}>
-                        <div className="flex min-w-0 flex-col justify-between p-4 sm:p-5 lg:p-5">
-                          <div>
+                      <article key={currentSnapshot.id + "-" + period + "-" + index + (index === activeSlide ? "-active-" + activeSlide : "")} className="grid min-h-[275px] grid-cols-1 md:min-h-[275px] md:grid-cols-[minmax(0,1.12fr)_minmax(300px,0.88fr)] briefing-reveal-stage briefing-stage-card" style={{ width: (100 / cards.length) + "%" }}>
+                        <div className="flex min-w-0 flex-col justify-between p-4 sm:p-5 lg:p-5 briefing-reveal-stage briefing-stage-card-copy">
+                          <div className="briefing-reveal-stage briefing-stage-card-body">
                             <div className="mb-2 flex flex-wrap items-center gap-2">
                               <span className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.17em] text-[var(--accent)]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Executive briefing</span>
                               <span className={"rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wide " + classificationStyle(card.classification)}>{card.classification}</span>
@@ -760,11 +723,11 @@ export default function BriefingPage() {
                                 <ShieldCheck className="h-3 w-3" />{verificationLabel(card.verification_status)}
                               </span>
                             </div>
-                            <h2 className="max-w-3xl text-[22px] font-black leading-[1.1] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[25px] lg:text-[28px]">{index === activeSlide ? displayedHeadline : card.headline}</h2>
-                            <p className="mt-2 max-w-2xl text-[12px] leading-[1.5] text-[var(--text-secondary)]">{index === activeSlide ? displayedDescription : card.description}</p>
+                            <h2 className="max-w-3xl text-[22px] font-black leading-[1.1] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[25px] lg:text-[28px]">{card.headline}</h2>
+                            <p className="mt-2 max-w-2xl text-[12px] leading-[1.5] text-[var(--text-secondary)]">{card.description}</p>
                             {card.why_it_matters && <p className="mt-2 max-w-2xl border-l-2 border-[var(--accent)]/35 pl-2.5 text-[11px] leading-[1.45] text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Why it matters: </strong>{card.why_it_matters}</p>}
                             {(card.hiring_checks.length > 0 || card.cross_checks.length > 0) && (
-                              <div className="mt-2.5 max-w-2xl rounded-xl border border-[var(--border)] bg-gradient-to-br from-[var(--background)] to-[var(--surface)] p-2.5 shadow-[0_1px_2px_rgba(16,34,54,0.04)]">
+                              <div className="mt-2.5 max-w-2xl rounded-xl border border-[var(--border)] bg-gradient-to-br from-[var(--background)] to-[var(--surface)] p-2.5 shadow-[0_1px_2px_rgba(16,34,54,0.04)] briefing-reveal-stage briefing-stage-evidence">
                                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                   <div className="flex items-center gap-1.5">
                                     <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
@@ -820,7 +783,7 @@ export default function BriefingPage() {
                             ))}
                           </div>
                         </div>
-                        <div className="relative min-h-[210px] overflow-hidden bg-slate-100 md:min-h-full">
+                        <div className="relative min-h-[210px] overflow-hidden bg-slate-100 md:min-h-full briefing-card-visual">
                           {card.image_url ? (
                             <a href={card.sources[0]?.url || "#"} target="_blank" rel="noreferrer" aria-label={"Open source for " + card.headline} className="absolute inset-0 block">
                               <img key={currentSnapshot.id + "-" + period + "-" + activeSlide + "-" + index} src={card.image_url} alt={card.headline} className={"h-full w-full object-cover transition duration-500 hover:scale-[1.025] " + (liveEffects && index === activeSlide ? "briefing-image-reveal" : "")} loading={index === activeSlide ? "eager" : "lazy"} />
@@ -832,7 +795,7 @@ export default function BriefingPage() {
                     ))}
                   </div>
                   {cards.length > 1 && (
-                    <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-2.5">
+                    <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-2.5 briefing-reveal-stage briefing-stage-carousel-controls">
                       <div className="flex items-center gap-2">
                         <button type="button" onClick={() => setActiveSlide((activeSlide - 1 + cards.length) % cards.length)} aria-label="Previous briefing story" className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--background)]"><ChevronLeft className="h-3.5 w-3.5" /></button>
                         <div className="flex items-center gap-1.5">
@@ -853,7 +816,7 @@ export default function BriefingPage() {
               )}
             </section>
 
-            <section className="mt-5">
+            <section className="mt-3 briefing-reveal-stage briefing-stage-snapshot">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--text-secondary)]">Executive snapshot</h2>
                 <span className="text-[10px] text-[var(--text-secondary)]">
@@ -862,7 +825,7 @@ export default function BriefingPage() {
                   {" · "}{currentSnapshot.source_counts?.hiring_locations_observed ?? 0} hiring locations
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 briefing-reveal-stage briefing-stage-metrics">
                 <MetricCard icon={<Radio className="h-4 w-4" />} label="Evidence items" value={evidenceReviewed} change={changeLabel(evidenceReviewed, previousMetrics?.evidence_reviewed ?? previousMetrics?.signals)} subtitle="Deduplicated source records in the selected period" tone="blue" />
                 <MetricCard icon={<Newspaper className="h-4 w-4" />} label="Featured developments" value={featuredDevelopments} change={changeLabel(featuredDevelopments, previousMetrics?.featured_developments)} subtitle="Material stories selected for executive attention" tone="violet" />
                 <MetricCard icon={<Target className="h-4 w-4" />} label="Opportunities" value={currentMetrics.opportunities} change={changeLabel(currentMetrics.opportunities, previousMetrics?.opportunities)} subtitle="Evidence-supported opportunities" tone="green" />
@@ -871,7 +834,7 @@ export default function BriefingPage() {
               <p className="mt-2 text-right text-[9px] text-[var(--text-secondary)]">Change compares with the previous daily briefing snapshot, when available.</p>
             </section>
 
-            <section className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)]">
+            <section className="mt-3 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)] briefing-reveal-stage briefing-stage-activity">
               <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
                 <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
                   <div><h2 className="text-sm font-extrabold text-[var(--text-primary)]">Latest developments</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">Up to six curated, chronological source-backed updates</p></div>
@@ -886,7 +849,7 @@ export default function BriefingPage() {
                     { value: "Social", label: "Social" },
                   ].map((filter) => <button key={filter.value} type="button" onClick={() => setDevelopmentFilter(filter.value)} className={"rounded-full px-2.5 py-1 text-[9px] font-bold transition " + (developmentFilter === filter.value ? "bg-[var(--accent)] text-white" : "bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]")}>{filter.label}</button>)}
                 </div>
-                <div className="divide-y divide-[var(--border)]">
+                <div className="divide-y divide-[var(--border)] briefing-reveal-stage briefing-stage-development-rows">
                   {visibleLatest.length ? visibleLatest.map((item) => (
                     <div key={item.source_id} className="flex gap-3 px-4 py-3">
                       <span className="w-[76px] shrink-0 pt-0.5 text-[9px] font-semibold text-[var(--text-secondary)]">{formatDate(item.date)}</span>
@@ -905,7 +868,7 @@ export default function BriefingPage() {
                   <div><h2 className="text-sm font-extrabold text-[var(--text-primary)]">Competitor activity ranking</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">Tracked companies ranked by evidence volume</p></div>
                   <Target className="h-4 w-4 text-[var(--text-secondary)]" />
                 </div>
-                <div className="space-y-3 px-4 py-4">
+                <div className="space-y-3 px-4 py-4 briefing-reveal-stage briefing-stage-ranking-rows">
                   {ranking.length ? ranking.map((item) => (
                     <button key={item.competitor_id} type="button" onClick={() => setSelectedId(item.competitor_id)} className="group grid w-full grid-cols-[minmax(90px,120px)_minmax(0,1fr)_70px] items-center gap-2 text-left">
                       <span className={"truncate text-[10px] font-semibold " + (item.competitor_id === selectedId ? "text-[var(--accent)]" : "text-[var(--text-primary)]")}>{item.competitor_name}</span>
@@ -919,14 +882,14 @@ export default function BriefingPage() {
               </div>
             </section>
 
-            <section className="mt-5 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <section className="mt-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] briefing-reveal-stage briefing-stage-outlook">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
                 <div><h2 className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]"><Eye className="h-4 w-4 text-[var(--accent)]" />Strategic outlook</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">AI interpretation of this evidence window · implications are not confirmed facts</p></div>
                 <span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[9px] font-semibold text-[var(--text-secondary)]">{period}-day view</span>
               </div>
-              <div className="px-4 py-4">
+              <div className="px-4 py-4 briefing-reveal-stage briefing-stage-outlook-content">
                 {currentPeriod.executive_summary ? <p className="max-w-5xl text-sm leading-6 text-[var(--text-secondary)]">{currentPeriod.executive_summary}</p> : <p className="text-xs text-[var(--text-secondary)]">There is not enough source-backed evidence to produce a broader strategic summary for this period.</p>}
-                <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
+                <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 briefing-reveal-stage briefing-stage-outlook-cards">
                   <InsightList title="Emerging opportunities" icon={<Target className="h-4 w-4 text-emerald-600" />} items={currentPeriod.opportunities} emptyText="No material opportunity identified." />
                   <InsightList title="Strategic risks" icon={<AlertTriangle className="h-4 w-4 text-amber-600" />} items={currentPeriod.risks} emptyText="No material risks identified in this period." />
                   <InsightList title="What to watch next" icon={<Eye className="h-4 w-4 text-sky-600" />} items={currentPeriod.what_to_watch ?? []} emptyText="No specific follow-up trigger was identified." />
@@ -972,9 +935,9 @@ function InsightList({
   emptyText?: string;
 }) {
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 briefing-reveal-stage briefing-stage-insight-list">
       <div className="mb-3 flex items-center gap-2">{icon}<h2 className="text-xs font-extrabold text-[var(--text-primary)]">{title}</h2></div>
-      <div className="space-y-3">
+      <div className="space-y-3 briefing-reveal-stage briefing-stage-insight-items">
         {items.length ? items.map((item, index) => (
           <div key={item.headline + "-" + index} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
             <p className="text-xs font-bold text-[var(--text-primary)]">{item.headline}</p>
