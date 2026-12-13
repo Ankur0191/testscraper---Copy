@@ -168,6 +168,20 @@ export type NewsItemRow = {
   created_at: string;
 };
 
+export type CompetitorBriefingSnapshotRow = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  snapshot_date: string;
+  generated_at: string;
+  model: string;
+  periods: Json;
+  source_counts: Json;
+  status: "ready" | "limited_evidence" | "failed" | string;
+  created_at: string;
+  updated_at: string;
+};
+
 // ── Developments (NO organization_id — uses company_id text) ─────────────────
 export type DevelopmentRow = {
   id: string;
@@ -801,6 +815,7 @@ export type Database = {
       governance_executives: { Row: Row<GovernanceExecutiveRow>;  Insert: Insert<GovernanceExecutiveRow>;  Update: Update<GovernanceExecutiveRow>; Relationships: [] };
       governance_shareholders: { Row: Row<GovernanceShareholderRow>; Insert: Insert<GovernanceShareholderRow>; Update: Update<GovernanceShareholderRow>; Relationships: [] };
       news_items:            { Row: Row<NewsItemRow>;             Insert: Insert<NewsItemRow>;             Update: Update<NewsItemRow>; Relationships: [] };
+      competitor_briefing_snapshots: { Row: Row<CompetitorBriefingSnapshotRow>; Insert: Insert<CompetitorBriefingSnapshotRow>; Update: Update<CompetitorBriefingSnapshotRow>; Relationships: [] };
       developments:          { Row: Row<DevelopmentRow>;          Insert: Insert<DevelopmentRow>;          Update: Update<DevelopmentRow>; Relationships: [] };
       news_articles:         { Row: Row<NewsArticleRow>;          Insert: Insert<NewsArticleRow>;          Update: Update<NewsArticleRow>; Relationships: [] };
       news_events:           { Row: Row<NewsEventRow>;            Insert: Insert<NewsEventRow>;            Update: Update<NewsEventRow>; Relationships: [] };
