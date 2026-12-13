@@ -329,7 +329,7 @@ export default function BriefingPage() {
       const accessToken = sessionData.session?.access_token;
       if (!accessToken) throw new Error("Your session has expired. Sign in again to prepare this briefing.");
 
-      const apiBase = (process.env.NEXT_PUBLIC_RIVALMAP_AI_API_URL || "").replace(/\\/+$/, "");
+      const apiBase = (process.env.NEXT_PUBLIC_RIVALMAP_AI_API_URL || "").replace(/\/+$/, "");
       if (!apiBase) throw new Error("The RivalMap intelligence API is not configured.");
 
       const response = await fetch(apiBase + "/briefings/manual", {
