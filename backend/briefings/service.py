@@ -815,25 +815,34 @@ def generate_all_briefings() -> dict[str, Any]:
     client = OpenAI(api_key=api_key)
     results: list[dict[str, Any]] = []
     failures: list[dict[str, str]] = []
-    for competitor in competitors:
-        try:
-            result = _build_one(
-                supabase, client, model, competitor, all_sources,
-                jobs_by_competitor, now,
-            )
-            results.append(result)
-            logger.info(
-                "Prepared briefing snapshot: competitor=%s sources=%s cards_7d=%s",
-                competitor.get("name"),
-                result["source_counts"].get("total_evidence_records", 0),
-                len(result["periods"]["7"]["cards"]),
-            )
-        except Exception as exc:
-            failures.append({
-                "competitor": str(competitor.get("name") or competitor.get("id")),
-                "error": f"{type(exc).__name__}: {str(exc)[:500]}",
-            })
-            logger.exception("Briefing generation failed for competitor %s", competitor.get("name"))
+
+    # OpenAI analysis is the slowest stage. Run a small bounded number in parallel
+    # so all tracked companies can usually fit inside the scheduled function window.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        futures = {
+            pool.submit(
+                _build_one, supabase, client, model, competitor,
+                all_sources, jobs_by_competitor, now,
+            ): competitor
+            for competitor in competitors
+        }
+        for future in concurrent.futures.as_completed(futures):
+            competitor = futures[future]
+            try:
+                result = future.result()
+                results.append(result)
+                logger.info(
+                    "Prepared briefing snapshot: competitor=%s sources=%s cards_7d=%s",
+                    competitor.get("name"),
+                    result["source_counts"].get("total_evidence_records", 0),
+                    len(result["periods"]["7"]["cards"]),
+                )
+            except Exception as exc:
+                failures.append({
+                    "competitor": str(competitor.get("name") or competitor.get("id")),
+                    "error": f"{type(exc).__name__}: {str(exc)[:500]}",
+                })
+                logger.exception("Briefing generation failed for competitor %s", competitor.get("name"))
 
     # Attach the same workspace ranking to each selected company's period payload.
     by_org: dict[str, list[dict[str, Any]]] = defaultdict(list)
