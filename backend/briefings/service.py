@@ -678,6 +678,16 @@ def _analyse_competitor(
         raise RuntimeError("OpenAI briefing response did not match the expected schema.")
     return parsed["periods"]
 
+def _notify_progress(callback: Any, progress: int, stage: str, message: str) -> None:
+    if callback is None:
+        return
+    callback({
+        "progress": max(0, min(100, int(progress))),
+        "stage": stage,
+        "message": message[:240],
+    })
+
+
 def _build_one(
     supabase: Any,
     client: OpenAI,
@@ -686,6 +696,7 @@ def _build_one(
     all_sources: dict[str, list[dict[str, Any]]],
     jobs_by_competitor: dict[str, list[dict[str, Any]]],
     now: datetime,
+    progress_callback: Any = None,
 ) -> dict[str, Any]:
     competitor_id = str(competitor["id"])
     evidence = _build_evidence(
@@ -700,7 +711,10 @@ def _build_one(
         now,
     )
     job_groups, active_job_count = _job_groups(jobs_by_competitor.get(competitor_id, []), now)
+    _notify_progress(progress_callback, 70, "evidence", f"Prepared {len(evidence)} source records and {active_job_count} active job checks.")
+    _notify_progress(progress_callback, 76, "openai_analysis", "OpenAI is selecting and writing the executive stories.")
     raw_periods = _analyse_competitor(client, model, competitor, evidence, job_groups, active_job_count)
+    _notify_progress(progress_callback, 86, "image_enrichment", "Stories are selected. Checking source pages for relevant images.")
 
     urls = list(dict.fromkeys(
         source.get("url")
@@ -718,12 +732,14 @@ def _build_one(
             except Exception:
                 image_cache[url] = None
 
+    _notify_progress(progress_callback, 92, "finalising", "Images and source references are ready. Finalising the reporting periods.")
     valid_periods = {}
     for days in PERIODS:
         raw = raw_periods.get(str(days)) or {}
         prepared = _prepare_period(days, raw, evidence, job_groups, image_cache)
         valid_periods[str(days)] = prepared
 
+    _notify_progress(progress_callback, 97, "saving", "All four reporting periods have been prepared. Saving the briefing.")
     source_counts = dict(Counter(item["source_table"] for item in evidence))
     source_counts["active_hiring_openings_observed"] = active_job_count
     source_counts["hiring_locations_observed"] = len(job_groups)
@@ -761,8 +777,12 @@ def _upsert_snapshot(
     ).execute()
 
 
-def generate_all_briefings() -> dict[str, Any]:
-    """Generate one daily snapshot for every tracked workspace company."""
+def generate_all_briefings(
+    competitor_id: str | None = None,
+    progress_callback: Any = None,
+) -> dict[str, Any]:
+    """Generate daily snapshots for all companies, or one selected company on demand."""
+    _notify_progress(progress_callback, 2, "starting", "Starting the briefing preparation.")
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     model = os.getenv("OPENAI_CHAT_MODEL", "").strip()
     if not api_key or not model:
@@ -779,9 +799,14 @@ def generate_all_briefings() -> dict[str, Any]:
         max_rows=1000,
     )
     competitors = [row for row in competitors if row.get("organization_id")]
+    if competitor_id:
+        competitors = [row for row in competitors if str(row.get("id")) == str(competitor_id)]
+        if not competitors:
+            raise ValueError("Selected competitor was not found or is not tracked.")
     if not competitors:
         return {"ok": True, "generated": 0, "failed": 0, "message": "No tracked competitors found."}
 
+    _notify_progress(progress_callback, 10, "loading_sources", f"Found {len(competitors)} tracked competitor. Loading recent source records.")
     organizations = sorted({str(row["organization_id"]) for row in competitors})
     refs = list(dict.fromkeys(
         str(value)
@@ -796,6 +821,7 @@ def generate_all_briefings() -> dict[str, Any]:
     all_sources: dict[str, Any] = {}
     for key, columns, filters in source_specs:
         all_sources[key] = _fetch_all(supabase, "developments" if key == "developments" else "news_events", columns, filters, page_size=400, max_rows=3000)
+    _notify_progress(progress_callback, 22, "loading_news", f"Loaded {len(all_sources['developments'])} developments and {len(all_sources['events'])} news events.")
 
     article_ids = list(dict.fromkeys(str(row["article_id"]) for row in all_sources["events"] if row.get("article_id")))
     articles: dict[str, dict[str, Any]] = {}
@@ -809,6 +835,7 @@ def generate_all_briefings() -> dict[str, Any]:
         )
         articles.update({str(row["id"]): row for row in article_rows if row.get("id")})
     all_sources["articles"] = articles
+    _notify_progress(progress_callback, 34, "loading_articles", f"Loaded {len(articles)} linked news articles. Checking workspace evidence.")
 
     org_sources = {
         "news_items": ("news_items", "id,organization_id,competitor_id,title,summary,url,published_at,category,created_at"),
@@ -817,10 +844,19 @@ def generate_all_briefings() -> dict[str, Any]:
         "social": ("social_posts", "id,organization_id,competitor_id,platform,external_id,author_username,tracked_handle,post_url,post_text,published_at,collected_at,post_type,public_metrics"),
         "hiring": ("hiring_jobs", "id,organization_id,competitor_id,title,canonical_url,description,location,city,country,posted_at,first_seen_at,last_seen_at,updated_at,created_at,is_active,department,job_category,employment_type,work_arrangement"),
     }
+    org_source_progress = {
+        "news_items": 40,
+        "technology": 48,
+        "facilities": 56,
+        "social": 62,
+        "hiring": 68,
+    }
     for key, (table, columns) in org_sources.items():
         collected = []
         for organization_id in organizations:
             filters = [("eq", ("organization_id", organization_id))]
+            if competitor_id:
+                filters.append(("eq", ("competitor_id", str(competitor_id))))
             if key == "hiring":
                 filters.append(("eq", ("is_active", True)))
             collected.extend(_fetch_all(
@@ -829,6 +865,12 @@ def generate_all_briefings() -> dict[str, Any]:
                 max_rows=MAX_JOB_ROWS_PER_ORGANIZATION if key == "hiring" else 5000,
             ))
         all_sources[key] = collected
+        _notify_progress(
+            progress_callback,
+            org_source_progress[key],
+            "loading_" + key,
+            f"Loaded {len(collected)} {key.replace('_', ' ')} records.",
+        )
 
     jobs_by_competitor: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for job in all_sources["hiring"]:
@@ -839,42 +881,60 @@ def generate_all_briefings() -> dict[str, Any]:
     results: list[dict[str, Any]] = []
     failures: list[dict[str, str]] = []
 
-    # OpenAI analysis is the slowest stage. Run a small bounded number in parallel
-    # so all tracked companies can usually fit inside the scheduled function window.
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        futures = {
-            pool.submit(
-                _build_one, supabase, client, model, competitor,
-                all_sources, jobs_by_competitor, now,
-            ): competitor
-            for competitor in competitors
-        }
-        for future in concurrent.futures.as_completed(futures):
-            competitor = futures[future]
-            try:
-                result = future.result()
-                # Persist each completed competitor immediately. If this bounded
-                # scheduled run is interrupted later, earlier snapshots remain visible.
-                _upsert_snapshot(supabase, result, model, now)
-                results.append(result)
-                logger.info(
-                    "Prepared briefing snapshot: competitor=%s sources=%s cards_7d=%s",
-                    competitor.get("name"),
-                    result["source_counts"].get("total_evidence_records", 0),
-                    len(result["periods"]["7"]["cards"]),
-                )
-            except Exception as exc:
-                failures.append({
-                    "competitor": str(competitor.get("name") or competitor.get("id")),
-                    "error": f"{type(exc).__name__}: {str(exc)[:500]}",
-                })
-                logger.exception("Briefing generation failed for competitor %s", competitor.get("name"))
+    if competitor_id:
+        competitor = competitors[0]
+        result = _build_one(
+            supabase, client, model, competitor, all_sources,
+            jobs_by_competitor, now, progress_callback=progress_callback,
+        )
+        _upsert_snapshot(supabase, result, model, now)
+        results.append(result)
+        _notify_progress(progress_callback, 99, "completed", "Briefing saved. Updating the page.")
+        logger.info(
+            "Prepared manual briefing: competitor=%s sources=%s cards_7d=%s",
+            competitor.get("name"),
+            result["source_counts"].get("total_evidence_records", 0),
+            len(result["periods"]["7"]["cards"]),
+        )
+    else:
+        # OpenAI analysis is the slowest stage. Run a small bounded number in parallel
+        # so all tracked companies can usually fit inside the scheduled function window.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            futures = {
+                pool.submit(
+                    _build_one, supabase, client, model, competitor,
+                    all_sources, jobs_by_competitor, now,
+                ): competitor
+                for competitor in competitors
+            }
+            for future in concurrent.futures.as_completed(futures):
+                competitor = futures[future]
+                try:
+                    result = future.result()
+                    # Persist each completed competitor immediately. If this bounded
+                    # scheduled run is interrupted later, earlier snapshots remain visible.
+                    _upsert_snapshot(supabase, result, model, now)
+                    results.append(result)
+                    logger.info(
+                        "Prepared briefing snapshot: competitor=%s sources=%s cards_7d=%s",
+                        competitor.get("name"),
+                        result["source_counts"].get("total_evidence_records", 0),
+                        len(result["periods"]["7"]["cards"]),
+                    )
+                except Exception as exc:
+                    failures.append({
+                        "competitor": str(competitor.get("name") or competitor.get("id")),
+                        "error": f"{type(exc).__name__}: {str(exc)[:500]}",
+                    })
+                    logger.exception("Briefing generation failed for competitor %s", competitor.get("name"))
 
-    # Attach the same workspace ranking to each selected company's period payload.
-    by_org: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for result in results:
-        by_org[result["organization_id"]].append(result)
-    for organization_results in by_org.values():
+    # Daily runs have the full tracked-company set; a manual single-company run
+    # deliberately leaves ranking empty rather than presenting a misleading one-company ranking.
+    if not competitor_id:
+        by_org: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for result in results:
+            by_org[result["organization_id"]].append(result)
+        for organization_results in by_org.values():
         for days in PERIODS:
             ranking = sorted(
                 [
@@ -906,3 +966,4 @@ def generate_all_briefings() -> dict[str, Any]:
         "generated_at": now.isoformat(),
         "failures": failures,
     }
+
