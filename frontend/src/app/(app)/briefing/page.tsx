@@ -215,7 +215,7 @@ export default function BriefingPage() {
         const { data, error } = await supabase
           .from("competitor_briefing_snapshots")
           .select("id,snapshot_date,generated_at,model,periods,source_counts,status,competitor_id")
-          .eq("organization_id", organizationId)
+          .eq("organization_id", organizationId!)
           .in("competitor_id", competitors.map((company) => company.id))
           .order("generated_at", { ascending: false })
           .limit(200);
@@ -836,7 +836,7 @@ function MetricCard({
   icon, label, value, change, subtitle, tone,
 }: {
   icon: React.ReactNode; label: string; value: number; change: string | null;
-  subtitle: string; tone: "blue" | "green" | "amber";
+  subtitle: string; tone: "blue" | "green" | "amber" | "violet";
 }) {
   const styles = {
     blue: "border-t-blue-600 bg-blue-50/40",
