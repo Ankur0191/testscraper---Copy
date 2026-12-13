@@ -41,7 +41,7 @@ export async function fetchAllHiringJobs(): Promise<HiringJobRow[]> {
       .range(from, from + pageSize - 1);
     if (error) throw new Error(error.message);
     const page = (data ?? []) as unknown as HiringJobRow[];
-    rows.push(...page.map(row => ({ ...row, location: getActualHiringLocation(row) })));
+    rows.push(...page.map(row => ({ ...row, location: getActualHiringLocation(row), description: null, raw_data: null })));
     if (page.length < pageSize) break;
   }
   return rows;
