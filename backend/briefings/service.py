@@ -785,9 +785,11 @@ def generate_all_briefings() -> dict[str, Any]:
     for key, (table, columns) in org_sources.items():
         collected = []
         for organization_id in organizations:
+            filters = [("eq", ("organization_id", organization_id))]
+            if key == "hiring":
+                filters.append(("eq", ("is_active", True)))
             collected.extend(_fetch_all(
-                supabase, table, columns,
-                [("eq", ("organization_id", organization_id))],
+                supabase, table, columns, filters,
                 page_size=MAX_PAGE_SIZE,
                 max_rows=MAX_JOB_ROWS_PER_ORGANIZATION if key == "hiring" else 5000,
             ))
