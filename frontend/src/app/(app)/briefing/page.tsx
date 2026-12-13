@@ -165,6 +165,34 @@ export default function BriefingPage() {
   const [pageError, setPageError] = useState<string | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [liveEffects, setLiveEffects] = useState(false);
+  const [effectsSaving, setEffectsSaving] = useState(false);
+  const [headlineChars, setHeadlineChars] = useState(0);
+  const [descriptionChars, setDescriptionChars] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadLiveEffectsPreference() {
+      if (!SUPABASE_CONFIGURED) return;
+      try {
+        const supabase = createClient();
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!authData.user) return;
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("briefing_live_effects")
+          .eq("id", authData.user.id)
+          .maybeSingle();
+        if (error) throw error;
+        if (!cancelled) setLiveEffects(Boolean(data?.briefing_live_effects));
+      } catch (error) {
+        console.warn("Could not load the user's briefing effects preference:", error);
+      }
+    }
+    void loadLiveEffectsPreference();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -324,6 +352,44 @@ export default function BriefingPage() {
     : latest.filter((item) => sourceCategory(item.source_table) === developmentFilter),
   [latest, developmentFilter]);
 
+  const activeCard = cards[activeSlide] ?? null;
+  const displayedHeadline = liveEffects && activeCard
+    ? activeCard.headline.slice(0, headlineChars)
+    : (activeCard?.headline ?? "");
+  const displayedDescription = liveEffects && activeCard
+    ? activeCard.description.slice(0, descriptionChars)
+    : (activeCard?.description ?? "");
+
+  useEffect(() => {
+    if (!activeCard || !liveEffects) {
+      setHeadlineChars(activeCard?.headline.length ?? 0);
+      setDescriptionChars(activeCard?.description.length ?? 0);
+      return;
+    }
+    setHeadlineChars(0);
+    setDescriptionChars(0);
+    let headlineIndex = 0;
+    let descriptionIndex = 0;
+    let descriptionTimer: number | undefined;
+    const headlineTimer = window.setInterval(() => {
+      headlineIndex += 1;
+      setHeadlineChars(Math.min(headlineIndex, activeCard.headline.length));
+      if (headlineIndex >= activeCard.headline.length) window.clearInterval(headlineTimer);
+    }, 18);
+    const descriptionStart = window.setTimeout(() => {
+      descriptionTimer = window.setInterval(() => {
+        descriptionIndex += 2;
+        setDescriptionChars(Math.min(descriptionIndex, activeCard.description.length));
+        if (descriptionIndex >= activeCard.description.length && descriptionTimer) window.clearInterval(descriptionTimer);
+      }, 12);
+    }, Math.min(650, activeCard.headline.length * 12));
+    return () => {
+      window.clearInterval(headlineTimer);
+      window.clearTimeout(descriptionStart);
+      if (descriptionTimer) window.clearInterval(descriptionTimer);
+    };
+  }, [activeCard?.headline, activeCard?.description, activeSlide, selectedId, period, liveEffects]);
+
   useEffect(() => {
     if (cards.length < 2 || paused) return;
     const timer = window.setInterval(() => setActiveSlide((index) => (index + 1) % cards.length), 6500);
@@ -382,6 +448,30 @@ export default function BriefingPage() {
     setSelectedId(company.id);
     setDropdownOpen(false);
     setSearch("");
+  };
+
+  const toggleLiveEffects = async () => {
+    if (effectsSaving) return;
+    const nextValue = !liveEffects;
+    const previousValue = liveEffects;
+    setLiveEffects(nextValue);
+    setEffectsSaving(true);
+    try {
+      const supabase = createClient();
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error("Sign in to save your personal briefing preference.");
+      const { error } = await supabase
+        .from("profiles")
+        .update({ briefing_live_effects: nextValue })
+        .eq("id", authData.user.id);
+      if (error) throw error;
+    } catch (error) {
+      setLiveEffects(previousValue);
+      setPageError(error instanceof Error ? error.message : "Could not save the live reveal preference.");
+    } finally {
+      setEffectsSaving(false);
+    }
   };
 
   const refreshSnapshot = async () => {
