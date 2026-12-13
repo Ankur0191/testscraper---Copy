@@ -22,6 +22,7 @@ export type ProfileRow = {
   id: string;           // = auth.users.id
   full_name: string | null;
   avatar_url: string | null;
+  briefing_live_effects: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -166,6 +167,36 @@ export type NewsItemRow = {
   category: string | null;
   source_id: string | null;
   created_at: string;
+};
+
+export type CompetitorBriefingSnapshotRow = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  snapshot_date: string;
+  generated_at: string;
+  model: string;
+  periods: Json;
+  source_counts: Json;
+  status: "ready" | "limited_evidence" | "failed" | string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CompetitorBriefingRunRow = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  requested_by: string | null;
+  status: "queued" | "running" | "completed" | "failed";
+  progress: number;
+  stage: string;
+  message: string;
+  error_message: string | null;
+  created_at: string;
+  started_at: string | null;
+  updated_at: string;
+  completed_at: string | null;
 };
 
 // ── Developments (NO organization_id — uses company_id text) ─────────────────
@@ -801,6 +832,8 @@ export type Database = {
       governance_executives: { Row: Row<GovernanceExecutiveRow>;  Insert: Insert<GovernanceExecutiveRow>;  Update: Update<GovernanceExecutiveRow>; Relationships: [] };
       governance_shareholders: { Row: Row<GovernanceShareholderRow>; Insert: Insert<GovernanceShareholderRow>; Update: Update<GovernanceShareholderRow>; Relationships: [] };
       news_items:            { Row: Row<NewsItemRow>;             Insert: Insert<NewsItemRow>;             Update: Update<NewsItemRow>; Relationships: [] };
+      competitor_briefing_snapshots: { Row: Row<CompetitorBriefingSnapshotRow>; Insert: Insert<CompetitorBriefingSnapshotRow>; Update: Update<CompetitorBriefingSnapshotRow>; Relationships: [] };
+      competitor_briefing_runs: { Row: Row<CompetitorBriefingRunRow>; Insert: Insert<CompetitorBriefingRunRow>; Update: Update<CompetitorBriefingRunRow>; Relationships: [] };
       developments:          { Row: Row<DevelopmentRow>;          Insert: Insert<DevelopmentRow>;          Update: Update<DevelopmentRow>; Relationships: [] };
       news_articles:         { Row: Row<NewsArticleRow>;          Insert: Insert<NewsArticleRow>;          Update: Update<NewsArticleRow>; Relationships: [] };
       news_events:           { Row: Row<NewsEventRow>;            Insert: Insert<NewsEventRow>;            Update: Update<NewsEventRow>; Relationships: [] };

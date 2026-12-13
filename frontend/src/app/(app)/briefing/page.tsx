@@ -1,0 +1,950 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle, ArrowUpRight, Building2, BriefcaseBusiness, CheckCircle2,
+  ChevronDown, ChevronLeft, ChevronRight, Clock3, Cpu, Eye, Factory,
+  LoaderCircle, Newspaper, Radio, RefreshCw, Search, ShieldCheck, Sparkles, Target,
+} from "lucide-react";
+import { useOrgContext } from "@/lib/context/OrgContext";
+import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
+
+type CompetitorOption = {
+  id: string; name: string; slug: string; domain: string | null;
+  logo_url: string | null; is_primary: boolean;
+};
+type SourceItem = {
+  id: string; title: string; source_name: string; url: string | null;
+  published_at: string; source_table: string;
+};
+type HiringCheck = {
+  id: string; location: string; active_openings: number;
+  common_functions: string[];
+  examples: { title: string; url: string | null; posted_at: string | null }[];
+};
+type BriefingCard = {
+  headline: string; description: string; why_it_matters: string;
+  classification: "signal" | "opportunity" | "risk";
+  priority: "high" | "medium" | "low";
+  geography: string | null; business_line: string | null;
+  source_ids: string[]; sources: SourceItem[];
+  cross_checks: { source_table: string; title: string; source_url: string | null }[];
+  hiring_checks: HiringCheck[];
+  verification_status: "strong_evidence" | "cross_corroborated" | "source_supported" | "cross_checked" | "single_source";
+  image_url: string | null;
+};
+type BriefingPeriod = {
+  days: number; executive_headline: string; executive_summary: string;
+  cards: BriefingCard[];
+  metrics: { signals: number; evidence_reviewed?: number; featured_developments?: number; opportunities: number; risks: number };
+  opportunities: { headline: string; description: string; source_ids: string[] }[];
+  risks: { headline: string; description: string; source_ids: string[] }[];
+  what_to_watch?: { headline: string; description: string; source_ids: string[] }[];
+  latest_developments: {
+    date: string; headline: string; description: string; source_url: string | null;
+    source_name: string; source_id: string; source_table?: string; category?: string | null;
+  }[];
+  activity_ranking: {
+    competitor_id: string; competitor_name: string; signal_count: number; rank: number;
+  }[];
+};
+type Snapshot = {
+  id: string; snapshot_date: string; generated_at: string; model: string;
+  periods: Record<string, BriefingPeriod>; source_counts: Record<string, number>;
+  status: string;
+};
+
+type ManualBriefingRun = {
+  id: string;
+  organization_id: string;
+  competitor_id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  progress: number;
+  stage: string;
+  message: string;
+  error_message: string | null;
+  created_at: string;
+  started_at: string | null;
+  updated_at: string;
+  completed_at: string | null;
+};
+
+const PERIODS = [
+  { value: "7", label: "Last 7 days" },
+  { value: "10", label: "Last 10 days" },
+  { value: "30", label: "Last 30 days" },
+  { value: "90", label: "Last 90 days" },
+];
+
+function formatDate(value?: string | null, withTime = false) {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleString("en-GB", withTime
+    ? { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }
+    : { day: "2-digit", month: "short", year: "numeric" });
+}
+function changeLabel(current: number, previous?: number) {
+  if (previous === undefined || previous === null) return null;
+  if (previous === 0 && current === 0) return "No change";
+  if (previous === 0) return "New";
+  const change = Math.round(((current - previous) / previous) * 100);
+  return (change > 0 ? "+" : "") + change + "%";
+}
+function classificationStyle(value: BriefingCard["classification"]) {
+  if (value === "opportunity") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  if (value === "risk") return "border-amber-200 bg-amber-50 text-amber-800";
+  return "border-blue-200 bg-blue-50 text-blue-700";
+}
+
+function verificationLabel(value: BriefingCard["verification_status"]) {
+  if (value === "strong_evidence") return "Multiple independent sources";
+  if (value === "cross_corroborated" || value === "cross_checked") return "Cross-corroborated";
+  return "Source-supported";
+}
+function verificationStyle(value: BriefingCard["verification_status"]) {
+  if (value === "strong_evidence") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  if (value === "cross_corroborated" || value === "cross_checked") return "border-sky-200 bg-sky-50 text-sky-700";
+  return "border-slate-200 bg-slate-50 text-slate-600";
+}
+function sourceCategory(table?: string) {
+  if (table === "technology_intelligence_findings") return "Technology";
+  if (table === "industrial_facilities") return "Facilities";
+  if (table === "social_posts") return "Social";
+  if (table === "hiring_jobs") return "Hiring";
+  if (["developments", "news_events", "news_items"].includes(table || "")) return "News";
+  return "Other";
+}
+function EditorialVisual({ companyName, card }: { companyName: string; card: BriefingCard }) {
+  const table = card.sources?.[0]?.source_table;
+  const category = sourceCategory(table);
+  const VisualIcon = table === "technology_intelligence_findings" ? Cpu
+    : table === "industrial_facilities" ? Factory
+    : table === "social_posts" ? BriefcaseBusiness
+    : ["developments", "news_events", "news_items"].includes(table || "") ? Newspaper
+    : Building2;
+  return (
+    <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#eaf0f7] via-[#dce7f2] to-[#b8cce0] briefing-editorial-visual">
+      <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-white/50 blur-3xl" />
+      <div className="absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#4a79aa]/15 blur-3xl" />
+      <div className="absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(36,69,105,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(36,69,105,.12)_1px,transparent_1px)] [background-size:28px_28px]" />
+      <div className="relative flex h-full min-h-[230px] flex-col justify-between p-6 sm:p-8">
+        <div className="flex items-center justify-between gap-2">
+          <span className="rounded-full border border-white/70 bg-white/60 px-3 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#315477] backdrop-blur">{category} intelligence</span>
+          <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#526e8b]">RivalMap</span>
+        </div>
+        <div className="flex flex-col items-center text-center">
+          <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-[28px] border border-white/80 bg-white/55 text-[#315d8a] shadow-xl shadow-[#496d91]/10 backdrop-blur"><VisualIcon className="h-12 w-12" strokeWidth={1.35} /></div>
+          <p className="max-w-sm text-lg font-black tracking-tight text-[#213d5a]">{card.business_line || category + " development"}</p>
+          <p className="mt-1 text-xs font-medium text-[#57718c]">{card.geography || "Competitive landscape"}</p>
+        </div>
+        <div className="flex items-end justify-between gap-3">
+          <div><p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#55718f]">Company briefing</p><p className="mt-1 text-sm font-black text-[#254766]">{companyName}</p></div>
+          <span className="rounded-md border border-white/70 bg-white/55 px-2 py-1 text-[8px] font-semibold text-[#58718b]">Illustrative category visual</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function BriefingPage() {
+  const { organizationId } = useOrgContext();
+  const [competitors, setCompetitors] = useState<CompetitorOption[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [period, setPeriod] = useState("7");
+  const [search, setSearch] = useState("");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [competitorsLoading, setCompetitorsLoading] = useState(true);
+  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const [peerSnapshots, setPeerSnapshots] = useState<Snapshot[]>([]);
+  const [peerRefreshKey, setPeerRefreshKey] = useState(0);
+  const [developmentFilter, setDevelopmentFilter] = useState("all");
+  const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const [manualRun, setManualRun] = useState<ManualBriefingRun | null>(null);
+  const [manualRequestLoading, setManualRequestLoading] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [liveEffects, setLiveEffects] = useState(false);
+  const [effectsSaving, setEffectsSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadLiveEffectsPreference() {
+      if (!SUPABASE_CONFIGURED) return;
+      try {
+        const supabase = createClient();
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!authData.user) return;
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("briefing_live_effects")
+          .eq("id", authData.user.id)
+          .maybeSingle();
+        if (error) throw error;
+        if (!cancelled) setLiveEffects(Boolean(data?.briefing_live_effects));
+      } catch (error) {
+        console.warn("Could not load the user's briefing effects preference:", error);
+      }
+    }
+    void loadLiveEffectsPreference();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCompetitors() {
+      setCompetitorsLoading(true);
+      setPageError(null);
+      if (!organizationId || !SUPABASE_CONFIGURED) {
+        setCompetitors([]);
+        setCompetitorsLoading(false);
+        return;
+      }
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("competitors")
+          .select("id,name,slug,domain,logo_url,is_primary,is_tracked")
+          .eq("organization_id", organizationId)
+          .eq("is_tracked", true)
+          .order("is_primary", { ascending: false })
+          .order("name", { ascending: true });
+        if (error) throw error;
+        if (!cancelled) {
+          const rows = (data ?? []) as CompetitorOption[];
+          setCompetitors(rows);
+          setSelectedId((current) => current && rows.some((row) => row.id === current)
+            ? current
+            : (rows.find((row) => row.is_primary)?.id ?? rows[0]?.id ?? ""));
+        }
+      } catch (error) {
+        if (!cancelled) setPageError(error instanceof Error ? error.message : "Competitors could not be loaded.");
+      } finally {
+        if (!cancelled) setCompetitorsLoading(false);
+      }
+    }
+    void loadCompetitors();
+    return () => { cancelled = true; };
+  }, [organizationId]);
+
+  useEffect(() => {
+    if (!organizationId || !competitors.length || !SUPABASE_CONFIGURED) {
+      setPeerSnapshots([]);
+      return;
+    }
+    let cancelled = false;
+    async function loadPeerSnapshots() {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("competitor_briefing_snapshots")
+          .select("id,snapshot_date,generated_at,model,periods,source_counts,status,competitor_id")
+          .eq("organization_id", organizationId!)
+          .in("competitor_id", competitors.map((company) => company.id))
+          .order("generated_at", { ascending: false })
+          .limit(200);
+        if (error) throw error;
+        if (!cancelled) setPeerSnapshots((data ?? []) as unknown as Snapshot[]);
+      } catch (error) {
+        if (!cancelled) {
+          console.warn("Could not load peer briefing snapshots:", error);
+          setPeerSnapshots([]);
+        }
+      }
+    }
+    void loadPeerSnapshots();
+    return () => { cancelled = true; };
+  }, [organizationId, competitors, peerRefreshKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadPreparedSnapshot() {
+      setSnapshots([]);
+      setManualRun(null);
+      setActiveSlide(0);
+      if (!organizationId || !selectedId || !SUPABASE_CONFIGURED) return;
+      setSnapshotLoading(true);
+      setPageError(null);
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("competitor_briefing_snapshots")
+          .select("id,snapshot_date,generated_at,model,periods,source_counts,status")
+          .eq("organization_id", organizationId)
+          .eq("competitor_id", selectedId)
+          .order("snapshot_date", { ascending: false })
+          .limit(2);
+        if (error) throw error;
+        if (!cancelled) setSnapshots((data ?? []) as unknown as Snapshot[]);
+
+        const { data: runs, error: runError } = await supabase
+          .from("competitor_briefing_runs")
+          .select("id,organization_id,competitor_id,status,progress,stage,message,error_message,created_at,started_at,updated_at,completed_at")
+          .eq("organization_id", organizationId)
+          .eq("competitor_id", selectedId)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (runError) throw runError;
+        if (!cancelled && runs?.[0]) {
+          const latestRun = runs[0] as ManualBriefingRun;
+          const isStale = ["queued", "running"].includes(latestRun.status)
+            && Date.now() - new Date(latestRun.updated_at).getTime() > 6 * 60 * 1000;
+          setManualRun(isStale ? {
+            ...latestRun,
+            status: "failed",
+            error_message: "This preparation attempt stopped responding. Start it again to retry.",
+            message: "The previous preparation attempt stopped responding.",
+          } : latestRun);
+        }
+      } catch (error) {
+        if (!cancelled) setPageError(error instanceof Error ? error.message : "Prepared competitor briefing could not be loaded.");
+      } finally {
+        if (!cancelled) setSnapshotLoading(false);
+      }
+    }
+    void loadPreparedSnapshot();
+    return () => { cancelled = true; };
+  }, [organizationId, selectedId]);
+
+  const selectedCompetitor = useMemo(
+    () => competitors.find((company) => company.id === selectedId) ?? null,
+    [competitors, selectedId],
+  );
+  const filteredCompetitors = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return competitors.filter((company) =>
+      !query || [company.name, company.domain ?? "", company.slug]
+        .some((value) => value.toLowerCase().includes(query))
+    );
+  }, [competitors, search]);
+
+  const currentSnapshot = snapshots[0] ?? null;
+  const previousSnapshot = snapshots[1] ?? null;
+  const currentPeriod = currentSnapshot?.periods?.[period] ?? null;
+  const previousPeriod = previousSnapshot?.periods?.[period] ?? null;
+  const cards = currentPeriod?.cards ?? [];
+  const latest = currentPeriod?.latest_developments ?? [];
+  const currentMetrics = currentPeriod?.metrics ?? { signals: 0, evidence_reviewed: 0, featured_developments: 0, opportunities: 0, risks: 0 };
+  const previousMetrics = previousPeriod?.metrics;
+  const evidenceReviewed = currentMetrics.evidence_reviewed ?? currentMetrics.signals ?? 0;
+  const featuredDevelopments = currentMetrics.featured_developments ?? cards.length;
+  const ranking = useMemo(() => {
+    const latestByCompetitor = new Map<string, Snapshot>();
+    for (const snapshot of peerSnapshots) {
+      const competitorId = (snapshot as Snapshot & { competitor_id?: string }).competitor_id;
+      if (competitorId && !latestByCompetitor.has(competitorId)) latestByCompetitor.set(competitorId, snapshot);
+    }
+    return competitors.map((company) => {
+      const snapshot = latestByCompetitor.get(company.id);
+      const metric = snapshot?.periods?.[period]?.metrics;
+      return { competitor_id: company.id, competitor_name: company.name,
+        signal_count: metric?.evidence_reviewed ?? metric?.signals ?? 0, snapshot_available: !!snapshot };
+    }).sort((a, b) => Number(b.snapshot_available) - Number(a.snapshot_available)
+      || b.signal_count - a.signal_count || a.competitor_name.localeCompare(b.competitor_name))
+      .map((item, index) => ({ ...item, rank: index + 1 }));
+  }, [competitors, peerSnapshots, period]);
+  const maxSignalCount = Math.max(1, ...ranking.map((item) => item.signal_count));
+  const visibleLatest = useMemo(() => developmentFilter === "all" ? latest
+    : latest.filter((item) => sourceCategory(item.source_table) === developmentFilter),
+  [latest, developmentFilter]);
+
+  const activeCard = cards[activeSlide] ?? null;
+
+  useEffect(() => {
+    if (cards.length < 2 || paused) return;
+    const timer = window.setInterval(() => setActiveSlide((index) => (index + 1) % cards.length), 6500);
+    return () => window.clearInterval(timer);
+  }, [cards.length, paused]);
+  useEffect(() => { setActiveSlide(0); }, [selectedId, period]);
+
+  // Poll durable progress while a manual preparation is running. The run survives
+  // page refreshes because status and percentage are written to Supabase.
+  useEffect(() => {
+    if (!manualRun || !["queued", "running"].includes(manualRun.status) || !organizationId || !selectedId) return;
+    let cancelled = false;
+    const supabase = createClient();
+    const poll = async () => {
+      const { data, error } = await supabase
+        .from("competitor_briefing_runs")
+        .select("id,organization_id,competitor_id,status,progress,stage,message,error_message,created_at,started_at,updated_at,completed_at")
+        .eq("id", manualRun.id)
+        .eq("organization_id", organizationId)
+        .maybeSingle();
+      if (cancelled || error || !data) return;
+      const run = data as ManualBriefingRun;
+      const stale = ["queued", "running"].includes(run.status)
+        && Date.now() - new Date(run.updated_at).getTime() > 6 * 60 * 1000;
+      if (stale) {
+        setManualRun({
+          ...run,
+          status: "failed",
+          error_message: "This preparation attempt stopped responding. Start it again to retry.",
+          message: "The previous preparation attempt stopped responding.",
+        });
+        return;
+      }
+      setManualRun(run);
+      if (run.status === "completed") {
+        const { data: prepared } = await supabase
+          .from("competitor_briefing_snapshots")
+          .select("id,snapshot_date,generated_at,model,periods,source_counts,status")
+          .eq("organization_id", organizationId)
+          .eq("competitor_id", selectedId)
+          .order("snapshot_date", { ascending: false })
+          .limit(2);
+        if (!cancelled && prepared) setSnapshots(prepared as unknown as Snapshot[]);
+        if (!cancelled) setPeerRefreshKey((value) => value + 1);
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 1200);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [manualRun?.id, manualRun?.status, organizationId, selectedId]);
+
+  const selectCompetitor = (company: CompetitorOption) => {
+    setSelectedId(company.id);
+    setDropdownOpen(false);
+    setSearch("");
+  };
+
+  const toggleLiveEffects = async () => {
+    if (effectsSaving) return;
+    const nextValue = !liveEffects;
+    const previousValue = liveEffects;
+    setLiveEffects(nextValue);
+    setEffectsSaving(true);
+    try {
+      const supabase = createClient();
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData.user) throw new Error("Sign in to save your personal briefing preference.");
+      const { error } = await supabase
+        .from("profiles")
+        .update({ briefing_live_effects: nextValue })
+        .eq("id", authData.user.id);
+      if (error) throw error;
+    } catch (error) {
+      setLiveEffects(previousValue);
+      setPageError(error instanceof Error ? error.message : "Could not save the live reveal preference.");
+    } finally {
+      setEffectsSaving(false);
+    }
+  };
+
+  const refreshSnapshot = async () => {
+    if (!organizationId || !selectedId) return;
+    setSnapshotLoading(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("competitor_briefing_snapshots")
+        .select("id,snapshot_date,generated_at,model,periods,source_counts,status")
+        .eq("organization_id", organizationId)
+        .eq("competitor_id", selectedId)
+        .order("snapshot_date", { ascending: false })
+        .limit(2);
+      if (error) throw error;
+      setSnapshots((data ?? []) as unknown as Snapshot[]);
+      setPeerRefreshKey((value) => value + 1);
+      setPageError(null);
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : "Could not refresh the prepared briefing.");
+    } finally {
+      setSnapshotLoading(false);
+    }
+  };
+
+  const startManualPreparation = async () => {
+    if (!selectedId || !organizationId || manualRequestLoading) return;
+    setManualRequestLoading(true);
+    setPageError(null);
+    const runId = crypto.randomUUID();
+    const startedAt = new Date().toISOString();
+    setManualRun({
+      id: runId,
+      organization_id: organizationId,
+      competitor_id: selectedId,
+      status: "running",
+      progress: 2,
+      stage: "starting",
+      message: "Connecting to the RivalMap intelligence engine.",
+      error_message: null,
+      created_at: startedAt,
+      started_at: startedAt,
+      updated_at: startedAt,
+      completed_at: null,
+    });
+    try {
+      const supabase = createClient();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error("Your session has expired. Sign in again to prepare this briefing.");
+
+      const apiBase = (process.env.NEXT_PUBLIC_RIVALMAP_AI_API_URL || "").replace(/\/+$/, "");
+      if (!apiBase) throw new Error("The RivalMap intelligence API is not configured.");
+
+      const response = await fetch(apiBase + "/briefings/manual", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + accessToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ run_id: runId, competitor_id: selectedId }),
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(responseBody.detail || "The briefing could not be started.");
+      }
+      await refreshSnapshot();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The briefing could not be prepared.";
+      setPageError(message);
+      // Prefer the durable server status if the API request ended after the run started.
+      try {
+        const supabase = createClient();
+        const { data } = await supabase
+          .from("competitor_briefing_runs")
+          .select("id,organization_id,competitor_id,status,progress,stage,message,error_message,created_at,started_at,updated_at,completed_at")
+          .eq("id", runId)
+          .maybeSingle();
+        if (data) {
+          setManualRun(data as ManualBriefingRun);
+        } else {
+          setManualRun((current) => current?.id === runId ? {
+            ...current,
+            status: "failed",
+            stage: "failed",
+            message: "The briefing could not be started.",
+            error_message: message,
+          } : current);
+        }
+      } catch {
+        setManualRun((current) => current?.id === runId ? {
+          ...current,
+          status: "failed",
+          stage: "failed",
+          message: "The briefing could not be started.",
+          error_message: message,
+        } : current);
+      }
+    } finally {
+      setManualRequestLoading(false);
+    }
+  };
+
+  const manualRunActive = manualRun?.status === "running" || manualRun?.status === "queued";
+
+  return (
+    <main className={"min-h-full bg-[var(--background)] px-3 py-2 sm:px-5 lg:px-7 lg:py-3 " + (liveEffects ? "briefing-live-enabled" : "")}>
+      <div key={liveEffects ? selectedId + "-" + period + "-" + (currentSnapshot?.id ?? "empty") + "-live" : "briefing-static"} className="mx-auto max-w-[1500px]">
+        <div className="mb-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between briefing-reveal-stage briefing-stage-header">
+          <div className="min-w-0">
+            <p className="mb-0.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-[var(--accent)]">RivalMap Intelligence</p>
+            <h1 className="text-xl font-black leading-tight tracking-[-0.035em] text-[var(--text-primary)] sm:text-2xl">Executive briefing</h1>
+            <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-secondary)]">Prepared competitor intelligence, cross-checked against the latest available RivalMap evidence.</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 briefing-reveal-stage briefing-stage-controls">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setDropdownOpen((open) => !open)}
+                aria-expanded={dropdownOpen}
+                className="flex h-9 min-w-[180px] items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-xs font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]"
+              >
+                <span className="min-w-0 truncate">{selectedCompetitor?.name ?? (competitorsLoading ? "Loading companies..." : "Select competitor")}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+              </button>
+              {dropdownOpen && (
+                <div className="absolute right-0 top-11 z-30 w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+                  <div className="border-b border-[var(--border)] p-2.5">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+                      <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search a company..." className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
+                    </div>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto p-1.5">
+                    {filteredCompetitors.map((company) => (
+                      <button key={company.id} type="button" onClick={() => selectCompetitor(company)} className={"flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition " + (company.id === selectedId ? "bg-[var(--accent)]/10 text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--background)] hover:text-[var(--text-primary)]")}>
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-bold">{company.name}</span>
+                          <span className="mt-0.5 block truncate text-[10px] opacity-70">{company.is_primary ? "Primary company" : company.domain ?? company.slug}</span>
+                        </span>
+                        {company.id === selectedId && <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />}
+                      </button>
+                    ))}
+                    {!filteredCompetitors.length && <p className="px-3 py-4 text-xs text-[var(--text-secondary)]">No matching companies.</p>}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <select aria-label="Briefing reporting period" value={period} onChange={(event) => setPeriod(event.target.value)} className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-[11px] font-semibold text-[var(--text-primary)] shadow-sm outline-none focus:border-[var(--accent)]">
+              {PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <button
+              type="button"
+              onClick={() => void toggleLiveEffects()}
+              disabled={effectsSaving}
+              aria-pressed={liveEffects}
+              title="Save the typing and image reveal preference to your personal profile"
+              className={"inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[10px] font-bold shadow-sm transition " + (liveEffects ? "border-violet-300 bg-violet-50 text-violet-800" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]") + " disabled:opacity-60"}
+            >
+              {effectsSaving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              Live reveal {liveEffects ? "On" : "Off"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void startManualPreparation()}
+              disabled={!selectedId || manualRequestLoading || manualRunActive}
+              title="Force-generate the selected competitor briefing now"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-[11px] font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {manualRunActive || manualRequestLoading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {manualRunActive ? "Preparing..." : "Prepare now"}
+            </button>
+            <button type="button" onClick={() => void refreshSnapshot()} disabled={snapshotLoading || !selectedId} title="Reload the latest prepared snapshot" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm transition hover:text-[var(--accent)] disabled:opacity-50">
+              {snapshotLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2 briefing-reveal-stage briefing-stage-meta">
+          <div className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)]">
+            <Clock3 className="h-3.5 w-3.5" />
+            {currentSnapshot ? <>Prepared {formatDate(currentSnapshot.generated_at, true)} · {formatDate(currentSnapshot.snapshot_date)}</> : "Waiting for the first prepared briefing snapshot"}
+          </div>
+          <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+            {manualRunActive ? "Preparing · " + manualRun?.progress + "%" : manualRun?.status === "failed" ? "Last attempt failed" : currentSnapshot?.status === "limited_evidence" ? "Limited source coverage" : currentSnapshot ? "Precomputed intelligence" : "No snapshot yet"}
+          </span>
+        </div>
+
+        {pageError && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{pageError}</span>
+          </div>
+        )}
+
+        {manualRun?.status === "failed" && currentSnapshot && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+            <span>{manualRun.error_message || "The latest manual preparation failed. Your previous briefing is still available."}</span>
+            <button type="button" onClick={() => void startManualPreparation()} disabled={manualRequestLoading} className="inline-flex items-center gap-1.5 font-bold underline underline-offset-2 disabled:opacity-50">
+              <Sparkles className="h-3.5 w-3.5" /> Retry preparation
+            </button>
+          </div>
+        )}
+
+        {(competitorsLoading || snapshotLoading) && !currentSnapshot ? (
+          <section className="flex min-h-[330px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <div className="flex items-center gap-3 text-sm text-[var(--text-secondary)]"><LoaderCircle className="h-5 w-5 animate-spin text-[var(--accent)]" />Loading prepared briefing...</div>
+          </section>
+        ) : !selectedCompetitor ? (
+          <section className="flex min-h-[330px] flex-col items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+            <Newspaper className="h-8 w-8 text-[var(--text-secondary)]" />
+            <h2 className="mt-3 text-base font-bold text-[var(--text-primary)]">No tracked competitors found</h2>
+            <p className="mt-1 max-w-md text-xs leading-5 text-[var(--text-secondary)]">Add tracked companies to this workspace before preparing competitor briefings.</p>
+          </section>
+        ) : !currentSnapshot || !currentPeriod ? (
+          <section className="flex min-h-[330px] flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+            {selectedCompetitor.logo_url && <img src={selectedCompetitor.logo_url} alt="" className="mb-4 h-12 max-w-[150px] object-contain" />}
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">
+              {manualRunActive ? "Preparing the briefing" : manualRun?.status === "failed" ? "Briefing preparation stopped" : "No briefing available yet"}
+            </h2>
+            <p className="mt-2 max-w-lg text-sm leading-6 text-[var(--text-secondary)]">
+              {manualRunActive
+                ? manualRun?.message
+                : manualRun?.status === "failed"
+                  ? manualRun.error_message || "The preparation did not finish. Retry the briefing."
+                  : "No prepared " + period + "-day briefing is available for " + selectedCompetitor.name + " yet. You can start a fresh analysis now."}
+            </p>
+            {manualRunActive && manualRun && (
+              <div className="mt-6 w-full max-w-xl text-left" aria-live="polite">
+                <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+                  <span className="font-semibold text-[var(--text-primary)]">{manualRun.message}</span>
+                  <span className="shrink-0 font-black tabular-nums text-[var(--accent)]">{manualRun.progress}%</span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Briefing preparation progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={manualRun.progress}
+                  className="h-2.5 overflow-hidden rounded-full bg-[var(--background)]"
+                >
+                  <div className="h-full rounded-full bg-[var(--accent)] transition-all duration-500" style={{ width: manualRun.progress + "%" }} />
+                </div>
+                <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+                  {manualRun.stage.replaceAll("_", " ")}
+                </p>
+              </div>
+            )}
+            {!manualRunActive && (
+              <button
+                type="button"
+                onClick={() => void startManualPreparation()}
+                disabled={manualRequestLoading}
+                className="mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-[var(--accent)] px-5 text-sm font-bold text-white shadow-sm transition hover:opacity-90 disabled:opacity-50"
+              >
+                {manualRequestLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                {manualRun?.status === "failed" ? "Retry briefing" : "Prepare briefing now"}
+              </button>
+            )}
+            {manualRun?.status === "completed" && !currentSnapshot && (
+              <p className="mt-3 text-xs text-amber-700">The generator completed, but the saved briefing is not visible yet. Refresh the snapshot or run it again.</p>
+            )}
+          </section>
+        ) : (
+          <>
+            <section
+              key={currentSnapshot.id + "-" + period + "-story-" + activeSlide}
+              className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-sm briefing-reveal-stage briefing-stage-featured"
+              onMouseEnter={() => setPaused(true)}
+              onMouseLeave={() => setPaused(false)}
+              onFocus={() => setPaused(true)}
+              onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false); }}
+            >
+              {cards.length ? (
+                <>
+                  <div className="flex transition-transform duration-700 ease-in-out" style={{ width: (cards.length * 100) + "%", transform: "translateX(-" + (activeSlide * (100 / cards.length)) + "%)" }}>
+                    {cards.map((card, index) => (
+                      <article key={currentSnapshot.id + "-" + period + "-" + index + (index === activeSlide ? "-active-" + activeSlide : "")} className="grid min-h-[275px] grid-cols-1 md:min-h-[275px] md:grid-cols-[minmax(0,1.12fr)_minmax(300px,0.88fr)] briefing-reveal-stage briefing-stage-card" style={{ width: (100 / cards.length) + "%" }}>
+                        <div className="flex min-w-0 flex-col justify-between p-4 sm:p-5 lg:p-5 briefing-reveal-stage briefing-stage-card-copy">
+                          <div className="briefing-reveal-stage briefing-stage-card-body">
+                            <div className="mb-2 flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.17em] text-[var(--accent)]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Executive briefing</span>
+                              <span className={"rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-wide " + classificationStyle(card.classification)}>{card.classification}</span>
+                              <span className={"inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-bold " + verificationStyle(card.verification_status)}>
+                                <ShieldCheck className="h-3 w-3" />{verificationLabel(card.verification_status)}
+                              </span>
+                            </div>
+                            <h2 className="max-w-3xl text-[22px] font-black leading-[1.1] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[25px] lg:text-[28px]">{card.headline}</h2>
+                            <p className="mt-2 max-w-2xl text-[12px] leading-[1.5] text-[var(--text-secondary)]">{card.description}</p>
+                            {card.why_it_matters && <p className="mt-2 max-w-2xl border-l-2 border-[var(--accent)]/35 pl-2.5 text-[11px] leading-[1.45] text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Why it matters: </strong>{card.why_it_matters}</p>}
+                            {(card.hiring_checks.length > 0 || card.cross_checks.length > 0) && (
+                              <div className="mt-2.5 max-w-2xl rounded-xl border border-[var(--border)] bg-gradient-to-br from-[var(--background)] to-[var(--surface)] p-2.5 shadow-[0_1px_2px_rgba(16,34,54,0.04)] briefing-reveal-stage briefing-stage-evidence">
+                                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
+                                    <p className="text-[9px] font-extrabold uppercase tracking-[0.13em] text-[var(--text-primary)]">Corroborating evidence</p>
+                                  </div>
+                                  <span className="text-[9px] font-semibold text-[var(--text-secondary)]">
+                                    {card.hiring_checks.length} location checks · {card.cross_checks.length} related records
+                                  </span>
+                                </div>
+                                {card.hiring_checks.length > 0 && (
+                                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                                    {card.hiring_checks.slice(0, 2).map((check) => (
+                                      <div key={check.id} className="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2">
+                                        <div className="flex items-start justify-between gap-2">
+                                          <p className="min-w-0 truncate text-[10px] font-bold text-[var(--text-primary)]">{check.location}</p>
+                                          <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-extrabold tabular-nums text-[var(--accent)]">{check.active_openings.toLocaleString("en-IN")} jobs</span>
+                                        </div>
+                                        {check.common_functions.length > 0 && (
+                                          <p className="mt-1 truncate text-[9px] text-[var(--text-secondary)]">{check.common_functions.slice(0, 2).join(" · ")}</p>
+                                        )}
+                                        <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
+                                          {check.examples.slice(0, 2).map((job, jobIndex) => (
+                                            <span key={check.id + "-job-" + jobIndex} className="max-w-full truncate text-[9px] text-[var(--text-secondary)]">
+                                              {job.url ? <a href={job.url} target="_blank" rel="noreferrer" className="hover:text-[var(--accent)] hover:underline">{job.title || "View opening"} ↗</a> : (job.title || "Active opening")}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                {card.cross_checks.length > 0 && (
+                                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                    {card.cross_checks.slice(0, 2).map((check, checkIndex) => (
+                                      <a key={check.source_table + "-" + checkIndex} href={check.source_url || undefined} target={check.source_url ? "_blank" : undefined} rel="noreferrer" className="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[9px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent)]">
+                                        <span className="truncate">{sourceCategory(check.source_table)} · {check.title}</span>
+                                        {check.source_url && <ArrowUpRight className="h-2.5 w-2.5 shrink-0" />}
+                                      </a>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          <div className="mt-5 flex flex-wrap items-center gap-2">
+                            {card.geography && <span className="rounded-md bg-[var(--background)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)]">{card.geography}</span>}
+                            {card.business_line && <span className="rounded-md bg-[var(--background)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)]">{card.business_line}</span>}
+                            {card.priority === "high" && <span className="rounded-md bg-rose-50 px-2.5 py-1.5 text-[10px] font-bold text-rose-700">High priority</span>}
+                            {card.sources.slice(0, 2).map((source) => source.url && (
+                              <a key={source.id} href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]">
+                                {source.source_name || "View source"} <ArrowUpRight className="h-3 w-3" />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="relative min-h-[210px] overflow-hidden bg-slate-100 md:min-h-full briefing-card-visual">
+                          {card.image_url ? (
+                            <a href={card.sources[0]?.url || "#"} target="_blank" rel="noreferrer" aria-label={"Open source for " + card.headline} className="absolute inset-0 block">
+                              <img key={currentSnapshot.id + "-" + period + "-" + activeSlide + "-" + index} src={card.image_url} alt={card.headline} className={"h-full w-full object-cover transition duration-500 hover:scale-[1.025] " + (liveEffects && index === activeSlide ? "briefing-image-reveal" : "")} loading={index === activeSlide ? "eager" : "lazy"} />
+                              <span className="absolute bottom-3 left-3 rounded-md bg-black/55 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">Open source image ↗</span>
+                            </a>
+                          ) : <EditorialVisual companyName={selectedCompetitor.name} card={card} />}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                  {cards.length > 1 && (
+                    <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-2.5 briefing-reveal-stage briefing-stage-carousel-controls">
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={() => setActiveSlide((activeSlide - 1 + cards.length) % cards.length)} aria-label="Previous briefing story" className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--background)]"><ChevronLeft className="h-3.5 w-3.5" /></button>
+                        <div className="flex items-center gap-1.5">
+                          {cards.map((_, index) => <button key={index} type="button" aria-label={"Show briefing story " + (index + 1)} onClick={() => setActiveSlide(index)} className={"h-1.5 rounded-full transition-all " + (index === activeSlide ? "w-6 bg-[var(--accent)]" : "w-1.5 bg-[var(--border)] hover:bg-[var(--text-secondary)]")} />)}
+                        </div>
+                        <button type="button" onClick={() => setActiveSlide((activeSlide + 1) % cards.length)} aria-label="Next briefing story" className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--background)]"><ChevronRight className="h-3.5 w-3.5" /></button>
+                      </div>
+                      <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">{activeSlide + 1} / {cards.length} · Auto briefing</span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex min-h-[220px] flex-col items-center justify-center p-8 text-center">
+                  <Newspaper className="h-7 w-7 text-[var(--text-secondary)]" />
+                  <h2 className="mt-3 text-base font-bold text-[var(--text-primary)]">No material headline for this period</h2>
+                  <p className="mt-1 max-w-lg text-xs leading-5 text-[var(--text-secondary)]">RivalMap did not identify a sufficiently significant, source-supported story for {selectedCompetitor.name} in the selected {period}-day window.</p>
+                </div>
+              )}
+            </section>
+
+            <section className="mt-3 briefing-reveal-stage briefing-stage-snapshot">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[var(--text-secondary)]">Executive snapshot</h2>
+                <span className="text-[10px] text-[var(--text-secondary)]">
+                  {currentSnapshot.source_counts?.total_evidence_records ?? 0} records in 90-day evidence pool
+                  {" · "}{(currentSnapshot.source_counts?.active_hiring_openings_observed ?? 0).toLocaleString("en-IN")} active job listings observed
+                  {" · "}{currentSnapshot.source_counts?.hiring_locations_observed ?? 0} hiring locations
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 briefing-reveal-stage briefing-stage-metrics">
+                <MetricCard icon={<Radio className="h-4 w-4" />} label="Evidence items" value={evidenceReviewed} change={changeLabel(evidenceReviewed, previousMetrics?.evidence_reviewed ?? previousMetrics?.signals)} subtitle="Deduplicated source records in the selected period" tone="blue" />
+                <MetricCard icon={<Newspaper className="h-4 w-4" />} label="Featured developments" value={featuredDevelopments} change={changeLabel(featuredDevelopments, previousMetrics?.featured_developments)} subtitle="Material stories selected for executive attention" tone="violet" />
+                <MetricCard icon={<Target className="h-4 w-4" />} label="Opportunities" value={currentMetrics.opportunities} change={changeLabel(currentMetrics.opportunities, previousMetrics?.opportunities)} subtitle="Evidence-supported opportunities" tone="green" />
+                <MetricCard icon={<AlertTriangle className="h-4 w-4" />} label="Risks" value={currentMetrics.risks} change={changeLabel(currentMetrics.risks, previousMetrics?.risks)} subtitle={currentMetrics.risks === 0 ? "No material risks identified in this period" : "Evidence-supported risk indicators"} tone="amber" />
+              </div>
+              <p className="mt-2 text-right text-[9px] text-[var(--text-secondary)]">Change compares with the previous daily briefing snapshot, when available.</p>
+            </section>
+
+            <section className="mt-3 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)] briefing-reveal-stage briefing-stage-activity">
+              <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+                  <div><h2 className="text-sm font-extrabold text-[var(--text-primary)]">Latest developments</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">Up to six curated, chronological source-backed updates</p></div>
+                  <Newspaper className="h-4 w-4 text-[var(--text-secondary)]" />
+                </div>
+                <div className="flex flex-wrap gap-1.5 border-b border-[var(--border)] px-3 py-2">
+                  {[
+                    { value: "all", label: "All" },
+                    { value: "News", label: "News" },
+                    { value: "Technology", label: "Technology" },
+                    { value: "Facilities", label: "Facilities" },
+                    { value: "Social", label: "Social" },
+                  ].map((filter) => <button key={filter.value} type="button" onClick={() => setDevelopmentFilter(filter.value)} className={"rounded-full px-2.5 py-1 text-[9px] font-bold transition " + (developmentFilter === filter.value ? "bg-[var(--accent)] text-white" : "bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]")}>{filter.label}</button>)}
+                </div>
+                <div className="divide-y divide-[var(--border)] briefing-reveal-stage briefing-stage-development-rows">
+                  {visibleLatest.length ? visibleLatest.map((item) => (
+                    <div key={item.source_id} className="flex gap-3 px-4 py-3">
+                      <span className="w-[76px] shrink-0 pt-0.5 text-[9px] font-semibold text-[var(--text-secondary)]">{formatDate(item.date)}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold leading-5 text-[var(--text-primary)]">{item.headline}</p><span className="rounded-full bg-[var(--background)] px-2 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[var(--text-secondary)]">{sourceCategory(item.source_table)}</span></div>
+                        {item.description && <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[var(--text-secondary)]">{item.description}</p>}
+                        {item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold text-[var(--accent)] hover:underline">{item.source_name || "Source"} <ArrowUpRight className="h-2.5 w-2.5" /></a>}
+                      </div>
+                    </div>
+                  )) : <p className="px-4 py-8 text-center text-xs text-[var(--text-secondary)]">{latest.length ? "No developments match this filter." : "No source-backed developments in this window."}</p>}
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+                  <div><h2 className="text-sm font-extrabold text-[var(--text-primary)]">Competitor activity ranking</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">Tracked companies ranked by evidence volume</p></div>
+                  <Target className="h-4 w-4 text-[var(--text-secondary)]" />
+                </div>
+                <div className="space-y-3 px-4 py-4 briefing-reveal-stage briefing-stage-ranking-rows">
+                  {ranking.length ? ranking.map((item) => (
+                    <button key={item.competitor_id} type="button" onClick={() => setSelectedId(item.competitor_id)} className="group grid w-full grid-cols-[minmax(90px,120px)_minmax(0,1fr)_70px] items-center gap-2 text-left">
+                      <span className={"truncate text-[10px] font-semibold " + (item.competitor_id === selectedId ? "text-[var(--accent)]" : "text-[var(--text-primary)]")}>{item.competitor_name}</span>
+                      <span className="h-2 overflow-hidden rounded-full bg-[var(--background)]">
+                        <span className="block h-full rounded-full bg-[#2777D7] transition-all group-hover:bg-[var(--accent)]" style={{ width: item.snapshot_available ? Math.max(2, (item.signal_count / maxSignalCount) * 100) + "%" : "0%" }} />
+                      </span>
+                      <span className="text-right text-[9px] font-bold tabular-nums text-[var(--text-secondary)]">{item.snapshot_available ? item.signal_count.toLocaleString("en-IN") : "Pending"}</span>
+                    </button>
+                  )) : <p className="py-8 text-center text-xs text-[var(--text-secondary)]">Peer briefing snapshots have not been prepared yet.</p>}
+                </div>
+              </div>
+            </section>
+
+            <section className="mt-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] briefing-reveal-stage briefing-stage-outlook">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                <div><h2 className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]"><Eye className="h-4 w-4 text-[var(--accent)]" />Strategic outlook</h2><p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">AI interpretation of this evidence window · implications are not confirmed facts</p></div>
+                <span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[9px] font-semibold text-[var(--text-secondary)]">{period}-day view</span>
+              </div>
+              <div className="px-4 py-4 briefing-reveal-stage briefing-stage-outlook-content">
+                {currentPeriod.executive_summary ? <p className="max-w-5xl text-sm leading-6 text-[var(--text-secondary)]">{currentPeriod.executive_summary}</p> : <p className="text-xs text-[var(--text-secondary)]">There is not enough source-backed evidence to produce a broader strategic summary for this period.</p>}
+                <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 briefing-reveal-stage briefing-stage-outlook-cards">
+                  <InsightList title="Emerging opportunities" icon={<Target className="h-4 w-4 text-emerald-600" />} items={currentPeriod.opportunities} emptyText="No material opportunity identified." />
+                  <InsightList title="Strategic risks" icon={<AlertTriangle className="h-4 w-4 text-amber-600" />} items={currentPeriod.risks} emptyText="No material risks identified in this period." />
+                  <InsightList title="What to watch next" icon={<Eye className="h-4 w-4 text-sky-600" />} items={currentPeriod.what_to_watch ?? []} emptyText="No specific follow-up trigger was identified." />
+                </div>
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function MetricCard({
+  icon, label, value, change, subtitle, tone,
+}: {
+  icon: React.ReactNode; label: string; value: number; change: string | null;
+  subtitle: string; tone: "blue" | "green" | "amber" | "violet";
+}) {
+  const styles = {
+    blue: "border-t-blue-600 bg-blue-50/40",
+    green: "border-t-emerald-600 bg-emerald-50/40",
+    amber: "border-t-amber-500 bg-amber-50/40",
+    violet: "border-t-violet-600 bg-violet-50/40",
+  }[tone];
+  return (
+    <div className={"rounded-xl border border-[var(--border)] border-t-[3px] p-4 shadow-sm " + styles}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-[11px] font-bold text-[var(--text-secondary)]">{icon}{label}</span>
+        {change && <span className="text-[9px] font-bold text-[var(--text-secondary)]">{change}</span>}
+      </div>
+      <div className="mt-2 text-3xl font-black tracking-tight text-[var(--text-primary)] tabular-nums">{value.toLocaleString("en-IN")}</div>
+      <p className="mt-1 text-[9px] text-[var(--text-secondary)]">{subtitle}</p>
+    </div>
+  );
+}
+
+function InsightList({
+  title, icon, items, emptyText = "No supported items in this period.",
+}: {
+  title: string; icon: React.ReactNode;
+  items: { headline: string; description: string; source_ids: string[] }[];
+  emptyText?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 briefing-reveal-stage briefing-stage-insight-list">
+      <div className="mb-3 flex items-center gap-2">{icon}<h2 className="text-xs font-extrabold text-[var(--text-primary)]">{title}</h2></div>
+      <div className="space-y-3 briefing-reveal-stage briefing-stage-insight-items">
+        {items.length ? items.map((item, index) => (
+          <div key={item.headline + "-" + index} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
+            <p className="text-xs font-bold text-[var(--text-primary)]">{item.headline}</p>
+            <p className="mt-1 text-[10px] leading-4 text-[var(--text-secondary)]">{item.description}</p>
+          </div>
+        )) : <p className="py-2 text-[10px] leading-4 text-[var(--text-secondary)]">{emptyText}</p>}
+      </div>
+    </div>
+  );
+}

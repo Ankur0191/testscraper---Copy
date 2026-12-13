@@ -49,7 +49,7 @@ type NavItem = {
 };
 
 const WORKSPACE_ITEMS = [
-  { id: "intel", name: "Executive Briefing", icon: Activity, href: "/" },
+  { id: "intel", name: "Command Center", icon: Activity, href: "/" },
   { id: "competitors", name: "Competitors", icon: Users, href: "/competitors" },
   { id: "add", name: "Add Competitor", icon: Plus, href: "/onboarding/competitor/new" },
   { id: "team", name: "Team", icon: Users2, href: "/team" },
@@ -465,6 +465,18 @@ export default function Sidebar({
                 )}
               </div>
             ))}
+            <div className="relative">
+              <NavItem
+                item={{ name: "Briefing", icon: Newspaper, href: "/briefing" }}
+                isCollapsed={isCollapsed}
+                onNavigate={handleNavigate}
+              />
+              {!isCollapsed && (
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-[var(--sidebar-border)] bg-white/10 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[var(--sidebar-muted)]">
+                  Soon
+                </span>
+              )}
+            </div>
           </div>
         </section>
       </div>

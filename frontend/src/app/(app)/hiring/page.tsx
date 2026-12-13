@@ -5,12 +5,12 @@ import { ArrowDownRight, ArrowUpRight, Briefcase, Building2, CalendarDays, Chevr
 import { BarChart, Bar, Cell, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchAllHiringJobs } from "../actions";
 import type { HiringJobRow } from "@/lib/supabase/types";
+import { buildHiringAnalytics, classifyHiringSeniority, isHiringLeadershipRole } from "@/lib/supabase/queries/hiring";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import RivalMapLoader from "@/components/ui/RivalMapLoader";
 import { MOCK_COMPETITORS } from "@/data/mockCompetitors";
 
 const PALETTE = ["#1559e8", "#169f9e", "#f2b544", "#6479d8", "#8190a9", "#a6b9d4"];
-const DAY = 86_400_000;
 const number = (n: number) => n.toLocaleString("en-US");
 const percentage = (n: number, total: number) => total ? n / total * 100 : 0;
 const company = (j: HiringJobRow) => j.company_name?.trim() || "Unknown";
@@ -32,13 +32,7 @@ function roleFunction(title: string) {
   if (/\b(marketing|growth|content|seo)\b/i.test(title)) return "Marketing";
   return "Operations & Other";
 }
-function seniority(title: string) {
-  if (/\b(director|head|chief|vice president|vp|president|ceo|cfo|cto|coo|cmo|executive director)\b/i.test(title)) return "Director / Executive";
-  if (/\bmanager\b/i.test(title)) return "Manager";
-  if (/\b(senior|sr|lead|principal|staff)\b/i.test(title)) return "Senior / Lead";
-  if (/\b(junior|jr|intern|trainee|entry.level|graduate)\b/i.test(title)) return "Early Career";
-  return "Mid-level / Specialist";
-}
+const seniority = classifyHiringSeniority;
 function rank(jobs: HiringJobRow[], key: (j: HiringJobRow) => string) {
   const counts = new Map<string, number>();
   for (const job of jobs) { const name = key(job); counts.set(name, (counts.get(name) || 0) + 1); }
@@ -96,12 +90,19 @@ export default function HiringPage() {
   }, []);
   useEffect(() => { const frame = requestAnimationFrame(() => { void load(); }); return () => cancelAnimationFrame(frame); }, [load]);
   const base = useMemo(() => jobs.filter(j => (!selectedCompany || company(j) === selectedCompany) && (!selectedRegion || region(j) === selectedRegion) && (!selectedFunction || roleFunction(j.title) === selectedFunction)), [jobs, selectedCompany, selectedRegion, selectedFunction]);
+  const analytics = useMemo(() => buildHiringAnalytics(base.map(job => ({
+    id: job.id, title: job.title, location: job.location, firstSeenAt: job.first_seen_at,
+    canonicalUrl: job.canonical_url, companyName: job.company_name, isActive: job.is_active,
+  })), now), [base, now]);
   const metrics = useMemo(() => ({
-    companies: rank(base, company), functions: rank(base, j => roleFunction(j.title)), geography: rank(base, region), locations: rank(base.filter(j => location(j) !== "Unspecified"), location), seniority: rank(base, j => seniority(j.title)), work: rank(base, work),
-    leadership: base.filter(j => seniority(j.title) === "Director / Executive").sort((a,b) => detected(b)-detected(a)),
-    recent: base.filter(j => detected(j) >= now - 7*DAY && detected(j) <= now).length,
-    prior: base.filter(j => detected(j) >= now - 14*DAY && detected(j) < now - 7*DAY).length,
-  }), [base, now]);
+    companies: rank(base, company), functions: rank(base, j => roleFunction(j.title)),
+    geography: rank(base, region),
+    locations: analytics.topLocationCounts.map(item => ({ name: item.location, count: item.count })),
+    seniority: analytics.seniorityBreakdown.map(item => ({ name: item.level, count: item.count })),
+    work: rank(base, work),
+    leadership: base.filter(j => isHiringLeadershipRole(j.title)).sort((a,b) => detected(b)-detected(a)),
+    recent: analytics.newLast7Days,
+  }), [base, analytics]);
   const trend = useMemo(() => {
     if (!now) return [];
     const end = new Date(now);
@@ -125,9 +126,9 @@ export default function HiringPage() {
   const selectSeniority = (v: string) => { setSeniority(v); go(); };
   const selectWork = (v: string) => { setWork(v); go(); };
   const allOptions = (key: (j: HiringJobRow) => string, label: string) => [{value:"",label}, ...rank(jobs,key).map(r=>({value:r.name,label:r.name}))];
-  const total = base.length, top = metrics.companies[0], topFunction = metrics.functions[0], topSenior = metrics.seniority[0], topLocation = metrics.locations[0];
+  const total = analytics.totalActive, top = metrics.companies[0], topFunction = metrics.functions[0], topSenior = metrics.seniority[0], topLocation = metrics.locations[0];
   const unknown = metrics.work.find(r=>r.name==="Unspecified")?.count || 0;
-  const change = metrics.prior ? (metrics.recent-metrics.prior)/metrics.prior*100 : null;
+  const change = analytics.weeklyChangePercent;
   const kpis = [
     {label:"Active openings", value:number(total), icon:<Briefcase size={25}/>, color:"bg-blue-50 text-blue-700"},
     {label:"Newly detected (7d)", value:number(metrics.recent), icon:<Sparkles size={25}/>, color:"bg-teal-50 text-teal-700"},
@@ -146,7 +147,7 @@ export default function HiringPage() {
         {[{icon:<Building2 size={22}/>, color:"bg-blue-50 text-blue-700", text:top?top.name+" accounts for "+percentage(top.count,total).toFixed(1)+"% of active openings.":"No company data.", action:()=>top&&selectCompany(top.name)}, {icon:<Layers size={22}/>,color:"bg-teal-50 text-teal-700",text:topFunction?topFunction.name+" accounts for "+percentage(topFunction.count,total).toFixed(1)+"% of openings.":"No function data.",action:()=>topFunction&&selectFunction(topFunction.name)}, {icon:<Users size={22}/>,color:"bg-amber-50 text-amber-700",text:number(metrics.leadership.length)+" leadership vacancies (title-based).",action:()=>selectSeniority("Director / Executive")}].map((s,i)=><button key={i} onClick={s.action} className="flex w-full items-center gap-2 py-3 text-left text-sm hover:bg-blue-50"><span className={"flex h-10 w-10 shrink-0 items-center justify-center rounded-md "+s.color}>{s.icon}</span><span className="rounded-md bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-950">Observed</span><span>{s.text}</span></button>)}</div><p className="mt-1 text-[11px] text-slate-500">Signals describe observed vacancies, not verified expansion plans.</p></Card>
     </div>
     <div className="mb-3 grid gap-3 lg:grid-cols-[1.1fr_1.25fr_1fr]">
-      <Card title="Newly detected openings"><div className="h-[142px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={trend} margin={{left:-20,right:4,top:6,bottom:0}}><CartesianGrid vertical={false} stroke="#dbe4ef"/><XAxis dataKey="label" tick={{fontSize:10,fill:"#41536d"}} tickLine={false} axisLine={false}/><YAxis allowDecimals={false} tick={{fontSize:10,fill:"#41536d"}} tickLine={false} axisLine={false}/><Tooltip formatter={(v)=>[number(Number(v)),"Openings"]}/><Bar dataKey="count" radius={[3,3,0,0]} maxBarSize={56}>{trend.map(t=><Cell key={t.month} fill={t.current?"#a8cbff":"#1559e8"} stroke={t.current?"#1559e8":undefined} strokeDasharray={t.current?"4 3":undefined} cursor="pointer" onClick={()=>{setMonth(t.month);go();}}/>)}</Bar></BarChart></ResponsiveContainer></div><p className="mt-1 text-[11px] text-slate-500">First detected among current active listings · current month is partial.</p></Card>
+      <Card title="Newly detected openings"><div className="h-[142px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={trend} margin={{left:-20,right:4,top:6,bottom:0}}><CartesianGrid vertical={false} stroke="#dbe4ef"/><XAxis dataKey="label" tick={{fontSize:10,fill:"#41536d"}} tickLine={false} axisLine={false}/><YAxis allowDecimals={false} tick={{fontSize:10,fill:"#41536d"}} tickLine={false} axisLine={false}/><Tooltip formatter={(v)=>[number(Number(v)),"Openings"]}/><Bar dataKey="count" radius={[3,3,0,0]} maxBarSize={56}>{trend.map(t=><Cell key={t.month} fill={t.current?"#a8cbff":"#1559e8"} stroke={t.current?"#1559e8":undefined} strokeDasharray={t.current?"4 3":undefined} cursor="pointer" onClick={()=>{setMonth(t.month);go();}}/>)}</Bar></BarChart></ResponsiveContainer></div><p className="mt-1 text-[11px] text-slate-500">First detected among current active listings · current month is partial. Historical backfills can skew comparisons.</p></Card>
       <Card title="Seniority mix"><div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-[#e5f5f3] p-3 text-sm"><Users size={20} className="text-teal-700"/><strong className="text-xl">{percentage(topSenior?.count||0,total).toFixed(1)}%</strong><span>{topSenior?.name||"No data"}</span><span className="ml-auto font-semibold">{number(topSenior?.count||0)} listings</span></div><Mix rows={metrics.seniority} total={total} onSelect={selectSeniority}/><p className="mt-2 text-[11px] text-slate-500">Estimated from job titles.</p></Card>
       <Card title="Work arrangement"><button className="mb-3 flex w-full items-center gap-3 rounded-md border border-[#d4dfed] p-3 text-left text-sm font-semibold hover:bg-blue-50" onClick={()=>selectWork("Unspecified")}><Laptop size={27} className="shrink-0 text-blue-700"/>{total?percentage(unknown,total).toFixed(1)+"% of listings do not specify work arrangement.":"No matching listings."}</button><div className="mb-3 flex gap-2 rounded-md bg-blue-50 p-2 text-xs text-[#304565]"><Info className="shrink-0 text-blue-700" size={16}/>Data quality: unknown values are not treated as on-site or remote.</div><Mix rows={metrics.work} total={total} onSelect={selectWork}/></Card>
     </div>

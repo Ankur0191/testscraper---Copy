@@ -1,20 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import Link from "next/link";
 import {
-  Activity, ArrowLeft, ArrowUpRight, BarChart3, BriefcaseBusiness, Building2,
-  CalendarDays, CheckCircle2, ChevronRight, CircleDollarSign, Cpu, Database, Layers3,
-  ExternalLink, FileSearch, Filter, Handshake, Landmark, Lightbulb, Network,
-  Search, ShieldAlert, Sparkles, Users, type LucideIcon,
+  Activity, ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, BarChart3, BriefcaseBusiness, Building2,
+  CalendarDays, CheckCircle2, ChevronRight, CircleDollarSign, Cpu, Database, GripVertical, Layers3,
+  ExternalLink, FileSearch, Filter, Handshake, Landmark, Lightbulb, Network, Pencil, Save,
+  Search, ShieldAlert, Sparkles, Users, X, type LucideIcon,
 } from "lucide-react";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import type { PillarCompetitor, PillarRecord, PillarWorkspaceData } from "@/lib/intelligence/pillarWorkspace";
 import type { TicPillar } from "@/lib/intelligence/ticPillars";
 import { getDevelopmentSection } from "@/lib/intelligence/ticPillars";
 import { useFinancialCurrency } from "@/lib/financial-currency/FinancialCurrencyContext";
+import { createClient } from "@/lib/supabase/client";
 
-type Props = { pillar: TicPillar; initialData: PillarWorkspaceData };
+type Props = { pillar: TicPillar; initialData: PillarWorkspaceData; organizationId: string };
 type Range = "30" | "90" | "365" | "all";
 
 type TabConfig = { id: string; label: string; hint?: string };
@@ -233,7 +234,12 @@ function CompanyProfile({ company }: { company: PillarCompetitor }) {
   </div>;
 }
 
-function FinanceOverview({ records, accent }: { records: PillarRecord[]; accent: string }) {
+function FinanceOverview({ records, accent, organizationId, companyId }: {
+  records: PillarRecord[];
+  accent: string;
+  organizationId: string;
+  companyId?: string;
+}) {
   const { currency, formatMoney } = useFinancialCurrency();
   const facts = records.filter((record) => record.sourceTable === "financial_facts");
   const sources = records.filter((record) => record.sourceTable === "financial_sources");
@@ -242,6 +248,72 @@ function FinanceOverview({ records, accent }: { records: PillarRecord[]; accent:
   const numeric = facts.filter((record) => numericAttr(record, "value") != null);
   const valuation = numeric.filter((record) => String(attr(record, "unit")) === "multiple");
   const operating = numeric.filter((record) => String(attr(record, "unit")) !== "multiple");
+  const displayMetrics = [...operating.slice(0, 18), ...valuation.slice(0, 24)];
+
+  const [layoutOrder, setLayoutOrder] = useState<string[]>([]);
+  const [savedLayoutOrder, setSavedLayoutOrder] = useState<string[]>([]);
+  const [isEditingLayout, setIsEditingLayout] = useState(false);
+  const [isSavingLayout, setIsSavingLayout] = useState(false);
+  const [isLayoutReady, setIsLayoutReady] = useState(false);
+  const [layoutMessage, setLayoutMessage] = useState("");
+  const [draggingMetricId, setDraggingMetricId] = useState<string | null>(null);
+  const [dragOverMetricId, setDragOverMetricId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadLayout() {
+      setIsLayoutReady(false);
+      setLayoutOrder([]);
+      setSavedLayoutOrder([]);
+      setLayoutMessage("");
+      if (!companyId) {
+        setIsLayoutReady(true);
+        return;
+      }
+      try {
+        const supabase = createClient() as any;
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!authData?.user) {
+          if (!cancelled) setLayoutMessage("Sign in to load a saved card layout.");
+          return;
+        }
+        const { data, error } = await supabase
+          .from("financial_metric_layouts")
+          .select("card_order")
+          .eq("organization_id", organizationId)
+          .eq("user_id", authData.user.id)
+          .eq("pillar_slug", "financial-intelligence")
+          .eq("company_id", companyId)
+          .maybeSingle();
+        if (error) throw error;
+        const order = Array.isArray(data?.card_order)
+          ? data.card_order.filter((id: unknown): id is string => typeof id === "string")
+          : [];
+        if (!cancelled) {
+          setLayoutOrder(order);
+          setSavedLayoutOrder(order);
+        }
+      } catch (error) {
+        console.error("[RivalMap] Could not load financial metric layout.", error);
+        if (!cancelled) setLayoutMessage("Your saved card layout could not be loaded.");
+      } finally {
+        if (!cancelled) setIsLayoutReady(true);
+      }
+    }
+    void loadLayout();
+    return () => { cancelled = true; };
+  }, [organizationId, companyId]);
+
+  const orderedMetrics = [...displayMetrics].sort((a, b) => {
+    const aIndex = layoutOrder.indexOf(a.id);
+    const bIndex = layoutOrder.indexOf(b.id);
+    if (aIndex < 0 && bIndex < 0) return 0;
+    if (aIndex < 0) return 1;
+    if (bIndex < 0) return -1;
+    return aIndex - bIndex;
+  });
+
   const factValue = (record: PillarRecord) => {
     const value = numericAttr(record, "value");
     if (value == null) return "—";
@@ -254,6 +326,74 @@ function FinanceOverview({ records, accent }: { records: PillarRecord[]; accent:
     return value.toLocaleString("en-US") + (unit && unit !== "count" ? " " + unit : "");
   };
 
+  function updateOrder(fromIndex: number, toIndex: number) {
+    if (!isEditingLayout || toIndex < 0 || toIndex >= orderedMetrics.length || fromIndex === toIndex) return;
+    const next = orderedMetrics.map((record) => record.id);
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    setLayoutOrder(next);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>, targetId: string) {
+    event.preventDefault();
+    const sourceId = event.dataTransfer.getData("text/plain") || draggingMetricId;
+    setDraggingMetricId(null);
+    setDragOverMetricId(null);
+    if (!sourceId || sourceId === targetId) return;
+    const next = orderedMetrics.map((record) => record.id);
+    const fromIndex = next.indexOf(sourceId);
+    const toIndex = next.indexOf(targetId);
+    if (fromIndex < 0 || toIndex < 0) return;
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    setLayoutOrder(next);
+  }
+
+  function startEditing() {
+    setLayoutOrder(orderedMetrics.map((record) => record.id));
+    setLayoutMessage("");
+    setIsEditingLayout(true);
+  }
+
+  function cancelEditing() {
+    setLayoutOrder(savedLayoutOrder);
+    setIsEditingLayout(false);
+    setDraggingMetricId(null);
+    setDragOverMetricId(null);
+  }
+
+  async function saveLayout() {
+    if (!companyId || !organizationId || isSavingLayout) return;
+    setIsSavingLayout(true);
+    setLayoutMessage("");
+    try {
+      const supabase = createClient() as any;
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!authData?.user) throw new Error("No authenticated user was found.");
+      const nextOrder = orderedMetrics.map((record) => record.id);
+      const { error } = await supabase
+        .from("financial_metric_layouts")
+        .upsert({
+          organization_id: organizationId,
+          user_id: authData.user.id,
+          pillar_slug: "financial-intelligence",
+          company_id: companyId,
+          card_order: nextOrder,
+        }, { onConflict: "organization_id,user_id,pillar_slug,company_id" });
+      if (error) throw error;
+      setSavedLayoutOrder(nextOrder);
+      setLayoutOrder(nextOrder);
+      setIsEditingLayout(false);
+      setLayoutMessage("Your card order has been saved to your account.");
+    } catch (error) {
+      console.error("[RivalMap] Could not save financial metric layout.", error);
+      setLayoutMessage("We couldn't save this layout. Check that the financial metric layout migration has been applied.");
+    } finally {
+      setIsSavingLayout(false);
+    }
+  }
+
   return <div className="space-y-3">
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       <Metric icon={Database} value={sources.length} label="Financial sources"/>
@@ -263,41 +403,79 @@ function FinanceOverview({ records, accent }: { records: PillarRecord[]; accent:
     </div>
 
     {numeric.length ? (
-      <>
-        <section className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div><h3 className="text-[14px] font-extrabold text-slate-900">Operating & financial metrics</h3><p className="mt-0.5 text-[11px] text-slate-400">Monetary amounts displayed in {currency}; original reporting currency is retained in the source record</p></div>
-            <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-extrabold text-slate-600">{operating.length} metrics</span>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-[14px] font-extrabold text-slate-900">Operating & financial metrics</h3>
+            <p className="mt-0.5 text-[11px] text-slate-400">Monetary amounts displayed in {currency}; original reporting currency is retained in the source record</p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {operating.slice(0, 18).map((record) => (
-              <div key={record.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{String(attr(record,"metricName") || record.title)}</p>
-                <p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{factValue(record)}</p>
-                <p className="mt-1 text-[11px] text-slate-500">{attr(record,"fiscalYear") ? "FY "+attr(record,"fiscalYear") : "Period not supplied"} · {record.status || "Validation not supplied"}</p>
-              </div>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-extrabold text-slate-600">{displayMetrics.length} metrics</span>
+            {companyId && !isEditingLayout && (
+              <button type="button" onClick={startEditing} disabled={!isLayoutReady} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-extrabold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800 disabled:cursor-wait disabled:opacity-50">
+                <Pencil className="h-3.5 w-3.5"/> {isLayoutReady ? "Edit layout" : "Loading layout…"}
+              </button>
+            )}
+            {companyId && isEditingLayout && (
+              <>
+                <button type="button" onClick={cancelEditing} disabled={isSavingLayout} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
+                  <X className="h-3.5 w-3.5"/> Cancel
+                </button>
+                <button type="button" onClick={saveLayout} disabled={isSavingLayout} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-700 px-3 text-[11px] font-extrabold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60">
+                  <Save className="h-3.5 w-3.5"/> {isSavingLayout ? "Saving…" : "Save"}
+                </button>
+              </>
+            )}
           </div>
-        </section>
-
-        {valuation.length > 0 && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div><h3 className="text-[14px] font-extrabold text-slate-900">Valuation & leverage ratios</h3><p className="mt-0.5 text-[11px] text-slate-400">Multiples are currency-independent and are not altered by the display selector</p></div>
-              <span className="rounded-lg bg-violet-50 px-2 py-1 text-[10px] font-extrabold text-violet-700">{valuation.length} ratios</span>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {valuation.slice(0, 24).map((record) => (
-                <div key={record.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{String(attr(record,"metricName") || record.title)}</p>
-                  <p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{factValue(record)}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">{attr(record,"fiscalPeriod") || "Market snapshot"} · {record.status || "Validation not supplied"}</p>
-                </div>
-              ))}
-            </div>
-          </section>
+        </div>
+        {isEditingLayout && (
+          <p className="mb-3 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2 text-[11px] font-semibold text-blue-800">
+            Drag cards to reorder them. Use the arrows on each card for precise positioning, then save your layout.
+          </p>
         )}
-      </>
+        {layoutMessage && <p role="status" className="mb-3 text-[11px] font-semibold text-slate-500">{layoutMessage}</p>}
+        <style>{'@keyframes rivalmap-financial-card-shake{0%,100%{transform:translateY(-3px) rotate(-0.4deg)}50%{transform:translateY(-5px) rotate(0.4deg)}} .financial-metric-card--editing{position:relative;border-color:#93c5fd;box-shadow:0 12px 26px rgba(30,64,175,.13);animation:rivalmap-financial-card-shake .24s ease-in-out infinite;cursor:grab}.financial-metric-card--editing:active{cursor:grabbing}@media(prefers-reduced-motion:reduce){.financial-metric-card--editing{animation:none;transform:translateY(-3px)}}'}</style>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {orderedMetrics.map((record, index) => (
+            <div
+              key={record.id}
+              draggable={isEditingLayout}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", record.id);
+                setDraggingMetricId(record.id);
+              }}
+              onDragOver={(event) => {
+                if (!isEditingLayout) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                setDragOverMetricId(record.id);
+              }}
+              onDrop={(event) => handleDrop(event, record.id)}
+              onDragEnd={() => { setDraggingMetricId(null); setDragOverMetricId(null); }}
+              style={isEditingLayout ? { animationDelay: ((index % 7) * 35) + "ms" } : undefined}
+              className={[
+                "relative min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3 transition",
+                isEditingLayout ? "financial-metric-card--editing select-none" : "",
+                draggingMetricId === record.id ? "opacity-45" : "",
+                dragOverMetricId === record.id ? "ring-2 ring-blue-400 ring-offset-2" : "",
+              ].join(" ")}
+            >
+              {isEditingLayout && (
+                <div className="absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-lg border border-blue-100 bg-white/95 p-0.5 shadow-sm">
+                  <span title="Drag to move" className="px-0.5 text-blue-500"><GripVertical className="h-3.5 w-3.5"/></span>
+                  <button type="button" aria-label={"Move " + String(attr(record, "metricName") || record.title) + " up"} title="Move up" disabled={index === 0} onClick={() => updateOrder(index, index - 1)} className="rounded p-1 text-slate-500 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30"><ArrowUp className="h-3 w-3"/></button>
+                  <button type="button" aria-label={"Move " + String(attr(record, "metricName") || record.title) + " down"} title="Move down" disabled={index === orderedMetrics.length - 1} onClick={() => updateOrder(index, index + 1)} className="rounded p-1 text-slate-500 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-30"><ArrowDown className="h-3 w-3"/></button>
+                </div>
+              )}
+              <p className={"text-[11px] font-bold uppercase tracking-wider text-slate-400" + (isEditingLayout ? " pr-20" : "")}>{String(attr(record, "metricName") || record.title)}</p>
+              <p className="mt-1 text-[17px] font-black tabular-nums text-slate-900">{factValue(record)}</p>
+              <p className="mt-1 text-[11px] text-slate-500">{attr(record, "fiscalYear") ? "FY " + attr(record, "fiscalYear") : "Period not supplied"} · {record.status || "Validation not supplied"}</p>
+            </div>
+          ))}
+        </div>
+        {!companyId && <p className="mt-2 text-[11px] text-slate-400">Select an individual company to customize and save its metric order.</p>}
+      </section>
     ) : (
       <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
         <div className="flex items-start gap-2"><CircleDollarSign className="mt-0.5 h-4 w-4 text-amber-700"/><div><h3 className="text-[14px] font-extrabold text-amber-950">Sources collected; financial extraction is pending</h3><p className="mt-1 text-[12px] leading-relaxed text-amber-900">There are {sources.length} source records for this company, but no normalized financial facts are available yet. Metrics and growth charts will appear after extraction and validation.</p></div></div>
@@ -319,7 +497,7 @@ function FinanceOverview({ records, accent }: { records: PillarRecord[]; accent:
               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
                 {growth != null && <span>Growth {growth > 0 ? "+" : ""}{growth.toFixed(1)}%</span>}
                 {margin != null && <span>Margin {margin.toFixed(1)}%</span>}
-                {attr(record,"fiscalYear") != null && <span>FY {attr(record,"fiscalYear")}</span>}
+                {attr(record, "fiscalYear") != null && <span>FY {attr(record, "fiscalYear")}</span>}
               </div>
               {record.status === "warning" && <p className="mt-1 text-[10px] font-semibold text-amber-700">Derived / requires analyst review</p>}
             </div>;
@@ -329,11 +507,9 @@ function FinanceOverview({ records, accent }: { records: PillarRecord[]; accent:
     ) : (
       <Distribution records={segments} keyName="category" accent={accent} title="Financial segment records"/>
     )}
-
     <Distribution records={signals} keyName="category" accent={accent} title="Financial signal types"/>
   </div>;
 }
-
 function TechOverview({ records, accent }: { records: PillarRecord[]; accent: string }) {
   const assets = records.filter((record) => record.sourceTable === "technology_assets");
   const findings = records.filter((record) => record.sourceTable === "technology_intelligence_findings");
@@ -458,9 +634,9 @@ function CorporateOverview({ records, company, accent }: { records: PillarRecord
   </div>;
 }
 
-function PillarSpecificOverview({ pillar, company, records, competitors, accent, isAll, unassignedCount }: { pillar: TicPillar; company?: PillarCompetitor; records: PillarRecord[]; competitors: PillarCompetitor[]; accent: string; isAll: boolean; unassignedCount: number }) {
+function PillarSpecificOverview({ pillar, company, records, competitors, accent, isAll, unassignedCount, organizationId }: { pillar: TicPillar; company?: PillarCompetitor; records: PillarRecord[]; competitors: PillarCompetitor[]; accent: string; isAll: boolean; unassignedCount: number; organizationId: string }) {
   if (pillar.slug === "business-description" && company) return <CompanyProfile company={company}/>;
-  if (pillar.slug === "financial-intelligence") return <FinanceOverview records={records} accent={accent}/>;
+  if (pillar.slug === "financial-intelligence") return <FinanceOverview records={records} accent={accent} organizationId={organizationId} companyId={company?.id}/>;
   if (pillar.slug === "technology-intelligence") return <TechOverview records={records} accent={accent}/>;
   if (pillar.slug === "ma-intelligence") return <MnaOverview records={records} accent={accent}/>;
   if (pillar.slug === "business-insights") return <InsightsOverview pillar={pillar} records={records} accent={accent}/>;
@@ -482,7 +658,7 @@ function PillarSpecificOverview({ pillar, company, records, competitors, accent,
   return <GenericOverview pillar={pillar} records={records} accent={accent}/>;
 }
 
-export default function PillarCompanyWorkspace({ pillar, initialData }: Props) {
+export default function PillarCompanyWorkspace({ pillar, initialData, organizationId }: Props) {
   const [selectedCompanyId,setSelectedCompanyId]=useState(initialData.competitors[0]?.id || "all");
   const [activeTab,setActiveTab]=useState("overview");
   const [companySearch,setCompanySearch]=useState("");
@@ -616,7 +792,7 @@ export default function PillarCompanyWorkspace({ pillar, initialData }: Props) {
             <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_2px_12px_rgba(15,23,42,.035)] sm:p-4">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-black uppercase tracking-[.16em] text-blue-700">{company?company.name:"TIC company universe"}</p><h3 className="mt-1 text-[14px] font-extrabold text-slate-900">{activeTabLabel}</h3></div><div className="flex w-full flex-wrap items-center gap-2 sm:w-auto"><label className="relative min-w-[170px] flex-1 sm:w-[220px]"><Search className="absolute left-3 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400"/><input value={recordSearch} onChange={(e)=>setRecordSearch(e.target.value)} placeholder="Search this company's records…" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 text-[12px] outline-none focus:border-blue-300"/></label><label className="relative"><span className="sr-only">Filter by category</span><select value={category} onChange={(e)=>setCategory(e.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-slate-600"><option value="all">All categories</option>{categories.map((item)=><option key={item} value={item}>{item}</option>)}</select></label><button type="button" onClick={()=>{setRecordSearch("");setCategory("all");setRange("all");}} className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[12px] font-bold text-slate-500 hover:text-slate-900"><Filter className="h-3 w-3"/> Reset</button></div></div>
 
-              {activeTab==="analysis"?<AnalysisView pillar={pillar} company={company} records={companyRecords} coverageNote={initialData.coverageNote}/>:activeTab==="profile"&&company?<CompanyProfile company={company}/>:overview?<PillarSpecificOverview pillar={pillar} company={company} records={companyRecords} competitors={initialData.competitors} accent={pillar.accent} isAll={isAll} unassignedCount={unassignedCount}/>:<div className="space-y-3"><div className="flex items-center justify-between"><div><h4 className="text-[14px] font-extrabold text-slate-900">{activeTabLabel}</h4><p className="mt-1 text-[11px] text-slate-400">{recordsForTab.length} matching records for this company</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">{recordsForTab.length} records</span></div><TabRecords records={recordsForTab} accent={pillar.accent} emptyTitle={"No "+activeTabLabel.toLowerCase()+" records for this company"}/></div>}
+              {activeTab==="analysis"?<AnalysisView pillar={pillar} company={company} records={companyRecords} coverageNote={initialData.coverageNote}/>:activeTab==="profile"&&company?<CompanyProfile company={company}/>:overview?<PillarSpecificOverview pillar={pillar} company={company} records={companyRecords} competitors={initialData.competitors} accent={pillar.accent} isAll={isAll} unassignedCount={unassignedCount} organizationId={organizationId}/>:<div className="space-y-3"><div className="flex items-center justify-between"><div><h4 className="text-[14px] font-extrabold text-slate-900">{activeTabLabel}</h4><p className="mt-1 text-[11px] text-slate-400">{recordsForTab.length} matching records for this company</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">{recordsForTab.length} records</span></div><TabRecords records={recordsForTab} accent={pillar.accent} emptyTitle={"No "+activeTabLabel.toLowerCase()+" records for this company"}/></div>}
             </section>
 
             <aside className="space-y-3">

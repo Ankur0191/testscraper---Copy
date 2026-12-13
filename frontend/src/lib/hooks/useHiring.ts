@@ -7,10 +7,14 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
-import { getActualHiringLocation, getHiringJobsForCompetitor, buildHiringSummary } from "@/lib/supabase/queries/hiring";
+import { fetchHiringJobsForCompetitor } from "@/app/(app)/actions";
+import { getActualHiringLocation, buildHiringSummary } from "@/lib/supabase/queries/hiring";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import { fetchClientCached, readClientCache } from "@/lib/cache/clientDataCache";
 import type { HiringJobDisplay, HiringSummary } from "@/lib/supabase/queries/hiring";
+
+// Module-wide sequence avoids topic reuse across effect replays and quick component remounts.
+let hiringRealtimeChannelSequence = 0;
 
 type UseHiringResult = {
   jobs: HiringJobDisplay[];
@@ -89,7 +93,7 @@ export function useHiring(
   const { organizationId: contextOrganizationId } = useOrgContext();
   const organizationId = organizationIdOverride !== undefined ? organizationIdOverride : contextOrganizationId;
   // Bump cache namespace because prior versions cached search-filter countries as job locations.
-  const cacheKey = organizationId && competitorId ? `hiring:v2:${organizationId}:${competitorId}` : "";
+  const cacheKey = organizationId && competitorId ? `hiring:v3:${organizationId}:${competitorId}` : "";
   const cachedAtMount = cacheKey ? readClientCache<unknown>(cacheKey) : null;
   const normalizedAtMount = normalizeHiringJobs(cachedAtMount?.value);
 
@@ -101,18 +105,18 @@ export function useHiring(
   const [error, setError] = useState<string | null>(null);
 
   const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
-  if (!supabaseRef.current && SUPABASE_CONFIGURED) supabaseRef.current = createClient();
+  if (!supabaseRef.current && SUPABASE_CONFIGURED) {
+    try {
+      supabaseRef.current = createClient();
+    } catch (caught) {
+      console.warn("[useHiring] Realtime client could not be initialized:", caught);
+    }
+  }
 
   const load = useCallback(async () => {
     const cachedEntry = cacheKey ? readClientCache<unknown>(cacheKey) : null;
     const cachedJobs = normalizeHiringJobs(cachedEntry?.value);
     const cached = cachedEntry ? { ...cachedEntry, value: cachedJobs } : null;
-    if (!supabaseRef.current) {
-      setError("Supabase is not configured for this deployment.");
-      setLoading(false);
-      setRefreshing(false);
-      return;
-    }
     if (!organizationId || !competitorId) {
       setJobs(cached?.value ?? []);
       setError(!organizationId ? "Workspace context is unavailable. Reload the competitor page to resolve its workspace." : "Competitor ID is missing.");
@@ -126,14 +130,7 @@ export function useHiring(
 
     try {
       const nextJobs = await fetchClientCached<unknown>(cacheKey, async () => {
-        const result = await getHiringJobsForCompetitor(
-          supabaseRef.current!,
-          organizationId,
-          competitorId,
-          { limit: 300 },
-        );
-        if (result.error) throw new Error(result.error);
-        return result.data;
+        return fetchHiringJobsForCompetitor(competitorId);
       });
       setJobs(normalizeHiringJobs(nextJobs));
       setError(null);
@@ -171,8 +168,10 @@ export function useHiring(
       refreshTimer = setTimeout(() => { void load(); }, 300);
     };
 
+    let disposed = false;
+    const channelTopic = `hiring:${organizationId}:${competitorId}:${++hiringRealtimeChannelSequence}`;
     const channel = supabase
-      .channel(`hiring:${organizationId}:${competitorId}`)
+      .channel(channelTopic)
       .on("postgres_changes", {
         event: "*",
         schema: "public",
@@ -180,6 +179,7 @@ export function useHiring(
         filter: `organization_id=eq.${organizationId}`,
       }, scheduleRefresh)
       .subscribe((status) => {
+        if (disposed) return;
         const connected = status === "SUBSCRIBED";
         realtimeConnectedRef.current = connected;
         setRealtimeConnected(connected);
@@ -200,6 +200,7 @@ export function useHiring(
     document.addEventListener("visibilitychange", refreshWhenVisible);
 
     return () => {
+      disposed = true;
       if (refreshTimer) clearTimeout(refreshTimer);
       clearInterval(fallbackTimer);
       window.removeEventListener("focus", refreshWhenVisible);

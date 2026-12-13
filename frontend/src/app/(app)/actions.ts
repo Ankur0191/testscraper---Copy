@@ -2,8 +2,8 @@
 
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import type { HiringJobRow, TechnologyAssetRow, TechnologyObservationRow, TechnologyDetectionRow, CompetitorRow, TechnologyIntelligenceFindingRow, IndustrialFacilityRow, IndustrialEquipmentInventoryRow } from "@/lib/supabase/types";
+import { getActualHiringLocation, getHiringJobsForCompetitor, type HiringJobDisplay } from "@/lib/supabase/queries/hiring";
 import { updateTag } from "next/cache";
-import { getActualHiringLocation } from "@/lib/supabase/queries/hiring";
 import { getTenantContext } from "@/lib/tenant/getTenantContext";
 import {
   fetchDashboardDataForOrganization,
@@ -13,32 +13,58 @@ import {
 // Privileged dashboard reads are only run after the active host tenant and
 // authenticated user's organization membership have been verified.
 
-export async function fetchAllHiringJobs() {
+const HIRING_MARKET_SELECT =
+  "id, organization_id, competitor_id, source_type, external_job_id, title, canonical_url, company_name, company_verified, location, posted_text, posted_at, applicant_count, employment_type, work_arrangement, first_seen_at, last_seen_at, last_changed_at, is_active, raw_data, created_at, updated_at";
+
+async function requireHiringWorkspace() {
   const { tenant, serverUser } = await getTenantContext();
   if (!tenant || !serverUser || serverUser.member?.organizationId !== tenant.id) {
     throw new Error("You do not have access to the active workspace.");
   }
+  return tenant;
+}
+
+export async function fetchAllHiringJobs(): Promise<HiringJobRow[]> {
+  const tenant = await requireHiringWorkspace();
   const supabase = await createServiceRoleClient();
   const rows: HiringJobRow[] = [];
-  for (let offset = 0; ; offset += 1000) {
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
     const { data, error } = await supabase
       .from("hiring_jobs")
-      .select("*")
+      .select(HIRING_MARKET_SELECT)
       .eq("organization_id", tenant.id)
       .eq("is_active", true)
-      .order("id")
-      .range(offset, offset + 999);
+      .order("company_name", { ascending: true })
+      .order("first_seen_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, from + pageSize - 1);
     if (error) throw new Error(error.message);
-    const page = (data ?? []) as HiringJobRow[];
-    rows.push(...page);
-    if (page.length < 1000) break;
+    const page = (data ?? []) as unknown as HiringJobRow[];
+    rows.push(...page.map(row => ({ ...row, location: getActualHiringLocation(row), description: null, raw_data: null })));
+    if (page.length < pageSize) break;
   }
-  return rows.map(row => ({
-    ...row,
-    location: getActualHiringLocation(row),
-    description: null,
-    raw_data: null,
-  }));
+  return rows;
+}
+
+/** Workspace-authorized competitor hiring feed for the individual profile. */
+export async function fetchHiringJobsForCompetitor(competitorId: string): Promise<HiringJobDisplay[]> {
+  const tenant = await requireHiringWorkspace();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(competitorId)) {
+    throw new Error("A valid competitor ID is required.");
+  }
+  const supabase = await createServiceRoleClient();
+  const { data: competitor, error: competitorError } = await supabase
+    .from("competitors")
+    .select("id")
+    .eq("organization_id", tenant.id)
+    .eq("id", competitorId)
+    .maybeSingle();
+  if (competitorError) throw new Error(competitorError.message);
+  if (!competitor) throw new Error("Competitor not found in this workspace.");
+  const result = await getHiringJobsForCompetitor(supabase, tenant.id, competitorId, { activeOnly: true });
+  if (result.error) throw new Error(result.error);
+  return result.data;
 }
 
 export async function fetchAllTechnologyData() {

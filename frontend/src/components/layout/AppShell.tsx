@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import type { ServerUser } from "@/lib/auth/types";
@@ -20,6 +20,7 @@ interface AppShellProps {
 
 export default function AppShell({ children, serverUser }: AppShellProps) {
   const router = useRouter();
+  const pathname = usePathname();
   // Start collapsed on all screen sizes. Users can expand it with the
   // topbar toggle; do not auto-open it after hydration on desktop.
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
@@ -84,7 +85,7 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
 
         <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
           <Topbar toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)} serverUser={serverUser} />
-          <GlobalFinancialCurrencyBar />
+          {pathname !== "/briefing" && !pathname.startsWith("/briefing/") && <GlobalFinancialCurrencyBar />}
           <main className="flex-1 overflow-y-auto bg-[var(--background)]">
             {children}
           </main>
