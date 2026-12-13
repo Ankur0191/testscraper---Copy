@@ -935,22 +935,22 @@ def generate_all_briefings(
         for result in results:
             by_org[result["organization_id"]].append(result)
         for organization_results in by_org.values():
-        for days in PERIODS:
-            ranking = sorted(
-                [
-                    {
-                        "competitor_id": result["competitor_id"],
-                        "competitor_name": result["competitor_name"],
-                        "signal_count": result["periods"][str(days)]["metrics"]["signals"],
-                    }
-                    for result in organization_results
-                ],
-                key=lambda item: (-item["signal_count"], item["competitor_name"].lower()),
-            )
-            for rank, item in enumerate(ranking, start=1):
-                item["rank"] = rank
-            for result in organization_results:
-                result["periods"][str(days)]["activity_ranking"] = ranking
+            for days in PERIODS:
+                ranking = sorted(
+                    [
+                        {
+                            "competitor_id": result["competitor_id"],
+                            "competitor_name": result["competitor_name"],
+                            "signal_count": result["periods"][str(days)]["metrics"]["signals"],
+                        }
+                        for result in organization_results
+                    ],
+                    key=lambda item: (-item["signal_count"], item["competitor_name"].lower()),
+                )
+                for rank, item in enumerate(ranking, start=1):
+                    item["rank"] = rank
+                for result in organization_results:
+                    result["periods"][str(days)]["activity_ranking"] = ranking
 
     saved = 0
     for result in results:
