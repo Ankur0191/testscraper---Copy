@@ -330,6 +330,44 @@ export default function BriefingPage() {
                             <h2 className="max-w-3xl text-[25px] font-black leading-[1.12] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[30px] lg:text-[34px]">{card.headline}</h2>
                             <p className="mt-4 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">{card.description}</p>
                             {card.why_it_matters && <p className="mt-3 max-w-2xl border-l-2 border-[var(--accent)]/35 pl-3 text-xs leading-5 text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">Why it matters: </strong>{card.why_it_matters}</p>}
+                            {(card.hiring_checks.length > 0 || card.cross_checks.length > 0) && (
+                              <div className="mt-4 max-w-2xl rounded-lg border border-[var(--border)] bg-[var(--background)]/70 p-3">
+                                <p className="mb-2 text-[9px] font-extrabold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+                                  Corroborating evidence
+                                </p>
+                                {card.hiring_checks.slice(0, 2).map((check) => (
+                                  <div key={check.id} className="mb-2 last:mb-0">
+                                    <p className="text-[11px] font-bold text-[var(--text-primary)]">
+                                      {check.location} · {check.active_openings.toLocaleString("en-IN")} active openings
+                                    </p>
+                                    {check.common_functions.length > 0 && (
+                                      <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
+                                        Hiring functions: {check.common_functions.slice(0, 3).join(", ")}
+                                      </p>
+                                    )}
+                                    {check.examples.slice(0, 2).map((job, jobIndex) => (
+                                      <p key={check.id + "-job-" + jobIndex} className="mt-0.5 truncate text-[10px] text-[var(--text-secondary)]">
+                                        {job.url ? (
+                                          <a href={job.url} target="_blank" rel="noreferrer" className="hover:text-[var(--accent)] hover:underline">
+                                            {job.title || "View active opening"} ↗
+                                          </a>
+                                        ) : (job.title || "Active opening")}
+                                      </p>
+                                    ))}
+                                  </div>
+                                ))}
+                                {card.cross_checks.slice(0, 2).map((check, checkIndex) => (
+                                  <p key={check.source_table + "-" + checkIndex} className="mt-1 truncate text-[10px] text-[var(--text-secondary)]">
+                                    Related {check.source_table.replaceAll("_", " ")}:{" "}
+                                    {check.source_url ? (
+                                      <a href={check.source_url} target="_blank" rel="noreferrer" className="font-semibold hover:text-[var(--accent)] hover:underline">
+                                        {check.title} ↗
+                                      </a>
+                                    ) : check.title}
+                                  </p>
+                                ))}
+                              </div>
+                            )}
                           </div>
                           <div className="mt-5 flex flex-wrap items-center gap-2">
                             {card.geography && <span className="rounded-md bg-[var(--background)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)]">{card.geography}</span>}
