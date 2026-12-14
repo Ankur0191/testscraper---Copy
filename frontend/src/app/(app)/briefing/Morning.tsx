@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -159,19 +160,22 @@ function Signature({ greeting, name }: { greeting: string; name: string }) {
 }
 
 export default function Morning({
+  standalone = false,
   companies,
   snapshots,
   ready,
 }: {
+  standalone?: boolean;
   companies: Company[];
   snapshots: Snapshot[];
   ready: boolean;
 }) {
+  const router = useRouter();
   const { organizationId, userId } = useOrgContext();
   const key =
     userId && organizationId ? "morning:" + organizationId + ":" + userId : "";
   const dialog = useRef<HTMLDialogElement>(null);
-  const [view, setView] = useState<View>("closed");
+  const [view, setView] = useState<View>(standalone?"saved":"closed");
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [penReady, setPenReady] = useState(!SUPABASE_CONFIGURED);
@@ -184,7 +188,7 @@ export default function Morning({
   useEffect(() => {
     if (!key) return;
     const url = new URL(location.href);
-    const login = url.searchParams.get("morning") === "1";
+    const login = !standalone && url.searchParams.get("morning") === "1";
     const day = new Date().toDateString();
     let active = true;
     queueMicrotask(() => {
@@ -228,7 +232,7 @@ export default function Morning({
       clearTimeout(fallback);
       active = false;
     };
-  }, [key, userId]);
+  }, [key, userId, standalone]);
 
   useEffect(() => {
     const el = dialog.current;
@@ -254,6 +258,7 @@ export default function Morning({
     }
   }
   function close() {
+    if (standalone) {router.push("/briefing");return;}
     setEdit(null);
     setIndex(0);
     setPaused(false);
@@ -304,27 +309,14 @@ export default function Morning({
             url: story.url,
           }))
         : [];
-  return (
-    <>
-      <button className={css.launch} onClick={() => setView("stories")}>
-        <Sunrise size={15} /> Daily picks
-      </button>
-      <button className={css.launch} onClick={() => setView("saved")}>
-        Watchlist & actions ({Object.keys(list).length})
-      </button>
-      <dialog
-        ref={dialog}
-        className={css.dialog}
-        aria-label="Daily intelligence"
-        onCancel={close}
-      >
+  const content = (
         <div className={css.shell}>
-          <header>
+          {!standalone && <header>
             <strong>RivalMap</strong>
             <button onClick={close}>
               {view === "saved" ? "Back" : "Skip"} to briefing →
             </button>
-          </header>
+          </header>}
           {view === "welcome" ? (
             <section className={css.welcome}>
               {penReady && (
@@ -547,13 +539,9 @@ export default function Morning({
                     />{" "}
                     Skip daily intro on this device
                   </label>
-                  <button
-                    onClick={() =>
-                      setView(view === "saved" ? "stories" : "saved")
-                    }
-                  >
+                  {!standalone && <button onClick={() => setView(view === "saved" ? "stories" : "saved")}>
                     {view === "saved" ? "Daily picks" : "Watchlist & actions"}
-                  </button>
+                  </button>}
                   <button className={css.primary} onClick={close}>
                     Continue to briefing →
                   </button>
@@ -563,6 +551,23 @@ export default function Morning({
           )}
           {error && <p role="alert">{error}</p>}
         </div>
+  );
+  if(standalone) return <div className={css.dialog+" "+css.inline}>{content}</div>;
+  return (
+    <>
+      <button className={css.launch} onClick={() => setView("stories")}>
+        <Sunrise size={15} /> Daily picks
+      </button>
+      <button className={css.launch} onClick={() => setView("saved")}>
+        Watchlist & actions ({Object.keys(list).length})
+      </button>
+      <dialog
+        ref={dialog}
+        className={css.dialog}
+        aria-label="Daily intelligence"
+        onCancel={close}
+      >
+        {content}
       </dialog>
     </>
   );

@@ -824,6 +824,7 @@ export type Database = {
       organizations:         { Row: Row<OrganizationRow>;         Insert: Insert<OrganizationRow>;         Update: Update<OrganizationRow>; Relationships: [] };
       organization_members:  { Row: Row<OrganizationMemberRow>;   Insert: Insert<OrganizationMemberRow>;   Update: Update<OrganizationMemberRow>; Relationships: [] };
       organization_invites:  { Row: Row<OrganizationInviteRow>;   Insert: Insert<OrganizationInviteRow>;   Update: Update<OrganizationInviteRow>; Relationships: [] };
+      competitor_pins: { Row: PinRow; Insert: Omit<PinRow,"created_at">; Update: Partial<PinRow>; Relationships: [] };
       competitors:           { Row: Row<CompetitorRow>;           Insert: Insert<CompetitorRow>;           Update: Update<CompetitorRow>; Relationships: [] };
       intelligence_sources:  { Row: Row<IntelligenceSourceRow>;   Insert: Insert<IntelligenceSourceRow>;   Update: Update<IntelligenceSourceRow>; Relationships: [] };
       intelligence_notifications: { Row: Row<IntelligenceNotificationRow>; Insert: Insert<IntelligenceNotificationRow>; Update: Update<IntelligenceNotificationRow>; Relationships: [] };
@@ -871,3 +872,4 @@ export type Database = {
     Enums: Record<string, never>;
   };
 };
+type PinRow = { user_id: string; organization_id: string; competitor_id: string; created_at: string };

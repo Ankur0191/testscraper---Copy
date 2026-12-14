@@ -1,10 +1,12 @@
 "use client";
 
+import {useResearch} from "./Research";
+import {useNotificationControls} from "@/components/notifications/NotificationCenter";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
+  Activity, BookOpen, Bookmark, Bell, Pin, Columns2, Sunrise, Layers, Target, ChartColumn, Compass,
   Users,
   Users2,
   DollarSign,
@@ -29,17 +31,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ServerUser } from "@/lib/auth/types";
 import { getInitials } from "@/lib/auth/types";
 
-const W_EXPANDED = 240;
-const W_COLLAPSED = 56;
+const W_EXPANDED = 260;
+const W_COLLAPSED = 64;
 const STORAGE_KEY = "rivalmap:sidebar:v2";
 
 type NavId =
   | "financial"
   | "governance"
   | "hiring"
-  | "technology"
-  | "news"
-  | "canvas";
+  | "technology";
 
 type NavItem = {
   id: NavId;
@@ -57,12 +57,10 @@ const WORKSPACE_ITEMS = [
 ] as const;
 
 const INTELLIGENCE_ITEMS: Record<NavId, NavItem> = {
-  financial: { id: "financial", name: "Financial Intelligence", icon: DollarSign, href: "/financials" },
-  governance: { id: "governance", name: "Governance & Leadership", icon: Briefcase, href: "/governance" },
-  hiring: { id: "hiring", name: "Talent & Workforce", icon: UserPlus, href: "/hiring" },
+  financial: { id: "financial", name: "Financials", icon: DollarSign, href: "/financials" },
+  governance: { id: "governance", name: "Leadership", icon: Briefcase, href: "/governance" },
+  hiring: { id: "hiring", name: "Hiring", icon: UserPlus, href: "/hiring" },
   technology: { id: "technology", name: "Digital & Technology", icon: Cpu, href: "/technology" },
-  news: { id: "news", name: "Market Developments", icon: Newspaper, href: "/news" },
-  canvas: { id: "canvas", name: "LEAP Strategy", icon: TrendingUp, href: "/canvas" },
 };
 
 const DEFAULT_ORDER: NavId[] = [
@@ -70,12 +68,11 @@ const DEFAULT_ORDER: NavId[] = [
   "governance",
   "hiring",
   "technology",
-  "news",
-  "canvas",
+
 ];
 
 const isNavId = (value: unknown): value is NavId =>
-  typeof value === "string" && value in INTELLIGENCE_ITEMS;
+  typeof value === "string" && Object.prototype.hasOwnProperty.call(INTELLIGENCE_ITEMS,value);
 
 function normalizeOrder(value: unknown): NavId[] {
   const incoming = Array.isArray(value) ? value.filter(isNavId) : [];
@@ -118,7 +115,7 @@ function NavItem({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isActive = getActive(pathname, item.href);
+  const isActive = getActive(pathname, item.href) && !(item.href==="/competitors" && pathname!==item.href);
 
   const handleNavigation = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (isEditing) {
@@ -127,9 +124,11 @@ function NavItem({
     }
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
-    event.preventDefault();
     onNavigate?.(event);
-    if (typeof window === "undefined" || pathname === item.href) return;
+    if(item.href.includes("#")) return;
+    event.preventDefault();
+    if (typeof window === "undefined") return;
+    if (pathname === item.href) { if(window.location.hash) {history.replaceState(history.state,"",pathname); document.querySelector("main")?.scrollTo({top:0});} return; }
 
     const startedAt = performance.now();
     const startingPath = window.location.pathname;
@@ -176,6 +175,7 @@ function NavItem({
 
   return (
     <a
+      aria-label={item.name}
       href={isEditing ? "#" : item.href}
       data-rm-nav-item={item.name}
       data-rm-nav-href={item.href}
@@ -190,7 +190,7 @@ function NavItem({
       onDrop={onDrop}
       className={cn(
         "relative flex min-w-0 items-center transition-all duration-200 group select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2",
-        isCollapsed ? "justify-center h-10 w-full rounded-xl" : "h-11 w-full px-3 gap-3 rounded-xl",
+        isCollapsed ? "justify-center h-10 w-full rounded-xl" : "h-10 w-full px-3 gap-3 rounded-xl",
         isEditing ? "cursor-grab active:cursor-grabbing" : "",
         isActive && !isEditing
           ? "bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-fg)] shadow-sm"
@@ -265,7 +265,7 @@ export default function Sidebar({
       const stored = localStorage.getItem(STORAGE_KEY);
       if (!stored) return;
       const parsed = JSON.parse(stored) as { order?: unknown };
-      setOrder(normalizeOrder(parsed?.order));
+      queueMicrotask(() => setOrder(normalizeOrder(parsed?.order)));
     } catch {
       // Ignore malformed local preference data.
     }
@@ -277,20 +277,8 @@ export default function Sidebar({
       JSON.stringify({ order: nextOrder, updatedAt: new Date().toISOString() })
     );
 
-    // Service-role Supabase credentials MUST stay server-side.
-    // The API route should authenticate the current user and then persist this preference.
-    try {
-      await fetch("/api/preferences/sidebar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ order: nextOrder }),
-        keepalive: true,
-      });
-      setHasSaved(true);
-      window.setTimeout(() => setHasSaved(false), 1400);
-    } catch {
-      // localStorage remains the fast fallback if the server save is unavailable.
-    }
+    setHasSaved(true);
+    window.setTimeout(() => setHasSaved(false), 1400);
   }, []);
 
   const updateOrder = useCallback(
@@ -324,6 +312,24 @@ export default function Sidebar({
     updateOrder(next);
   };
 
+  const pathname = usePathname();
+  const {companies,pins}=useResearch();
+  const {setIsOpen,unreadCount}=useNotificationControls();
+  const [home,all,add,team,settings]=WORKSPACE_ITEMS;
+  const nav=(item:{name:string;href:string;icon:React.ElementType})=>
+    <NavItem key={item.href} item={item} isCollapsed={isCollapsed} onNavigate={handleNavigate}/>;
+  const label=(text:string)=> isCollapsed ? <hr className="my-3 border-[var(--sidebar-border)]"/>:
+    <h2 className="px-3 mt-4 mb-1 text-[10px] font-bold uppercase tracking-[.15em] text-[var(--sidebar-subtle)]">{text}</h2>;
+  const group=(name:string,Icon:React.ElementType,active:boolean,contents:React.ReactNode)=>
+    isCollapsed ? <button title={name} aria-label={name} onClick={()=>{setIsCollapsed(false);setExpanded(name)}} className={cn("w-full rounded-xl flex justify-center py-3 hover:bg-[var(--sidebar-hover-bg)]",active&&"bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-fg)]")}><Icon size={18}/></button>:
+    <details className="open:[&>summary>svg:last-child]:rotate-90" key={pathname+name} open={active||expanded===name||(name==="Intelligence"&&isEditing)}>
+      <summary className="flex h-11 items-center gap-3 px-3 rounded-xl cursor-pointer list-none text-sm font-semibold hover:bg-[var(--sidebar-hover-bg)]"><Icon size={18}/>{name}<ChevronRight className="ml-auto" size={15}/></summary>
+      <div className="ml-4 pl-1 border-l border-[var(--sidebar-border)]">{contents}</div>
+    </details>;
+  const [expanded,setExpanded]=useState("");
+  const tracked=companies.filter(c=>pins.includes(c.id)||pathname==="/competitors/"+c.slug);
+  const inCompanies=pathname.startsWith("/competitors")||["/compare","/pinned",add.href].includes(pathname);
+  const inResearch=pathname.startsWith("/pillars")||orderedItems.some(item=>getActive(pathname,item.href));
   return (
     <>
       {/* Mobile overlay — cinematic fade-in, only client-side */}
@@ -352,7 +358,7 @@ export default function Sidebar({
           "rivalmap-chrome h-screen md:h-full min-h-0 bg-[var(--sidebar)] text-[var(--sidebar-fg)] flex flex-col shrink-0 z-50 relative",
           "fixed md:relative top-0 left-0",
           "border-r border-[var(--sidebar-border)] shadow-sm md:shadow-none",
-          "max-md:!w-[220px]",
+          "max-md:!w-[min(290px,88vw)]",
           isCollapsed ? "max-md:-translate-x-full" : "max-md:translate-x-0"
         )}
         style={{
@@ -374,7 +380,7 @@ export default function Sidebar({
         {!isCollapsed && (
           <>
             <span
-              className="text-[18px] font-extrabold text-white tracking-[-0.02em] flex-1"
+              className="text-[18px] font-extrabold text-[var(--sidebar-fg)] tracking-[-0.02em] flex-1"
               style={{ fontFamily: "var(--font-display, sans-serif)" }}
             >
               RivalMap
@@ -392,38 +398,20 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Navigation */}
-      <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-hide py-5", isCollapsed ? "px-2" : "px-3")}>
-        {/* Workspace */}
-        <section className="mb-8">
-          {!isCollapsed ? (
-            <div className="px-3 mb-3 text-[11px] font-bold tracking-[0.13em] text-[var(--sidebar-subtle)] uppercase">
-              Main
-            </div>
-          ) : (
-            <div className="h-px bg-[var(--sidebar-border)] mx-2 mb-3" />
-          )}
-
-          <div className="space-y-0.5">
-            {WORKSPACE_ITEMS.map((item) => (
-              <NavItem key={item.id} item={item} isCollapsed={isCollapsed} onNavigate={handleNavigate} />
-            ))}
-          </div>
-        </section>
-
-        {/* Intelligence */}
-        <section>
-          <div className="flex items-center justify-between px-3 mb-3">
-            {!isCollapsed ? (
-              <span className="text-[11px] font-bold tracking-[0.13em] text-[var(--sidebar-subtle)] uppercase">
-                Intelligence
-              </span>
-            ) : (
-              <div className="h-px bg-[var(--sidebar-border)] w-full" />
-            )}
-          </div>
-
-          <div className="space-y-0.5">
+      <nav aria-label="Workspace navigation" className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4",isCollapsed?"px-2":"px-3")}>
+        {label("Today")}
+        {nav({name:"Executive briefing",href:"/briefing",icon:Sunrise})}
+        {nav(home)}
+        {nav({name:"Market updates",href:"/news",icon:Newspaper})}
+        {label("Research")}
+        {group("Competitors",Users,inCompanies,<>
+          {nav({...all,name:"All competitors"})}
+          {nav({name:"Compare companies",icon:Columns2,href:"/compare"})}
+          {nav({name:"Pinned companies",icon:Pin,href:"/pinned"})}
+          {tracked.map(c=>nav({name:c.name,href:"/competitors/"+c.slug,icon:Briefcase}))}
+          {nav(add)}
+        </>)}
+        {group("Intelligence",Layers,inResearch,<>
             {orderedItems.map((item) => (
               <div key={item.id} className="relative group">
                 <NavItem
@@ -465,22 +453,22 @@ export default function Sidebar({
                 )}
               </div>
             ))}
-            <div className="relative">
-              <NavItem
-                item={{ name: "Briefing", icon: Newspaper, href: "/briefing" }}
-                isCollapsed={isCollapsed}
-                onNavigate={handleNavigate}
-              />
-              {!isCollapsed && (
-                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-[var(--sidebar-border)] bg-white/10 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[var(--sidebar-muted)]">
-                  Soon
-                </span>
-              )}
-            </div>
-          </div>
-        </section>
-      </div>
-
+          {nav({name:"All 12 pillars",icon:BookOpen,href:"/pillars"})}
+        </>)}
+        {label("Strategy")}
+        {group("LEAP Strategy",TrendingUp,pathname==="/canvas",<>
+          {nav({name:"Strategic overview",icon:Compass,href:"/canvas"})}
+          {nav({name:"Opportunity matrix",icon:Target,href:"/canvas#opportunities"})}
+          {nav({name:"Positioning",icon:ChartColumn,href:"/canvas#positioning"})}
+          {nav({name:"Recommendations",icon:Activity,href:"/canvas#recommendations"})}
+          {nav({name:"Research coverage",icon:BookOpen,href:"/canvas#coverage"})}
+        </>)}
+        {label("Workspace")}
+        {nav({name:"Watchlist & actions",icon:Bookmark,href:"/saved"})}
+        <button title="Alerts" aria-label="Alerts" onClick={()=>{handleNavigate();setIsOpen(true)}} className={cn("flex items-center gap-3 h-11 w-full rounded-xl text-sm font-semibold text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover-bg)]",isCollapsed?"justify-center":"px-3")}><Bell size={18}/>{!isCollapsed&&<>Alerts{unreadCount>0&&<span className="ml-auto text-xs">{unreadCount>99?"99+":unreadCount}</span>}</>}</button>
+        {nav(team)}
+        {nav(settings)}
+      </nav>
       {/* Footer */}
       <div className={cn("relative border-t border-[var(--sidebar-border)] shrink-0 bg-[var(--sidebar-footer-bg)]", isCollapsed ? "px-2 py-3" : "px-4 py-4")}>
         {!isCollapsed && isEditing && (
@@ -490,7 +478,7 @@ export default function Sidebar({
               <div className="min-w-0">
                 <p className="text-[12px] font-semibold text-[var(--sidebar-fg)]">Customize navigation</p>
                 <p className="text-[11px] text-[var(--sidebar-muted)] leading-relaxed mt-1">
-                  Drag modules into your preferred order.
+                  Drag to reorder Intelligence shortcuts.
                 </p>
               </div>
             </div>
@@ -515,7 +503,7 @@ export default function Sidebar({
           </div>
           {!isCollapsed && (
             <div className="min-w-0 text-left flex-1">
-              <div className="text-[14px] font-semibold text-white truncate leading-tight">
+              <div className="text-[14px] font-semibold text-[var(--sidebar-fg)] truncate leading-tight">
                 {displayName}
               </div>
               <div className="text-[11px] font-bold tracking-wide text-[var(--sidebar-muted)] truncate mt-1">
@@ -528,7 +516,7 @@ export default function Sidebar({
 
         {accountOpen && (
           <div className={cn(
-            "absolute z-[100] w-56 rounded-xl border border-[var(--sidebar-border)] bg-white p-3 shadow-xl",
+            "absolute z-[100] w-56 rounded-xl border border-[var(--sidebar-border)] bg-[var(--sidebar)] p-3 shadow-xl",
             isCollapsed ? "left-14 bottom-20" : "left-4 right-4 bottom-24"
           )}>
             <p className="truncate text-[12px] font-extrabold text-[var(--sidebar-fg)]">{displayName}</p>
