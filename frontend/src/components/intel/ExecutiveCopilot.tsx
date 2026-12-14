@@ -9,7 +9,7 @@ import {
   BrainCircuit,
   Check,
   ChevronRight,
-  CirclePlus,
+  PanelLeft,
   Copy,
   ClipboardList,
   ExternalLink,
@@ -18,8 +18,8 @@ import {
   LoaderCircle,
   Search,
   ScanSearch,
-  Send,
-  Sparkles,
+  ArrowUp,
+
   SquarePen,
   X,
 } from "lucide-react";
@@ -271,8 +271,7 @@ function EvidenceCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--text-secondary)]">
             <span>{citation.source_name || citation.source_table || "RivalMap source"}</span>
-            <span aria-hidden="true">·</span>
-            <span>{formatRelativeDate(citation.published_at)}</span>
+            {citation.published_at && <span>· {formatRelativeDate(citation.published_at)}</span>}
           </div>
           <p className="mt-1.5 text-[13px] font-medium leading-5 text-[var(--text-primary)]">{citation.title || "Untitled source"}</p>
           {citation.excerpt && <p className="mt-2 line-clamp-3 text-[12px] leading-[1.65] text-[var(--text-secondary)]">{citation.excerpt}</p>}
@@ -298,10 +297,7 @@ function EvidenceCard({
 export default function ExecutiveCopilot({
   userName,
   intelligence,
-  recentSignals,
-  themeCounts,
   competitorRows,
-  geographyCounts,
   onSelectCompetitor,
   onOpenExplorer,
   hideLauncher = false,
@@ -326,10 +322,28 @@ export default function ExecutiveCopilot({
   const requestInFlightRef = useRef(false);
   const router = useRouter();
 
-  const latestEvidence = useMemo(() => {
-    const latestAssistant = [...messages].reverse().find((message) => message.role === "assistant" && message.citations.length > 0);
-    return latestAssistant?.citations || [];
-  }, [messages]);
+  const [panel, setPanel] = useState<"history" | "context" | null>(null);
+  const [sourceMessage, setSourceMessage] = useState<string | null>(null);
+  const evidence = sourceMessage ? messages.find(m=>m.id===sourceMessage)?.citations ?? [] :
+    messages.slice().reverse().find(m=>m.role==="assistant" && m.citations.length)?.citations ?? [];
+  const showSources = (id: string | null) => {
+    setSourceMessage(id);
+    setPanel("context");
+  };
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !isOpen) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isOpen]);
+  const closeChat = useCallback(() => {setPanel(null); setIsOpen(false);}, []);
+  useEffect(()=>{
+    const field = composerRef.current;
+    if (!field || !isOpen) return;
+    field.style.height="auto";
+    field.style.height=Math.min(field.scrollHeight,144)+"px";
+  },[question,isOpen]);
 
   const filteredConversations = useMemo(() => {
     const value = historySearch.trim().toLowerCase();
@@ -395,11 +409,6 @@ export default function ExecutiveCopilot({
     if (!isOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !requestInFlightRef.current) setIsOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-
     let cancelled = false;
     const restore = async () => {
       setIsLoadingHistory(true);
@@ -435,14 +444,17 @@ export default function ExecutiveCopilot({
       cancelled = true;
       window.clearTimeout(focusTimer);
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
+
     };
   }, [isOpen]);
 
   useEffect(() => {
     const node = scrollRef.current;
     if (!node) return;
-    node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+    const last = node.querySelector("article:last-of-type");
+    if (!isSending && messages.at(-1)?.role === "assistant" && last) {
+      last.scrollIntoView({ block: "start" });
+    } else node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
   }, [messages, isSending]);
 
   const startNewConversation = () => {
@@ -461,6 +473,7 @@ export default function ExecutiveCopilot({
   const selectEvidence = (citation: RivalMapCitation) => {
     const competitor = competitorRows.find((item) => item.id === citation.competitor_id);
     if (competitor) onSelectCompetitor(competitor.name);
+    closeChat();
     onOpenExplorer();
   };
 
@@ -475,7 +488,6 @@ export default function ExecutiveCopilot({
     setIsSending(true);
     setSendingMode(requestMode);
     setQuestion("");
-    setChatMode("chat");
     setScreenContext(requestScreenContext || null);
 
     const userMessage: ChatMessage = {
@@ -619,46 +631,33 @@ export default function ExecutiveCopilot({
       )}
 
       {isOpen && typeof document !== "undefined" && createPortal(
+        <dialog ref={dialogRef} aria-label="RivalMap AI" onCancel={event=>{event.preventDefault(); if(panel) setPanel(null); else if(!requestInFlightRef.current) closeChat();}} className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 p-0">
         <AnimatePresence>
           <motion.div
             key="rivalmap-copilot"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[4000] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[var(--background)] text-[var(--text-primary)]"
+            className="fixed inset-0 z-[4000] flex h-[100dvh] w-screen flex-col overflow-hidden bg-[var(--surface)] text-[var(--text-primary)]"
             role="presentation"
+
           >
-            <header className="relative z-20 flex h-[68px] shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--ai-soft)] text-[var(--ai-ink)]">
-                  <BrainCircuit className="h-5 w-5"/>
-                </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-[17px] font-bold tracking-tight text-[var(--text-primary)] sm:text-[18px]">
-                      Good {getGreetingPeriod()}, {userName?.trim() || "there"}
-                    </h2>
-                    <span className="hidden rounded-full border border-[var(--border)] bg-[var(--ai-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ai-ink)] sm:inline-flex">Executive Copilot</span>
-                  </div>
-                  <p className="truncate text-[11px] text-[var(--text-secondary)]">RivalMap AI · {contextSummary}</p>
-                </div>
+            <header className="flex h-14 shrink-0 items-center justify-between gap-2 px-3 sm:px-5">
+              <div className="flex min-w-0 items-center gap-1">
+                <button title="Conversation history" aria-label="Conversation history" aria-expanded={panel==="history"} onClick={()=>setPanel(panel==="history"?null:"history")} className="rounded-xl p-2 hover:bg-[var(--surface-muted)]"><PanelLeft size={20}/></button>
+                <button disabled={isSending || isLoadingHistory} title="New chat" aria-label="New chat" onClick={()=>{setPanel(null);startNewConversation()}} className="rounded-xl p-2 hover:bg-[var(--surface-muted)]"><SquarePen size={19}/></button>
+                <h2 className="ml-1 truncate text-base font-semibold tracking-tight">RivalMap AI</h2>
               </div>
-              <div className="flex items-center gap-2">
-                {(recentSignals.length > 0 || themeCounts.length > 0 || geographyCounts.length > 0) && (
-                  <span className="hidden text-[11px] text-[var(--text-muted)] lg:inline">{recentSignals.length.toLocaleString()} recent records · {themeCounts.length} categories · {geographyCounts.length} markets</span>
-                )}
-                <button type="button" onClick={() => setIsOpen(false)} aria-label="Close Copilot" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
-                  <X className="h-4 w-4"/>
-                </button>
+              <div className="flex items-center gap-1 text-sm">
+                <button aria-label="Sources and context" aria-expanded={panel==="context"} onClick={()=>panel==="context"?setPanel(null):showSources(null)} className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--surface-muted)]"><FileSearch size={17}/><span className="hidden sm:inline">Sources</span></button>
+                <button onClick={closeChat} title="Close chat" aria-label="Close chat" className="rounded-xl p-2 hover:bg-[var(--surface-muted)]"><X size={20}/></button>
               </div>
             </header>
-
-            <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]">
-              <aside className="hidden min-h-0 flex-col border-r border-[var(--border)] bg-[var(--surface-muted)] lg:flex">
+            <div className="relative flex min-h-0 flex-1">
+              {panel && <button aria-label="Dismiss panel" className="absolute inset-0 z-10 bg-black/15" onClick={()=>setPanel(null)}/>}
+              {panel==="history" && <aside aria-label="Chat history" className="absolute inset-y-0 left-0 z-20 flex w-[min(320px,90vw)] flex-col overflow-y-auto border-r border-[var(--border)] bg-[var(--surface)] shadow-xl">
                 <div className="p-4">
-                  <button type="button" onClick={startNewConversation} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--ai)] px-3 text-[12px] font-semibold text-[var(--action-primary-foreground)] transition hover:bg-[var(--ai-soft)]">
-                    <SquarePen className="h-4 w-4"/> New conversation
-                  </button>
+                  <h3 className="mb-3 text-lg font-semibold">Chat history</h3>
                   <label className="mt-4 flex h-10 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-[var(--text-secondary)]">
                     <Search className="h-3.5 w-3.5 shrink-0"/>
                     <input value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="Search conversations" className="min-w-0 flex-1 bg-transparent text-[11px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"/>
@@ -671,7 +670,7 @@ export default function ExecutiveCopilot({
                   {filteredConversations.map((conversation) => {
                     const active = conversation.id === activeConversationId;
                     return (
-                      <button key={conversation.id} type="button" onClick={() => void openConversation(conversation.id)} className={`w-full rounded-lg px-3 py-3 text-left transition ${active ? "bg-[var(--ai-soft)] text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"}`}>
+                      <button key={conversation.id} type="button" disabled={isSending} onClick={() => { setPanel(null); void openConversation(conversation.id); }} className={`w-full rounded-lg px-3 py-3 text-left transition ${active ? "bg-[var(--ai-soft)] text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"}`}>
                         <span className="block truncate text-[12px] font-medium">{conversation.title || "New conversation"}</span>
                         <span className="mt-1 block text-[10px] text-[var(--text-muted)]">{formatRelativeDate(conversation.last_message_at || conversation.updated_at)}</span>
                       </button>
@@ -684,23 +683,10 @@ export default function ExecutiveCopilot({
                 <div className="border-t border-[var(--border)] p-4 text-[10px] leading-relaxed text-[var(--text-muted)]">
                   Conversations and saved context are private to your account within this workspace.
                 </div>
-              </aside>
-
-              <main className="flex min-h-0 min-w-0 flex-col bg-[var(--background)]">
-                <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-[var(--border)] px-4 sm:px-7">
-                  <div className="min-w-0">
-                    <p className="truncate text-[12px] font-medium text-[var(--text-primary)]">
-                      {conversations.find((item) => item.id === activeConversationId)?.title || "New conversation"}
-                    </p>
-                    <p className="text-[10px] text-[var(--text-muted)]">Conversation memory is on</p>
-                  </div>
-                  <button type="button" onClick={startNewConversation} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-2 text-[11px] text-[var(--text-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] lg:hidden">
-                    <CirclePlus className="h-3.5 w-3.5"/> New
-                  </button>
-                </div>
-
+              </aside>}
+              <main inert={!!panel} className="flex min-h-0 w-full min-w-0 flex-col [overflow-wrap:anywhere]">
                 <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-7 sm:px-7 lg:px-10">
-                  <div className="mx-auto w-full max-w-[900px]">
+                  <div className="mx-auto w-full max-w-[760px]">
                     {isLoadingHistory && (
                       <div className="flex items-center gap-3 py-8 text-[13px] text-[var(--text-secondary)]">
                         <LoaderCircle className="h-4 w-4 animate-spin text-[var(--ai)]"/> Restoring your conversation…
@@ -710,15 +696,12 @@ export default function ExecutiveCopilot({
                       <div className="mb-5 rounded-xl border border-[var(--border)] bg-[var(--status-critical-soft)] px-4 py-3 text-[12px] text-[var(--status-critical)]">{historyError}</div>
                     )}
                     {!messages.length && !isLoadingHistory && (
-                      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-[720px] py-8 sm:py-16">
-                        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--ai-soft)] text-[var(--ai-ink)]">
-                          <Sparkles className="h-6 w-6"/>
-                        </div>
-                        <h3 className="text-[27px] font-semibold tracking-tight text-[var(--text-primary)] sm:text-[34px]">What would you like to work on?</h3>
-                        <p className="mt-3 max-w-[620px] text-[14px] leading-7 text-[var(--text-secondary)]">Ask general business and strategy questions in Chat, or switch on Investigate to search RivalMap records and see supporting sources.</p>
-                        <div className="mt-8 grid gap-3 sm:grid-cols-3">
+                      <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-[610px] py-[clamp(12px,9vh,115px)] text-center">
+                        <p className="mb-2 text-sm text-[var(--text-secondary)]">Good {getGreetingPeriod()}{userName?.trim() ? ", "+userName.trim().split(/\s+/)[0] : ""}</p>
+                        <h3 className="text-2xl font-semibold tracking-tight sm:text-[32px]">What would you like to know?</h3>
+                        <div className="mx-auto mt-7 grid max-w-md gap-2">
                           {STARTER_PROMPTS.map((prompt) => (
-                            <button key={prompt} type="button" onClick={() => { setQuestion(prompt); composerRef.current?.focus(); }} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left text-[12px] leading-5 text-[var(--text-secondary)] transition hover:border-[var(--ai)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]">
+                            <button key={prompt} type="button" onClick={()=>{setQuestion(prompt);setChatMode("investigate");composerRef.current?.focus()}} className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] px-4 py-3 text-left text-sm hover:bg-[var(--surface-muted)]">
                               {prompt}
                               <ChevronRight className="mt-3 h-4 w-4 text-[var(--ai)]"/>
                             </button>
@@ -733,7 +716,7 @@ export default function ExecutiveCopilot({
                           <motion.article key={message.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }} className="group">
                             {message.role === "user" ? (
                               <div className="flex justify-end">
-                                <div className="max-w-[88%] rounded-2xl rounded-br-md border border-[var(--border)] bg-[var(--accent-soft)] px-4 py-3.5 sm:max-w-[78%] sm:px-5">
+                                <div className="max-w-[86%] rounded-3xl bg-[var(--surface-muted)] px-5 py-3 sm:max-w-[78%]">
                                   {message.mode === "investigate" && (
                                     <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--ai)] bg-[var(--ai-soft)] px-2 py-1 text-[10px] font-semibold text-[var(--ai-ink)]">
                                       <Search className="h-3 w-3"/> Investigate
@@ -749,32 +732,11 @@ export default function ExecutiveCopilot({
                               </div>
                             ) : (
                               <div className="flex items-start gap-3 sm:gap-4">
-                                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--ai-soft)] text-[var(--ai-ink)]">
-                                  <BrainCircuit className="h-[18px] w-[18px]"/>
-                                </span>
-                                <div className="min-w-0 flex-1 pt-0.5">
-                                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">RivalMap AI</span>
-                                    {message.answerMode && (
-                                      <span className={`rounded-full border px-2 py-0.5 text-[10px] ${message.answerMode === "evidence" ? "border-[var(--border)] bg-[var(--status-positive-soft)] text-[var(--status-positive)]" : message.answerMode === "mixed" ? "border-[var(--border)] bg-[var(--status-high-soft)] text-[var(--status-high)]" : "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)]"}`}>
-                                        {message.answerMode === "evidence" ? "Evidence-backed" : message.answerMode === "mixed" ? "Evidence + context" : "General response"}
-                                      </span>
-                                    )}
-                                  </div>
+                                <div className="min-w-0 flex-1">
                                   <MarkdownAnswer content={message.content}/>
-                                  {message.citations.length > 0 && (
-                                    <div className="mt-5 border-t border-[var(--border)] pt-4">
-                                      <div className="mb-3 flex items-center justify-between gap-3">
-                                        <p className="text-[11px] font-semibold text-[var(--text-secondary)]">Sources used</p>
-                                        <span className="text-[10px] text-[var(--text-muted)]">{message.citations.length} linked records</span>
-                                      </div>
-                                      <div className="grid gap-2 sm:grid-cols-2">
-                                        {message.citations.map((citation) => (
-                                          <EvidenceCard key={citation.citation + "-" + (citation.source_record_id || citation.source_table || "record")} citation={citation} onOpen={selectEvidence}/>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  )}
+                                  {message.citations.length > 0 && <button onClick={()=>showSources(message.id)} className="mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-muted)]">
+                                    <FileSearch size={14}/>{message.citations.length} {message.citations.length===1?"source":"sources"}<ChevronRight size={14}/>
+                                  </button>}
                                   {message.actions?.length ? (
                                     <div className="mt-6 border-t border-[var(--border)] pt-4">
                                       <p className="mb-3 text-[12px] font-semibold text-[var(--text-primary)]">Would you like me to…</p>
@@ -834,23 +796,22 @@ export default function ExecutiveCopilot({
                   </div>
                 </div>
 
-                <div className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] px-4 py-4 backdrop-blur sm:px-7">
-                  <form onSubmit={submitQuestion} className="mx-auto max-w-[900px]">
-                    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--card-shadow)] transition focus-within:border-[var(--ai)] focus-within:ring-2 focus-within:ring-[var(--ai-soft)]">
+                <div className="shrink-0 px-3 pb-4 pt-2 sm:px-6 sm:pb-6">
+                  <form onSubmit={submitQuestion} className="mx-auto max-w-[760px] rounded-[26px] border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[0_3px_20px_rgba(15,23,42,.075)] focus-within:border-[var(--text-muted)]">
+                    <div>
                       <textarea
                         ref={composerRef}
                         value={question}
                         onChange={(event) => setQuestion(event.target.value)}
                         onKeyDown={(event) => {
-                          if (event.key === "Enter" && !event.shiftKey) {
+                          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                             event.preventDefault();
                             void submitQuestion();
                           }
                         }}
-                        rows={2}
-                        disabled={isSending}
-                        placeholder="Ask RivalMap about your competitive landscape…"
-                        className="max-h-36 min-h-[54px] w-full resize-y bg-transparent px-3 py-2 text-[14px] leading-6 text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:opacity-60"
+                        rows={1} disabled={isSending} aria-label="Message RivalMap AI"
+                        placeholder="Ask RivalMap anything"
+                        className="block max-h-36 min-h-10 w-full resize-none bg-transparent px-3 py-2 text-base leading-6 outline-none placeholder:text-[var(--text-muted)]"
                       />
                       <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-1">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -859,16 +820,14 @@ export default function ExecutiveCopilot({
                             aria-pressed={chatMode === "investigate"}
                             disabled={isSending}
                             onClick={() => setChatMode((current) => current === "chat" ? "investigate" : "chat")}
-                            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[11px] font-semibold transition disabled:opacity-50 ${chatMode === "investigate" ? "border-[var(--ai)] bg-[var(--ai-soft)] text-[var(--ai-ink)]" : "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:border-[var(--ai)] hover:text-[var(--ai-ink)]"}`}
+                            className="inline-flex h-8 items-center gap-2 rounded-full border border-[var(--border)] px-3 text-xs font-medium aria-pressed:border-[var(--accent)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)]"
                           >
-                            <Search className="h-3.5 w-3.5"/> Investigate
+                            <Search size={14}/> Investigate
                           </button>
-                          <p className="text-[10px] text-[var(--text-muted)]">
-                            {chatMode === "investigate" ? "Workspace search and source citations on" : "Chat · General answers, no workspace search"}
-                          </p>
+                          <span className="hidden text-xs text-[var(--text-secondary)] sm:inline">{chatMode==="investigate"?"Workspace search on":"General chat"}</span>
                         </div>
-                        <button type="submit" disabled={!question.trim() || isSending} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--ai)] px-4 text-[12px] font-semibold text-[var(--action-primary-foreground)] transition hover:bg-[var(--ai-soft)] disabled:cursor-not-allowed disabled:opacity-35">
-                          Send <Send className="h-3.5 w-3.5"/>
+                        <button type="submit" aria-label="Send message" title="Send message" disabled={!question.trim() || isSending} className="grid size-9 place-items-center rounded-full bg-[var(--text-primary)] text-[var(--surface)] disabled:opacity-30">
+                          <ArrowUp size={19}/>
                         </button>
                       </div>
                     </div>
@@ -876,7 +835,9 @@ export default function ExecutiveCopilot({
                 </div>
               </main>
 
-              <aside className="hidden min-h-0 flex-col border-l border-[var(--border)] bg-[var(--surface-muted)] xl:flex">
+              {panel==="context" && <aside aria-label="Sources" className="absolute inset-y-0 right-0 z-20 flex w-[min(390px,92vw)] flex-col overflow-y-auto border-l border-[var(--border)] bg-[var(--surface)] shadow-xl">
+                <h3 className="px-5 pt-4 text-lg font-semibold">Sources</h3>
+                {!sourceMessage && <>
                 <div className="border-b border-[var(--border)] p-5">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">{screenContext ? "Screen context" : "Workspace context"}</p>
                   <p className="mt-2 text-[14px] font-semibold text-[var(--text-primary)]">{screenContext?.title || "Current investigation"}</p>
@@ -901,15 +862,15 @@ export default function ExecutiveCopilot({
                       <p className="mt-1 text-[20px] font-semibold text-[var(--text-primary)]">{intelligence.length.toLocaleString()}</p>
                     </div>
                   </div>}
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                </div></>}
+                <div className="shrink-0 p-4">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Evidence in this thread</p>
-                    <span className="text-[10px] text-[var(--ai-ink)]">{latestEvidence.length}</span>
+                    <p className="text-xs font-semibold">{sourceMessage?"Sources for this answer":"Latest cited answer"}</p>
+                    <span className="text-[10px] text-[var(--ai-ink)]">{evidence.length}</span>
                   </div>
-                  {latestEvidence.length ? (
+                  {evidence.length ? (
                     <div className="space-y-2">
-                      {latestEvidence.map((citation) => (
+                      {evidence.map((citation) => (
                         <EvidenceCard key={citation.citation + "-side"} citation={citation} onOpen={selectEvidence}/>
                       ))}
                     </div>
@@ -923,10 +884,10 @@ export default function ExecutiveCopilot({
                   <div className="flex items-center gap-2 text-[var(--text-secondary)]"><FileSearch className="h-3.5 w-3.5 text-[var(--ai)]"/> Evidence stays attached to its answer</div>
                   The assistant can reuse this thread&apos;s sources for follow-up questions and search again when new evidence is needed.
                 </div>
-              </aside>
+              </aside>}
             </div>
           </motion.div>
-        </AnimatePresence>,
+        </AnimatePresence></dialog>,
         document.body,
       )}
     </>

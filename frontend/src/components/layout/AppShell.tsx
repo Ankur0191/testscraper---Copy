@@ -22,13 +22,13 @@ interface AppShellProps {
 export default function AppShell({ children, serverUser }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  // Keep the mobile drawer closed until the user opens it.
+  // Only an explicit user action opens the sidebar, at every viewport size.
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [mounted, setMounted] = useState(false);
   const { organizationId } = useOrgContext();
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => { setMounted(true); setIsSidebarCollapsed(!window.matchMedia("(min-width: 1024px)").matches); });
+    const frame = window.requestAnimationFrame(() => setMounted(true));
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
