@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, ArrowUpRight, Plus, Sunrise } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  Bookmark,
+  ArrowUpRight,
+  Plus,
+  Sunrise,
+} from "lucide-react";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import type { Snapshot } from "./page";
@@ -65,6 +74,90 @@ function stories(snapshots: Snapshot[], companies: Company[]) {
     .slice(0, 4);
 }
 
+const STORY_MS = 7000;
+const INTRO_MS = 8500;
+
+// One open pen path per stroke. A dash pattern restarts at each SVG move,
+// so keep each pen lift on its own timeline.
+const good =
+  "M82 54 C127 -6 42 10 16 75 C-6 133 74 88 83 65 Q51 144 26 134 C4 121 71 78 102 69 C78 85 107 107 116 74 C119 55 93 70 115 77 Q125 80 135 69 C111 86 141 108 149 72 C150 59 128 70 146 77 Q158 80 170 69 C141 80 158 115 180 72 L205 21 Q147 132 212 77";
+const morning =
+  "M226 91 Q246 44 236 81 L231 92 Q264 45 251 82 L247 92 Q286 44 269 83 Q263 104 299 69 C274 85 302 109 312 73 C312 57 290 71 308 77 Q320 80 333 64 L320 92 Q338 59 351 70 Q359 72 366 66 L354 92 Q392 43 377 84 Q372 106 412 66 Q381 121 430 68 L419 92 Q456 44 441 84 Q437 105 477 69 C448 86 469 108 490 68 Q458 153 440 134 C428 118 495 82 526 73";
+const dot = "M416 51 l1 -2";
+const evening =
+  "M230 78 Q265 57 241 70 C213 95 237 101 265 68 Q246 120 291 67 Q285 86 305 74 Q322 57 310 69 C280 98 309 102 335 67 L323 92 Q359 44 346 82 Q339 108 377 67 Q347 121 395 68 L384 92 Q421 44 406 84 Q402 105 442 69 C413 86 434 108 455 68 Q423 153 405 134 C393 118 460 82 491 73";
+const afternoon =
+  "M222 89 C211 80 245 56 241 71 Q216 111 246 66 Q220 128 297 30 C317 9 276 57 259 119 Q246 158 257 80 Q277 96 318 41 Q265 125 337 73 Q355 57 341 69 C307 108 357 92 370 65 L358 92 Q377 58 389 70 Q396 75 404 66 L392 92 Q430 43 415 84 Q411 105 445 69 C421 85 450 109 459 73 C460 58 438 72 456 77 Q466 82 484 69 C460 85 489 109 498 73 C499 58 477 72 495 77 Q510 81 523 66 L511 92 Q549 43 534 84 Q529 106 566 69";
+
+function Signature({ greeting, name }: { greeting: string; name: string }) {
+  const am = greeting === "Good morning";
+  const pm = greeting === "Good afternoon";
+  const width = pm ? 580 : am ? 540 : 505;
+  const strokes: [string, number, number][] = [
+    [good, 100, 1750],
+    [am ? morning : pm ? afternoon : evening, 1920, 2480],
+    [pm ? "M282 64 L330 61" : am ? dot : "M381 51 l1 -2", 4470, 150],
+  ];
+  if (name) strokes.push([`M${width - 12} 92 q3 8 -10 15`, 4690, 180]);
+  return (
+    <h2 aria-label={greeting + (name ? ", " + name : "")}>
+      <svg aria-hidden="true" viewBox={`0 0 ${width} 148`}>
+        <defs>
+          <linearGradient
+            id="pen"
+            gradientUnits="userSpaceOnUse"
+            x2="0"
+            y2="140"
+          >
+            <stop stopColor="#091d50" />
+            <stop offset=".42" stopColor="#366bc3" />
+            <stop offset=".65" stopColor="#122b63" />
+            <stop offset="1" stopColor="#527ed6" />
+          </linearGradient>
+        </defs>
+        {strokes.map(([d, start, duration]) => (
+          <path
+            key={d}
+            pathLength="1"
+            d={d}
+            style={{
+              animationDelay: start + "ms",
+              animationDuration: duration + "ms",
+            }}
+          />
+        ))}
+      </svg>
+      {name === "Ankur" ? (
+        <svg aria-hidden="true" className={css.signature} viewBox="0 0 245 148">
+          {(
+            [
+              ["M5 96 C36 99 72 16 89 21 Q69 51 55 96", 4930, 520],
+              ["M23 73 Q52 66 89 68", 5500, 170],
+              [
+                "M89 68 L77 92 Q115 43 100 84 Q95 106 153 28 C168 3 134 55 117 92 C150 44 165 72 130 78 Q138 110 172 67 Q144 123 192 66 Q162 125 219 64 L207 92 Q226 58 239 71",
+                5730,
+                1320,
+              ],
+            ] as const
+          ).map(([d, start, duration]) => (
+            <path
+              key={d}
+              d={d}
+              pathLength="1"
+              style={{
+                animationDelay: start + "ms",
+                animationDuration: duration + "ms",
+              }}
+            />
+          ))}
+        </svg>
+      ) : (
+        name && <span aria-hidden="true">{name}</span>
+      )}
+    </h2>
+  );
+}
+
 export default function Morning({
   companies,
   snapshots,
@@ -79,6 +172,9 @@ export default function Morning({
     userId && organizationId ? "morning:" + organizationId + ":" + userId : "";
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<View>("closed");
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [penReady, setPenReady] = useState(!SUPABASE_CONFIGURED);
   const [name, setName] = useState("");
   const [list, setList] = useState<List>({});
   const [edit, setEdit] = useState<Entry | null>(null);
@@ -109,17 +205,27 @@ export default function Morning({
       }
       if (show) setView("welcome");
     });
+    let fallback: number | undefined;
     if (login && SUPABASE_CONFIGURED) {
+      // Start the whole signature together, even on slow profile lookups.
+      fallback = window.setTimeout(() => {
+        if (active) setPenReady(true);
+        fallback = undefined;
+      }, 1500);
       void createClient()
         .from("profiles")
         .select("full_name")
         .eq("id", userId!)
         .maybeSingle()
         .then(({ data }) => {
-          if (active) setName(data?.full_name?.trim().split(/\s+/)[0] || "");
+          if (!active || fallback === undefined) return;
+          clearTimeout(fallback);
+          setPenReady(true);
+          setName(data?.full_name?.trim().split(/\s+/)[0] || "");
         });
     }
     return () => {
+      clearTimeout(fallback);
       active = false;
     };
   }, [key, userId]);
@@ -130,10 +236,10 @@ export default function Morning({
       el?.showModal();
       el?.scrollTo(0, 0);
     } else el?.close();
-    if (view !== "welcome") return;
-    const timer = setTimeout(() => setView("stories"), 2800);
+    if (view !== "welcome" || !penReady) return;
+    const timer = setTimeout(() => setView("stories"), INTRO_MS);
     return () => clearTimeout(timer);
-  }, [view]);
+  }, [view, penReady]);
 
   function save(entry: Entry) {
     const next = { ...list, [entry.url]: entry };
@@ -149,17 +255,50 @@ export default function Morning({
   }
   function close() {
     setEdit(null);
+    setIndex(0);
+    setPaused(false);
     setView("closed");
   }
   const hour = new Date().getHours();
   const greeting =
     hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const cards = stories(snapshots, companies);
+  const current = Math.min(index, Math.max(0, cards.length - 1));
+  const playing =
+    ready &&
+    !paused &&
+    !edit &&
+    view === "stories" &&
+    current < cards.length - 1;
+  const url = cards[current]?.url;
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setTimeout(() => setIndex(current + 1), STORY_MS);
+    return () => clearTimeout(timer);
+  }, [playing, current, url]);
+  useEffect(() => {
+    if (view !== "stories" || edit) return;
+    function keyboard(e: KeyboardEvent) {
+      if (e.key === "ArrowRight")
+        setIndex(Math.min(current + 1, Math.max(0, cards.length - 1)));
+      if (e.key === "ArrowLeft") setIndex(Math.max(current - 1, 0));
+    }
+    function visibility() {
+      if (document.hidden) setPaused(true);
+    }
+    document.addEventListener("keydown", keyboard);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("keydown", keyboard);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [view, edit, current, cards.length]);
+  const guided = view === "stories" && ready && cards.length > 0;
   const rows: (Entry & { story?: (typeof cards)[number] })[] =
     view === "saved"
       ? Object.values(list)
       : ready
-        ? cards.map((story) => ({
+        ? cards.slice(current, current + 1).map((story) => ({
             story,
             title: story.headline,
             url: story.url,
@@ -188,32 +327,12 @@ export default function Morning({
           </header>
           {view === "welcome" ? (
             <section className={css.welcome}>
-              <h2>
-                {greeting === "Good morning" ? (
-                  <svg
-                    viewBox="0 0 540 148"
-                    role="img"
-                    aria-label="Good morning"
-                  >
-                    <defs>
-                      <linearGradient id="pen" x2="0" y2="1">
-                        <stop stopColor="#0028a6" />
-                        <stop offset=".36" stopColor="#428aff" />
-                        <stop offset=".6" stopColor="#13368e" />
-                        <stop offset="1" stopColor="#416def" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      pathLength="1"
-                      d="M82 54 C127 -6 42 10 16 75 C-6 133 74 88 83 65 Q51 144 26 134 C4 121 71 78 102 69 C78 85 107 107 116 74 C119 55 93 70 115 77 Q125 80 135 69 C111 86 141 108 149 72 C150 59 128 70 146 77 Q158 80 170 69 C141 80 158 115 180 72 L205 21 Q147 132 212 77 M226 91 Q246 44 236 81 L231 92 Q264 45 251 82 L247 92 Q286 44 269 83 Q263 104 299 69 C274 85 302 109 312 73 C312 57 290 71 308 77 Q320 80 333 64 L320 92 Q338 59 351 70 Q359 72 366 66 L354 92 Q392 43 377 84 Q372 106 412 66 Q381 121 430 68 L419 92 Q456 44 441 84 Q437 105 477 69 C448 86 469 108 490 68 Q458 153 440 134 C428 118 495 82 526 73 M416 51 l1 -2"
-                    />
-                  </svg>
-                ) : (
-                  <span>{greeting}</span>
-                )}
-                {name && <span>, {name}</span>}
-              </h2>
-              <p>Here’s what needs your attention.</p>
+              {penReady && (
+                <>
+                  <Signature greeting={greeting} name={name} />
+                  <p>Here’s what needs your attention.</p>
+                </>
+              )}
               <button
                 className={css.primary}
                 onClick={() => setView("stories")}
@@ -260,7 +379,7 @@ export default function Morning({
                 <h2>
                   {view === "saved"
                     ? "Watchlist & actions"
-                    : "What needs your attention"}
+                    : "Your daily intelligence"}
                 </h2>
                 <p>
                   {view === "saved"
@@ -279,24 +398,76 @@ export default function Morning({
                 {view === "saved" && !Object.keys(list).length && (
                   <p>Watch a story or create an action to see it here.</p>
                 )}
-                <div className={css.grid}>
+                {guided && (
+                  <div className={css.transport}>
+                    <strong>
+                      Story {current + 1} of {cards.length}
+                    </strong>
+                    {cards.map((card, i) => (
+                      <button
+                        key={card.url}
+                        aria-label={"Story " + (i + 1)}
+                        aria-current={i === current}
+                        onClick={() => setIndex(i)}
+                      >
+                        <i
+                          style={{
+                            width:
+                              i < current || (i === current && !playing)
+                                ? "100%"
+                                : "0%",
+                            animation:
+                              i === current && playing
+                                ? css.progress +
+                                  " " +
+                                  STORY_MS +
+                                  "ms linear forwards"
+                                : "none",
+                          }}
+                        />
+                      </button>
+                    ))}
+                    {current < cards.length - 1 && (
+                      <button onClick={() => setPaused(!paused)}>
+                        {paused ? <Play size={15} /> : <Pause size={15} />}
+                        {paused ? "Resume" : "Pause"}
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className={guided ? css.stage : css.grid}>
+                  {guided && (
+                    <button
+                      className={css.arrow}
+                      aria-label="Previous story"
+                      disabled={!current}
+                      onClick={() => setIndex(current - 1)}
+                    >
+                      <ChevronLeft />
+                    </button>
+                  )}
                   {rows.map((item) => {
                     const entry = list[item.url] || {
                       title: item.title,
                       url: item.url,
                     };
                     return (
-                      <article key={item.url}>
+                      <article
+                        key={item.url}
+                        onClick={() => {
+                          if (guided) setPaused(true);
+                        }}
+                      >
                         {item.story && (
                           <>
                             <small>
-                              {item.story.company} ·{" "}
-                              {new Date(item.story.date).toLocaleDateString()}
+                              {item.story.company} · {item.story.classification}{" "}
+                              · {new Date(item.story.date).toLocaleDateString()}
                             </small>
                             <h3>{item.title}</h3>
                             <p>{item.story.description}</p>
                             <p>
-                              <b>Why it matters </b>
+                              <b>Why it matters</b>
                               {item.story.why_it_matters}
                             </p>
                           </>
@@ -339,6 +510,23 @@ export default function Morning({
                       </article>
                     );
                   })}
+                  {guided && (
+                    <button
+                      className={css.arrow}
+                      aria-label={
+                        current === cards.length - 1
+                          ? "Continue to briefing"
+                          : "Next story"
+                      }
+                      onClick={() =>
+                        current === cards.length - 1
+                          ? close()
+                          : setIndex(current + 1)
+                      }
+                    >
+                      <ChevronRight />
+                    </button>
+                  )}
                 </div>
                 <aside>
                   <label>
