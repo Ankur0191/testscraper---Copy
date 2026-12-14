@@ -34,35 +34,34 @@ export default async function Library() {
           ? "12 pillars · Records may appear in more than one pillar."
           : "Record counts are temporarily unavailable."}
       </p>
-      {groups.map(([name, ...slugs]) => (
-        <section key={name} className="mt-7">
-          <h2 className="font-semibold mb-3">{name}</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {TIC_PILLARS.filter((p) => slugs.includes(p.slug)).map((p) => (
-              <Link
-                key={p.slug}
-                prefetch={false}
-                href={getPillarHref(p.slug)}
-                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:border-[var(--accent)]"
-              >
-                <ArrowUpRight
-                  className="float-right text-[var(--accent)]"
-                  size={18}
-                />
-                <h3 className="font-semibold">{p.shortName}</h3>
-                <p className="my-2 text-sm text-[var(--text-secondary)]">
-                  {p.description}
-                </p>
-                {data && (
-                  <small className="flex items-center gap-2 text-[var(--text-primary)] hover:underline">
-                    {data.pillarCounts[p.slug].toLocaleString()} records
-                  </small>
-                )}
-              </Link>
-            ))}
-          </div>
-        </section>
-      ))}
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {groups.flatMap(([name, ...slugs]) =>
+          TIC_PILLARS.filter((p) => slugs.includes(p.slug)).map((p) => (
+            <Link
+              key={p.slug}
+              prefetch={false}
+              href={getPillarHref(p.slug)}
+              className="flex min-h-36 flex-col gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:border-[var(--accent)]"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                  {name}
+                </span>
+                <ArrowUpRight className="text-[var(--accent)]" size={16} />
+              </div>
+              <h2 className="font-semibold">{p.shortName}</h2>
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                {p.description}
+              </p>
+              {data && (
+                <small className="mt-auto pt-1 font-medium text-[var(--accent)]">
+                  {data.pillarCounts[p.slug].toLocaleString()} records
+                </small>
+              )}
+            </Link>
+          )),
+        )}
+      </div>
     </section>
   );
 }
