@@ -390,7 +390,7 @@ export default function Sidebar({
         )}
       </div>
 
-      <nav aria-label="Workspace navigation" className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] pb-2",isCollapsed?"px-2":"px-3")}>
+      <nav aria-label="Workspace navigation" className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] pb-2",isCollapsed?"flex flex-col justify-evenly [&>*]:shrink-0 px-2":"px-3")}>
         {label("Today")}
         {nav({name:"Executive briefing",href:"/briefing",icon:BookOpen})}
         {nav({name:"Daily picks",href:"/daily-picks",icon:Sunrise})}
