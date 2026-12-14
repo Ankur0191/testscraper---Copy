@@ -1,5 +1,6 @@
 "use client";
 
+import Morning from "./Morning";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, ArrowUpRight, Building2, BriefcaseBusiness, CheckCircle2,
@@ -23,6 +24,7 @@ type HiringCheck = {
   examples: { title: string; url: string | null; posted_at: string | null }[];
 };
 type BriefingCard = {
+  morning_rank?: number;
   headline: string; description: string; why_it_matters: string;
   classification: "signal" | "opportunity" | "risk";
   priority: "high" | "medium" | "low";
@@ -34,6 +36,7 @@ type BriefingCard = {
   image_url: string | null;
 };
 type BriefingPeriod = {
+  morning_reviewed?: boolean;
   days: number; executive_headline: string; executive_summary: string;
   cards: BriefingCard[];
   metrics: { signals: number; evidence_reviewed?: number; featured_developments?: number; opportunities: number; risks: number };
@@ -48,7 +51,8 @@ type BriefingPeriod = {
     competitor_id: string; competitor_name: string; signal_count: number; rank: number;
   }[];
 };
-type Snapshot = {
+export type Snapshot = {
+  competitor_id?: string;
   id: string; snapshot_date: string; generated_at: string; model: string;
   periods: Record<string, BriefingPeriod>; source_counts: Record<string, number>;
   status: string;
@@ -156,6 +160,7 @@ export default function BriefingPage() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [competitorsLoading, setCompetitorsLoading] = useState(true);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const [peerReady, setPeerReady] = useState(false);
   const [peerSnapshots, setPeerSnapshots] = useState<Snapshot[]>([]);
   const [peerRefreshKey, setPeerRefreshKey] = useState(0);
   const [developmentFilter, setDevelopmentFilter] = useState("all");
@@ -236,6 +241,7 @@ export default function BriefingPage() {
     }
     let cancelled = false;
     async function loadPeerSnapshots() {
+      setPeerReady(false);
       try {
         const supabase = createClient();
         const { data, error } = await supabase
@@ -252,6 +258,8 @@ export default function BriefingPage() {
           console.warn("Could not load peer briefing snapshots:", error);
           setPeerSnapshots([]);
         }
+      } finally {
+        if (!cancelled) setPeerReady(true);
       }
     }
     void loadPeerSnapshots();
@@ -542,6 +550,9 @@ export default function BriefingPage() {
 
   return (
     <main className={"min-h-full bg-[var(--background)] px-3 py-2 sm:px-5 lg:px-7 lg:py-3 " + (liveEffects ? "briefing-live-enabled" : "")}>
+      <div className="mx-auto max-w-[1500px]">
+            <Morning key={organizationId} companies={competitors} snapshots={peerSnapshots} ready={peerReady || (!competitorsLoading && !competitors.length)} />
+      </div>
       <div key={liveEffects ? selectedId + "-" + period + "-" + (currentSnapshot?.id ?? "empty") + "-live" : "briefing-static"} className="mx-auto max-w-[1500px]">
         <div className="mb-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between briefing-reveal-stage briefing-stage-header">
           <div className="min-w-0">
