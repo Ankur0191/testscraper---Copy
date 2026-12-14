@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { ResearchProvider } from "./Research";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import type { ServerUser } from "@/lib/auth/types";
@@ -21,14 +22,13 @@ interface AppShellProps {
 export default function AppShell({ children, serverUser }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  // Start collapsed on all screen sizes. Users can expand it with the
-  // topbar toggle; do not auto-open it after hydration on desktop.
+  // Keep the mobile drawer closed until the user opens it.
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [mounted, setMounted] = useState(false);
   const { organizationId } = useOrgContext();
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => setMounted(true));
+    const frame = window.requestAnimationFrame(() => { setMounted(true); setIsSidebarCollapsed(!window.matchMedia("(min-width: 1024px)").matches); });
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
@@ -81,6 +81,7 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
   return (
     <FinancialCurrencyProvider>
     <NotificationProvider>
+    <ResearchProvider key={organizationId + ":" + serverUser?.id}>
       <WorkspaceThemeSync />
       <NavigationDiagnostics />
       <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[var(--color-background)]">
@@ -110,6 +111,7 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
         onSelectCompetitor={() => router.push("/competitors")}
         onOpenExplorer={() => router.push("/")}
       />
+    </ResearchProvider>
     </NotificationProvider>
     </FinancialCurrencyProvider>
   );

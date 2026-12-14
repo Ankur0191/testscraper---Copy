@@ -167,6 +167,16 @@ export default function LeapStrategyPanel({
   const [opportunities, setOpportunities] = useState<OpportunityAssessment[]>([]);
   const [developments, setDevelopments] = useState<DevelopmentRow[]>([]);
   const [range, setRange] = useState("90");
+  useEffect(() => {
+    function reveal() {
+      const id = window.location.hash.slice(1);
+      if (["positioning","opportunities","coverage","recommendations"].includes(id))
+        document.getElementById(id)?.scrollIntoView({block:"start"});
+    }
+    reveal();
+    window.addEventListener("hashchange",reveal);
+    return () => window.removeEventListener("hashchange",reveal);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
@@ -418,7 +428,7 @@ export default function LeapStrategyPanel({
       )}
 
       <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-3">
-        <article className={darkCard}>
+        <article id="positioning" style={{scrollMarginTop:24}} className={darkCard}>
           <PanelHeading
             title="Competitor Performance & Coverage"
             subtitle="Observed activity and evidence available in the selected window"
@@ -465,7 +475,7 @@ export default function LeapStrategyPanel({
           <p className="mt-2 text-[8px] leading-4 text-slate-400">Move counts describe ingested developments, not market share or company performance. Confidence is the mean of available research confidence values.</p>
         </article>
 
-        <article className={darkCard}>
+        <article id="opportunities" style={{scrollMarginTop:24}} className={darkCard}>
           <PanelHeading
             title="Opportunity Matrix"
             subtitle="Market attractiveness vs Bureau Veritas' competitive advantage"
@@ -537,7 +547,7 @@ export default function LeapStrategyPanel({
           </p>
         </article>
 
-        <article className={darkCard}>
+        <article id="coverage" style={{scrollMarginTop:24}} className={darkCard}>
           <PanelHeading
             title="LEAP Priorities – Research Coverage"
             subtitle="Share of curated research by strategic theme"
@@ -567,7 +577,7 @@ export default function LeapStrategyPanel({
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-3">
-        <article className={darkCard}>
+        <article id="recommendations" style={{scrollMarginTop:24}} className={darkCard}>
           <PanelHeading
             title="Strategic Recommendation"
             subtitle="Primary-company read-through from the strongest available evidence"

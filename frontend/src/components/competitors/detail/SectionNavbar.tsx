@@ -1,5 +1,7 @@
 "use client";
 
+import {useResearch} from "@/components/layout/Research";
+import {useRouter} from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
@@ -10,6 +12,7 @@ const SECTIONS = [
   { id: "linkedin", label: "LinkedIn" },
   { id: "social", label: "Social" },
   { id: "hiring", label: "Hiring" },
+  { id: "technology", label: "Technology" },
   { id: "expansion", label: "Expansion" },
   { id: "financials", label: "Financials" },
   { id: "reports", label: "Reports" },
@@ -17,9 +20,12 @@ const SECTIONS = [
 
 type Props = {
   activeSection: string;
+  slug:string;
 };
 
-export default function SectionNavbar({ activeSection }: Props) {
+export default function SectionNavbar({ activeSection, slug }: Props) {
+  const router = useRouter();
+  const {companies} = useResearch();
   const handleNav = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -30,6 +36,13 @@ export default function SectionNavbar({ activeSection }: Props) {
       className="sticky top-0 z-30 shrink-0 border-b border-slate-200 bg-white shadow-[0_2px_5px_rgba(15,23,42,0.025)]"
     >
       <div className="scrollbar-hide flex h-12 items-center gap-1 overflow-x-auto px-4 sm:px-6 lg:px-10">
+        {companies.some(c=>c.slug===slug) && (
+          <select aria-label="Switch company, keep current section" value={slug}
+            className="max-w-40 shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs font-semibold text-slate-800"
+            onChange={e=>router.push("/competitors/"+encodeURIComponent(e.target.value)+"?section="+encodeURIComponent(activeSection))}>
+            {companies.map(c=><option key={c.id} value={c.slug}>{c.name}</option>)}
+          </select>
+        )}
         {SECTIONS.map(section => (
           <button
             key={section.id}

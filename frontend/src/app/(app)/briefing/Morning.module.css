@@ -396,3 +396,4 @@
     stroke-dashoffset: 0;
   }
 }
+.dialog.inline:not([open]) {display:block;position:relative;height:auto;min-height:100%;background:transparent;color:var(--text-primary)} .dialog.inline::before,.dialog.inline::after{display:none} .inline article,.inline form{color:#102449;background:white}

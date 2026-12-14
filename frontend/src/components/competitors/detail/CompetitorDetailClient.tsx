@@ -190,7 +190,7 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
 
       {/* Section navigation */}
       <CompetitorDetailSectionBoundary section="Section navigation">
-        <SectionNavbar activeSection={activeSection} />
+        <SectionNavbar slug={competitor.slug} activeSection={activeSection} />
       </CompetitorDetailSectionBoundary>
 
       {/* Content */}
