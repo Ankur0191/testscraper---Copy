@@ -1032,7 +1032,15 @@ def generate_all_briefings(
         by_org: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for result in results:
             by_org[result["organization_id"]].append(result)
-        for organization_results in by_org.values():
+        from .morning import choose_morning
+
+        for org_id, organization_results in by_org.items():
+            primary = next((c["name"] for c in competitors
+                            if c["organization_id"] == org_id and c.get("is_primary")), None)
+            try:
+                choose_morning(client, model, organization_results, primary)
+            except Exception:
+                logger.exception("Morning ranking unavailable, retaining individual AI priorities")
             for days in PERIODS:
                 ranking = sorted(
                     [

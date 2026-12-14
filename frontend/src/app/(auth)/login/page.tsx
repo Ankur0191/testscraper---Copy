@@ -33,7 +33,9 @@ export default function LoginPage() {
 
       // Redirect to the page they came from, or home
       const params = new URLSearchParams(window.location.search);
-      router.push(params.get("redirect") ?? "/");
+      const destination = params.get("redirect") || "/";
+      router.replace(destination === "/" || destination === "/briefing"
+        ? "/briefing?morning=1" : destination);
       router.refresh();
     } catch {
       setError("An unexpected error occurred. Please try again.");
