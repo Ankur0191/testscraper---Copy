@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -10,7 +10,6 @@ import {
   Bookmark,
   ArrowUpRight,
   Plus,
-  Sunrise,
 } from "lucide-react";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
@@ -171,11 +170,12 @@ export default function Morning({
   ready: boolean;
 }) {
   const router = useRouter();
+  const isDailyPicks = usePathname() === "/daily-picks";
   const { organizationId, userId } = useOrgContext();
   const key =
     userId && organizationId ? "morning:" + organizationId + ":" + userId : "";
   const dialog = useRef<HTMLDialogElement>(null);
-  const [view, setView] = useState<View>(standalone?"saved":"closed");
+  const [view, setView] = useState<View>(standalone?"saved":isDailyPicks?"stories":"closed");
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [penReady, setPenReady] = useState(!SUPABASE_CONFIGURED);
@@ -258,7 +258,7 @@ export default function Morning({
     }
   }
   function close() {
-    if (standalone) {router.push("/briefing");return;}
+    if (standalone || isDailyPicks) {router.replace("/briefing");return;}
     setEdit(null);
     setIndex(0);
     setPaused(false);
@@ -555,12 +555,6 @@ export default function Morning({
   if(standalone) return <div className={css.dialog+" "+css.inline}>{content}</div>;
   return (
     <>
-      <button className={css.launch} onClick={() => setView("stories")}>
-        <Sunrise size={15} /> Daily picks
-      </button>
-      <button className={css.launch} onClick={() => setView("saved")}>
-        Watchlist & actions ({Object.keys(list).length})
-      </button>
       <dialog
         ref={dialog}
         className={css.dialog}

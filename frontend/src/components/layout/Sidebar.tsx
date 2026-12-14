@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity, BookOpen, Bookmark, Bell, Pin, Columns2, Sunrise, Layers, Target, ChartColumn, Compass,
+  Activity, FileText, Megaphone, BookOpen, Bookmark, Bell, Pin, Columns2, Sunrise, Layers, Target, ChartColumn, Compass,
   Users,
   Users2,
   DollarSign,
@@ -310,10 +310,10 @@ export default function Sidebar({
   const [home,all,add,team,settings]=WORKSPACE_ITEMS;
   const nav=(item:{name:string;href:string;icon:React.ElementType})=>
     <NavItem key={item.href} item={item} isCollapsed={isCollapsed} onNavigate={handleNavigate}/>;
-  const label=(text:string)=> isCollapsed ? <hr className="my-3 border-[var(--sidebar-border)]"/>:
+  const label=(text:string)=> isCollapsed ? <hr className="my-2 border-[var(--sidebar-border)]"/>:
     <h2 className="px-3 mt-3 mb-1 text-[10px] font-bold uppercase tracking-[.15em] text-[var(--sidebar-subtle)]">{text}</h2>;
   const group=(name:string,Icon:React.ElementType,active:boolean,contents:React.ReactNode)=>
-    isCollapsed ? <button title={name} aria-label={name} onClick={()=>{setIsCollapsed(false);setExpanded({pathname,name})}} className={cn("w-full rounded-xl flex justify-center py-3 hover:bg-[var(--sidebar-hover-bg)]",active&&"bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-fg)]")}><Icon size={18}/></button>:
+    isCollapsed ? <button title={name} aria-label={name} onClick={()=>{setIsCollapsed(false);setExpanded({pathname,name})}} className={cn("w-full h-9 rounded-xl flex items-center justify-center hover:bg-[var(--sidebar-hover-bg)]",active&&"bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-fg)]")}><Icon size={18}/></button>:
     <details name="sidebar-section" className="open:[&>summary>svg:last-child]:rotate-90" key={pathname+name} open={isEditing ? name==="Intelligence" : expanded?.pathname===pathname ? expanded.name===name : active}>
       <summary onClick={e=>{e.preventDefault();setExpanded({pathname,name:e.currentTarget.parentElement?.hasAttribute("open")?"":name})}} className="flex h-9 items-center gap-3 px-3 rounded-xl cursor-pointer list-none text-sm font-semibold hover:bg-[var(--sidebar-hover-bg)]"><Icon size={18}/>{name}<ChevronRight className="ml-auto" size={15}/></summary>
       <div className="ml-3 pl-1 border-l border-[var(--sidebar-border)] [&_a]:h-8 [&_a]:gap-2 [&_a_svg]:size-4">{contents}</div>
@@ -392,7 +392,8 @@ export default function Sidebar({
 
       <nav aria-label="Workspace navigation" className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] pb-2",isCollapsed?"px-2":"px-3")}>
         {label("Today")}
-        {nav({name:"Executive briefing",href:"/briefing",icon:Sunrise})}
+        {nav({name:"Executive briefing",href:"/briefing",icon:BookOpen})}
+        {nav({name:"Daily picks",href:"/daily-picks",icon:Sunrise})}
         {nav(home)}
         {nav({name:"Market updates",href:"/news",icon:Newspaper})}
         {label("Research")}
@@ -403,6 +404,7 @@ export default function Sidebar({
           {tracked.map(c=>nav({name:c.name,href:"/competitors/"+c.slug,icon:Briefcase}))}
           {nav(add)}
         </>)}
+        {nav({name:"Marketing",href:"/marketing",icon:Megaphone})}
         {group("Intelligence",Layers,inResearch,<>
             {orderedItems.map((item) => (
               <div key={item.id} className="relative group">
@@ -455,8 +457,9 @@ export default function Sidebar({
           {nav({name:"Recommendations",icon:Activity,href:"/canvas#recommendations"})}
           {nav({name:"Research coverage",icon:BookOpen,href:"/canvas#coverage"})}
         </>)}
-        {group("Workspace",Settings,["/team","/settings","/saved"].includes(pathname),<>
+        {nav({name:"Reports",icon:FileText,href:"/reports"})}
         {nav({name:"Watchlist & actions",icon:Bookmark,href:"/saved"})}
+        {group("Workspace",Settings,["/team","/settings"].includes(pathname),<>
         <button title="Alerts" aria-label="Alerts" onClick={()=>{handleNavigate();setIsOpen(true)}} className={cn("flex items-center gap-3 h-9 w-full rounded-xl text-sm font-semibold text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover-bg)]",isCollapsed?"justify-center":"px-3")}><Bell size={18}/>{!isCollapsed&&<>Alerts{unreadCount>0&&<span className="ml-auto text-xs">{unreadCount>99?"99+":unreadCount}</span>}</>}</button>
         {nav(team)}
         {nav(settings)}</>)}
