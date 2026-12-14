@@ -10,12 +10,15 @@ import { useOrgContext } from "@/lib/context/OrgContext";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import type { CompetitorRow } from "@/lib/supabase/types";
 import Link from "next/link";
-import { Pin, ArrowUpRight, PinOff } from "lucide-react";
+import CompanyLogo from "@/components/ui/CompanyLogo";
+import { Pin, X, PinOff } from "lucide-react";
 
 type Company = Pick<
   CompetitorRow,
   | "id"
   | "slug"
+  | "domain"
+  | "logo_url"
   | "name"
   | "employees"
   | "growth"
@@ -44,7 +47,7 @@ function useResearchData() {
           client
             .from("competitors")
             .select(
-              "id,slug,name,employees,growth,revenue,key_markets,core_business,is_primary,updated_at",
+              "id,slug,name,domain,logo_url,employees,growth,revenue,key_markets,core_business,is_primary,updated_at",
             )
             .eq("organization_id", organizationId)
             .eq("is_tracked", true)
@@ -133,32 +136,38 @@ export default function Research({ compare = false }: { compare?: boolean }) {
   const [query, setQuery] = useState("");
   const ids =
     selected ??
-    [...new Set([...pins, ...companies.map((c) => c.id)])]
+    [
+      ...new Set([
+        ...pins,
+        ...companies.filter((c) => c.is_primary).map((c) => c.id),
+        ...companies.map((c) => c.id),
+      ]),
+    ]
       .filter((id) => companies.some((c) => c.id === id))
       .slice(0, 2);
-  const columns = companies.filter((c) => ids.includes(c.id));
+  const columns = ids.flatMap((id) => companies.filter((c) => c.id === id));
   const visible = companies
     .filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
   return (
-    <section className="mx-auto max-w-6xl p-5 md:p-10 text-[var(--text-primary)]">
+    <section className="mx-auto max-w-6xl p-5 md:p-7 text-[var(--text-primary)]">
       <div className="flex flex-wrap justify-between items-center gap-4">
         <div>
           <Link href="/competitors" className="text-sm text-[var(--accent)]">
             Competitors
           </Link>
-          <h1 className="text-3xl font-bold tracking-tight mt-2">
+          <h1 className="text-2xl font-semibold tracking-tight mt-1">
             {compare ? "Compare companies" : "Pinned companies"}
           </h1>
         </div>
         <Link
-          className="rounded-xl bg-[var(--accent)] px-4 py-2 text-white text-sm"
+          className="rounded-lg bg-[var(--surface)] border border-[var(--border)] px-4 py-2 text-[var(--accent)] text-sm font-medium"
           href={compare ? "/pinned" : "/compare"}
         >
           {compare ? "Manage pins" : "Compare companies"} →
         </Link>
       </div>
-      <p className="mt-3 mb-6 text-sm text-[var(--text-secondary)]">
+      <p className="mt-2 mb-5 text-sm text-[var(--text-secondary)]">
         {compare
           ? "Select two to four companies. Revenue is shown as reported, without currency conversion."
           : "Pin companies for direct access from the sidebar. Your pins are private."}
@@ -172,44 +181,63 @@ export default function Research({ compare = false }: { compare?: boolean }) {
             </Link>
           ) : compare ? (
             <>
-              <div className="flex flex-wrap gap-2 mb-6">
-                {companies.map((c) => {
-                  const active = ids.includes(c.id);
-                  return (
-                    <button
-                      key={c.id}
-                      aria-pressed={active}
-                      disabled={!active && ids.length >= 4}
-                      onClick={() =>
-                        setSelected(
-                          active
-                            ? ids.filter((id) => id !== c.id)
-                            : [...ids, c.id],
-                        )
-                      }
-                      className="rounded-full border border-[var(--sidebar-border)] text-sm px-4 py-2 aria-pressed:bg-[var(--sidebar-active-bg)] aria-pressed:text-[var(--sidebar-active-fg)] disabled:opacity-40"
-                    >
-                      {active ? "✓ " : "+ "}
-                      {c.name}
-                    </button>
-                  );
-                })}
+              <div className="flex flex-wrap gap-2 items-center mb-4">
+                {columns.map((c) => (
+                  <button
+                    key={c.id}
+                    aria-label={"Remove " + c.name}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[var(--surface)] border border-[var(--border)] py-2 px-3 text-sm font-medium"
+                    onClick={() => setSelected(ids.filter((id) => id !== c.id))}
+                  >
+                    {c.name}
+                    <X size={14} />
+                  </button>
+                ))}
+                {ids.length < Math.min(companies.length, 4) && (
+                  <select
+                    value=""
+                    aria-label="Add a company"
+                    className="text-sm rounded-lg p-2 text-[var(--accent)] bg-[var(--surface)] border border-[var(--border)]"
+                    onChange={(e) => setSelected([...ids, e.target.value])}
+                  >
+                    <option disabled value="">
+                      + Add company
+                    </option>
+                    {companies
+                      .filter((c) => !ids.includes(c.id))
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                )}
+                <small className="ml-auto text-[var(--text-secondary)]">
+                  {columns.length} of 4 selected
+                </small>
               </div>
               {columns.length < 2 ? (
                 "Select at least two companies."
               ) : (
-                <div className="overflow-auto rounded-2xl border border-[var(--sidebar-border)] bg-[var(--sidebar)]">
+                <div className="overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
                   <table className="w-full text-left text-sm">
-                    <thead>
+                    <thead className="bg-[var(--surface-muted)]">
                       <tr>
                         <th className="p-5">Company</th>
                         {columns.map((c) => (
                           <th className="min-w-48 p-5" key={c.id}>
                             <Link
-                              className="text-[var(--accent)]"
+                              className="flex items-center gap-2 text-[var(--text-primary)] hover:underline"
                               href={"/competitors/" + c.slug}
                             >
-                              {c.name} ↗
+                              <CompanyLogo
+                                name={c.name}
+                                companyId={c.id}
+                                domain={c.domain}
+                                logoUrl={c.logo_url}
+                                size={28}
+                              />
+                              {c.name}
                             </Link>
                           </th>
                         ))}
@@ -219,13 +247,16 @@ export default function Research({ compare = false }: { compare?: boolean }) {
                       {metrics.map(([label, get]) => (
                         <tr
                           key={label}
-                          className="border-t border-[var(--sidebar-border)] align-top"
+                          className="border-t border-[var(--border)] align-top"
                         >
-                          <th scope="row" className="p-5 min-w-40">
+                          <th
+                            scope="row"
+                            className="px-5 py-4 min-w-40 font-medium text-[var(--text-secondary)]"
+                          >
                             {label}
                           </th>
                           {columns.map((c) => (
-                            <td className="p-5" key={c.id}>
+                            <td className="px-5 py-4 tabular-nums" key={c.id}>
                               {get(c) || "—"}
                             </td>
                           ))}
@@ -239,41 +270,59 @@ export default function Research({ compare = false }: { compare?: boolean }) {
           ) : (
             <>
               {pinError && <p role="alert">{pinError}</p>}
-              <input
-                type="search"
-                aria-label="Search companies"
-                placeholder="Search companies"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="p-3 my-4 border border-[var(--sidebar-border)] bg-[var(--sidebar)] rounded-xl w-full"
-              />
-              {!visible.length && "No matching companies."}
-              {visible.map((c) => {
-                const pinned = pins.includes(c.id);
-                return (
-                  <div
-                    key={c.id}
-                    className="flex items-center justify-between gap-2 border-b border-[var(--sidebar-border)] py-4"
-                  >
-                    <Link
-                      className="font-semibold hover:underline"
-                      href={"/competitors/" + c.slug}
+              <div className="rounded-2xl overflow-hidden bg-[var(--surface)] border border-[var(--border)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                  <span className="text-sm font-semibold">
+                    {pins.length} pinned · {companies.length} tracked
+                  </span>
+                  <input
+                    type="search"
+                    aria-label="Search companies"
+                    placeholder="Search companies"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    className="px-3 py-2 border border-[var(--border)] bg-[var(--background)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] rounded-lg w-full sm:w-72 text-sm"
+                  />
+                </div>
+                {!visible.length && "No matching companies."}
+                {visible.map((c) => {
+                  const pinned = pins.includes(c.id);
+                  return (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between gap-2 border-t border-[var(--border)] px-5 py-3 text-sm hover:bg-[var(--surface-muted)]"
                     >
-                      {c.name} <ArrowUpRight className="inline" size={15} />
-                      {c.is_primary && <small> Your company</small>}
-                    </Link>
-                    <button
-                      aria-pressed={pinned}
-                      disabled={busy}
-                      onClick={() => toggle(c.id)}
-                      className="flex gap-2 items-center rounded-xl px-4 py-2 text-sm aria-pressed:bg-[var(--sidebar-active-bg)] text-[var(--accent)]"
-                    >
-                      {pinned ? <PinOff size={16} /> : <Pin size={16} />}
-                      {pinned ? "Unpin" : "Pin"}
-                    </button>
-                  </div>
-                );
-              })}
+                      <Link
+                        className="flex items-center gap-3 font-medium hover:underline"
+                        href={"/competitors/" + c.slug}
+                      >
+                        <CompanyLogo
+                          name={c.name}
+                          companyId={c.id}
+                          domain={c.domain}
+                          logoUrl={c.logo_url}
+                          size={32}
+                        />
+                        {c.name}
+                        {c.is_primary && (
+                          <small className="hidden sm:inline text-[var(--text-secondary)]">
+                            Your company
+                          </small>
+                        )}
+                      </Link>
+                      <button
+                        aria-pressed={pinned}
+                        disabled={busy}
+                        onClick={() => toggle(c.id)}
+                        className="flex gap-2 items-center rounded-xl px-4 py-2 text-sm aria-pressed:bg-[var(--surface-muted)] text-[var(--accent)]"
+                      >
+                        {pinned ? <PinOff size={16} /> : <Pin size={16} />}
+                        {pinned ? "Unpin" : "Pin"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </>
           ))}
     </section>

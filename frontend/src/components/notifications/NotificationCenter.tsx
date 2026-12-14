@@ -8,7 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
+
   type ReactNode,
 } from "react";
 import {
@@ -799,23 +799,6 @@ export function NotificationBell() {
   );
 }
 
-type BubblePosition = { x: number; y: number };
-
-type DragState = {
-  pointerId: number;
-  startX: number;
-  startY: number;
-  startLeft: number;
-  startTop: number;
-};
-
-function clampPosition(position: BubblePosition, viewport: { width: number; height: number }): BubblePosition {
-  return {
-    x: Math.max(8, Math.min(viewport.width - 64, position.x)),
-    y: Math.max(8, Math.min(viewport.height - 64, position.y)),
-  };
-}
-
 function getVisibleScreenContext() {
   const main = document.querySelector("main") || document.body;
   const headings = Array.from(main.querySelectorAll("h1, h2, h3"))
@@ -851,6 +834,15 @@ function openScreenAnalysis() {
   }));
 }
 
+export function IntelligenceTools() {
+  return <div className="flex items-center gap-1">
+    <button type="button" title="Explain this screen" aria-label="Explain this screen" onClick={openScreenAnalysis}
+      className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white"><ScanSearch size={17}/></button>
+    <button type="button" title="Ask RivalMap" aria-label="Ask RivalMap" onClick={() => openGlobalCopilot("chat")}
+      className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 p-2 text-xs font-semibold text-white hover:bg-white/10"><BrainCircuit size={16}/><span className="hidden sm:inline">Ask RivalMap</span></button>
+  </div>;
+}
+
 function FloatingNotificationBubble() {
   const {
     notifications,
@@ -878,8 +870,6 @@ function FloatingNotificationBubble() {
     dismissIncoming,
   } = useNotificationContext();
 
-  const [position, setPosition] = useState<BubblePosition | null>(null);
-  const [viewport, setViewport] = useState({ width: 1280, height: 800 });
   const [feedFilter, setFeedFilter] = useState<TrayFilter>("all");
   const [reminderTargetId, setReminderTargetId] = useState<string | null>(null);
   const [reminderDateTime, setReminderDateTime] = useState("");
@@ -895,9 +885,6 @@ function FloatingNotificationBubble() {
     const timer = window.setInterval(updateReminderClock, 15_000);
     return () => window.clearInterval(timer);
   }, [reminderTargetId]);
-  const dragState = useRef<DragState | null>(null);
-  const didDrag = useRef(false);
-
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -907,75 +894,13 @@ function FloatingNotificationBubble() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, setIsOpen]);
 
-  useEffect(() => {
-    const updateViewport = () => {
-      const nextViewport = { width: window.innerWidth, height: window.innerHeight };
-      setViewport(nextViewport);
-      setPosition((current) => current ? clampPosition(current, nextViewport) : null);
-    };
-    window.addEventListener("resize", updateViewport);
-    return () => window.removeEventListener("resize", updateViewport);
-  }, []);
-
-  const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    setViewport({ width: window.innerWidth, height: window.innerHeight });
-    dragState.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      startLeft: position?.x ?? rect.left,
-      startTop: position?.y ?? rect.top,
-    };
-    didDrag.current = false;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
-  const onPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    const drag = dragState.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const deltaX = event.clientX - drag.startX;
-    const deltaY = event.clientY - drag.startY;
-    if (Math.abs(deltaX) + Math.abs(deltaY) > 5) didDrag.current = true;
-    if (didDrag.current) {
-      const currentViewport = { width: window.innerWidth, height: window.innerHeight };
-      setPosition(clampPosition({
-        x: drag.startLeft + deltaX,
-        y: drag.startTop + deltaY,
-      }, currentViewport));
-      setViewport(currentViewport);
-    }
-  };
-
-  const onPointerUp = () => {
-    dragState.current = null;
-  };
-
-  const toggleTray = () => {
-    if (didDrag.current) {
-      didDrag.current = false;
-      return;
-    }
-    const next = !isOpen;
-    setIsOpen(next);
-    if (next) dismissIncoming();
-  };
-
   const latestIncomingCompany = latestIncoming ? competitorsById[latestIncoming.competitor_id] : undefined;
-  const toastLeft = position ? Math.max(12, Math.min(position.x - 266, viewport.width - 310)) : null;
-  const toastTop = position
-    ? position.y < viewport.height / 2
-      ? Math.min(viewport.height - 98, position.y + 68)
-      : Math.max(12, position.y - 88)
-    : null;
-
   return (
     <>
       {!isOpen && latestIncoming && (
         <div
           className="fixed z-[79] w-[min(286px,calc(100vw-24px))] rounded-2xl border border-blue-100 bg-white p-3 shadow-[0_18px_55px_rgba(31,41,55,0.2)]"
-          style={position ? { left: toastLeft ?? undefined, top: toastTop ?? undefined } : { right: 82, bottom: 22 }}
+          style={{right: 16, bottom: 16}}
           role="status"
         >
           <div className="flex items-start gap-2.5">
@@ -1356,49 +1281,6 @@ function FloatingNotificationBubble() {
         </>
       )}
 
-      <button
-        type="button"
-        onClick={() => openScreenAnalysis()}
-        aria-label="Explain what's on my screen"
-        title="Explain this screen"
-        className="fixed z-[83] flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--accent)] shadow-[0_10px_28px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:border-[var(--accent)] hover:bg-[var(--surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-        style={position ? { left: position.x + 6, top: Math.max(8, position.y - 104) } : { right: 26, bottom: 138 }}
-      >
-        <ScanSearch className="h-[19px] w-[19px]" />
-      </button>
-      <button
-        type="button"
-        onClick={() => openGlobalCopilot("chat")}
-        aria-label="Open RivalMap AI workshop"
-        title="Open RivalMap AI"
-        className="fixed z-[82] flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-700 text-white shadow-[0_10px_28px_rgba(79,70,229,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(79,70,229,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-        style={position ? { left: position.x + 6, top: Math.max(8, position.y - 52) } : { right: 26, bottom: 86 }}
-      >
-        <BrainCircuit className="h-[19px] w-[19px]" />
-      </button>
-      <button
-        type="button"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onClick={toggleTray}
-        aria-label="Drag or open floating intelligence notifications"
-        aria-expanded={isOpen}
-        title="Drag anywhere · Click to open alerts"
-        className="fixed z-[81] flex h-14 w-14 select-none items-center justify-center rounded-[20px] border border-white/20 bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 text-white shadow-[0_12px_35px_rgba(109,40,217,0.42)] transition-[box-shadow,transform] hover:shadow-[0_16px_42px_rgba(109,40,217,0.5)] active:scale-95"
-        style={position ? { left: position.x, top: position.y, touchAction: "none", cursor: "grab" } : { right: 22, bottom: 22, touchAction: "none", cursor: "grab" }}
-      >
-        <Bell className="h-5 w-5" />
-        {globalUnreadCount > 0 && (
-          <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[9px] font-black text-white">
-            {globalUnreadCount > 99 ? "99+" : globalUnreadCount}
-          </span>
-        )}
-        {connectionState === "live" && (
-          <span className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full border border-blue-700 bg-emerald-300" />
-        )}
-      </button>
     </>
   );
 }

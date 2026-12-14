@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { HelpCircle, Menu, Building2, LogOut, ArrowUpRight } from "lucide-react";
+import { HelpCircle, Menu, LogOut, ArrowUpRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ServerUser } from "@/lib/auth/types";
 import { getInitials } from "@/lib/auth/types";
-import { NotificationBell } from "@/components/notifications/NotificationCenter";
+import { NotificationBell, IntelligenceTools } from "@/components/notifications/NotificationCenter";
 import WorkspaceThemeSwitcher from "./WorkspaceThemeSwitcher";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import { useOrgContext } from "@/lib/context/OrgContext";
@@ -91,8 +91,8 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
   }
 
   return (
-    <header className="rivalmap-chrome relative z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#263B54] bg-[#0F1D32] px-4 text-slate-100 shadow-sm lg:px-7">
-      <div className="flex min-w-0 items-center gap-4">
+    <header className="rivalmap-chrome relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-[#263B54] bg-[#0F1D32] px-4 text-slate-100 shadow-sm lg:px-7">
+      <div className="flex min-w-0 items-center gap-2">
         <button
           onClick={toggleSidebar}
           className="-ml-2 rounded-lg p-2 text-slate-300 transition-colors hover:bg-[#1A2E48] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
@@ -100,45 +100,13 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div className="rivalmap-chrome flex min-w-0 items-center gap-2 sm:gap-2.5">
-          <span className="whitespace-nowrap text-[16px] font-extrabold tracking-[-0.025em] text-white sm:text-[17px]">RivalMap</span>
-          {primaryCompany && (
-            <>
-              <CompanyLogo
-                name={primaryCompany.name}
-                companyId={primaryCompany.id}
-                domain={primaryCompany.domain}
-                logoUrl={primaryCompany.logo_url}
-                size={36}
-                className="ml-0.5 border border-white/20"
-              />
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="ml-3 flex shrink-0 items-center gap-1.5 sm:gap-3">
-        <button
-          type="button"
-          title="Open workspace team and membership"
-          onClick={() => router.push("/team")}
-          className="hidden items-center gap-2.5 rounded-lg border border-[#334962] bg-[#14263D] px-3 py-1.5 text-left transition hover:border-[#536A84] hover:bg-[#1A2E48] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 lg:flex"
-        >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/10 text-blue-100">
-            <Building2 className="h-4 w-4" />
-          </span>
-          <span className="flex flex-col pr-1">
-            <span className="mb-1 text-[13px] font-extrabold leading-none text-white">
-              {serverUser?.member?.organizationId ? "My Organization" : "RivalMap"}
-            </span>
-            <span className="text-[10px] font-bold uppercase leading-none tracking-wide text-slate-300">
-              Workspace · Manage team
-            </span>
-          </span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-slate-500" />
+        <button className="flex items-center gap-2 min-w-0 text-sm font-semibold" title="Manage workspace team" onClick={()=>router.push("/team")}>
+          {primaryCompany && <CompanyLogo name={primaryCompany.name} companyId={primaryCompany.id} domain={primaryCompany.domain} logoUrl={primaryCompany.logo_url} size={28}/>}
+          <span className="hidden truncate md:inline">{primaryCompany?.name || "Workspace"}</span>
         </button>
-
-        <div className="mx-1 hidden h-6 w-px bg-[#334962] sm:block" />
+      </div>
+      <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+        <IntelligenceTools/>
         <WorkspaceThemeSwitcher />
         <NotificationBell />
 
@@ -195,6 +163,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
           ].join(" ")}>
             <div className="border-b border-slate-100 px-3 py-2">
               <p className="truncate text-xs font-bold text-slate-900">{displayName}</p>
+              {serverUser?.email && serverUser.email !== displayName && <p className="truncate text-xs text-slate-500">{serverUser.email}</p>}
               <p className="truncate text-[11px] capitalize text-slate-400">{serverUser?.member?.role ?? "no workspace"}</p>
             </div>
             <button

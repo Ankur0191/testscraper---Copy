@@ -25,7 +25,7 @@ export default async function Library() {
     () => null,
   );
   return (
-    <section className="mx-auto max-w-6xl p-5 md:p-10 text-[var(--text-primary)]">
+    <section className="mx-auto max-w-6xl p-5 md:p-7 text-[var(--text-primary)]">
       <h1 className="text-3xl font-bold tracking-tight">
         Intelligence library
       </h1>
@@ -43,7 +43,7 @@ export default async function Library() {
                 key={p.slug}
                 prefetch={false}
                 href={getPillarHref(p.slug)}
-                className="rounded-2xl border border-[var(--sidebar-border)] bg-[var(--sidebar)] p-5 transition hover:border-[var(--accent)]"
+                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition hover:border-[var(--accent)]"
               >
                 <ArrowUpRight
                   className="float-right text-[var(--accent)]"
@@ -54,7 +54,7 @@ export default async function Library() {
                   {p.description}
                 </p>
                 {data && (
-                  <small className="text-[var(--accent)]">
+                  <small className="flex items-center gap-2 text-[var(--text-primary)] hover:underline">
                     {data.pillarCounts[p.slug].toLocaleString()} records
                   </small>
                 )}

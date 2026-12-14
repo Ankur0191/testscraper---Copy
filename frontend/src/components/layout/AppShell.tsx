@@ -88,13 +88,12 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
         <Sidebar
           isCollapsed={isSidebarCollapsed}
           setIsCollapsed={setIsSidebarCollapsed}
-          serverUser={serverUser}
           mounted={mounted}
         />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)} serverUser={serverUser} />
-          {pathname !== "/briefing" && !pathname.startsWith("/briefing/") && <GlobalFinancialCurrencyBar />}
+          {(pathname === "/" || pathname.startsWith("/financials") || pathname.startsWith("/competitors/") || pathname === "/canvas" || pathname.startsWith("/pillars/")) && <GlobalFinancialCurrencyBar />}
           <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[var(--background)]">
             {children}
           </main>
