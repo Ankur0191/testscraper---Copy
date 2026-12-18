@@ -937,7 +937,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                         "financial_readthrough": {
                             "type": "array", "maxItems": 5,
                             "items": {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
                                     "headline": {"type": "string"},
@@ -949,7 +949,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                         "hiring_validation": {
                             "type": "array", "maxItems": 5,
                             "items": {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
                                     "headline": {"type": "string"},
@@ -961,7 +961,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                         "governance_readthrough": {
                             "type": "array", "maxItems": 5,
                             "items": {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
                                     "headline": {"type": "string"},
@@ -973,7 +973,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                         "notification_readthrough": {
                             "type": "array", "maxItems": 5,
                             "items": {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
                                     "headline": {"type": "string"},
@@ -985,7 +985,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                         "leap_impact": {
                             "type": "array", "maxItems": 5,
                             "items": {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
                                     "headline": {"type": "string"},
@@ -997,7 +997,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                         "recommended_actions": {
                             "type": "array", "maxItems": 5,
                             "items": {
-                                "type": "object", "additionalProperties": false,
+                                "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
                                     "headline": {"type": "string"},
