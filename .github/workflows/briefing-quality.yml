@@ -1,6 +1,12 @@
 name: Briefing contract checks
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/briefings/**"
+      - "backend/tests/test_briefing_contract.py"
+      - ".github/workflows/briefing-quality.yml"
   pull_request:
     branches: [main]
     paths:
