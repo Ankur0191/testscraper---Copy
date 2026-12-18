@@ -63,13 +63,18 @@ def test_briefing_output_schema_is_python_evaluable_and_json_compatible():
         "leap_impact",
         "recommended_actions",
     }
+    assert schema["required"] == ["periods"]
     for period_schema in periods.values():
         period = period_schema["properties"]
         assert required_sections.issubset(period)
         for section in required_sections:
-            insight_schema = period[section]["items"]
+            section_schema = period[section]
+            assert section_schema["maxItems"] == 2
+            insight_schema = section_schema["items"]
             assert insight_schema["type"] == "object"
             assert insight_schema["additionalProperties"] is False
+            assert insight_schema["properties"]["headline"]["maxLength"] == 180
+            assert insight_schema["properties"]["description"]["maxLength"] == 320
 
 
 def test_briefing_prompt_keeps_cross_pillar_and_leap_instructions():
