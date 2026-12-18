@@ -31,7 +31,7 @@ MAX_PAGE_SIZE = 500
 MAX_SOURCE_ROWS_PER_COMPETITOR = 340
 BRIEFING_PROMPT_VERSION = "2026-12-18-strategic-cross-pillar-v1"
 MAX_JOB_ROWS_PER_ORGANIZATION = 20000
-OPENAI_OUTPUT_TOKENS = 9000
+OPENAI_OUTPUT_TOKENS = 14000
 
 SYSTEM_INSTRUCTIONS = """You are RivalMap's senior competitive-intelligence strategist advising the CEO and executive leadership team.
 
@@ -890,17 +890,17 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                     "additionalProperties": False,
                     "required": ["executive_headline", "executive_summary", "cards", "opportunities", "risks", "financial_readthrough", "hiring_validation", "governance_readthrough", "notification_readthrough", "leap_impact", "recommended_actions", "latest_developments", "what_to_watch"],
                     "properties": {
-                        "executive_headline": {"type": "string"},
-                        "executive_summary": {"type": "string"},
+                        "executive_headline": {"type": "string", "maxLength": 180},
+                        "executive_summary": {"type": "string", "maxLength": 520},
                         "cards": {
                             "type": "array", "maxItems": 3,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "why_it_matters", "classification", "priority", "geography", "business_line", "source_ids", "cross_check_ids", "hiring_group_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
-                                    "why_it_matters": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
+                                    "why_it_matters": {"type": "string", "maxLength": 380},
                                     "classification": {"type": "string", "enum": ["signal", "opportunity", "risk"]},
                                     "priority": {"type": "string", "enum": ["high", "medium", "low"]},
                                     "geography": {"type": ["string", "null"]},
@@ -912,97 +912,97 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                             },
                         },
                         "opportunities": {
-                            "type": "array", "maxItems": 5,
+                            "type": "array", "maxItems": 2,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
                                     "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
                                 },
                             },
                         },
                         "risks": {
-                            "type": "array", "maxItems": 5,
+                            "type": "array", "maxItems": 2,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
                                     "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
                                 },
                             },
                         },
                         "financial_readthrough": {
-                            "type": "array", "maxItems": 5,
+                            "type": "array", "maxItems": 2,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
                                     "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
                                 },
                             },
                         },
                         "hiring_validation": {
-                            "type": "array", "maxItems": 5,
+                            "type": "array", "maxItems": 2,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
                                     "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
                                 },
                             },
                         },
                         "governance_readthrough": {
-                            "type": "array", "maxItems": 5,
+                            "type": "array", "maxItems": 2,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
                                     "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
                                 },
                             },
                         },
                         "notification_readthrough": {
-                            "type": "array", "maxItems": 5,
+                            "type": "array", "maxItems": 2,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
                                     "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
                                 },
                             },
                         },
                         "leap_impact": {
-                            "type": "array", "maxItems": 5,
+                            "type": "array", "maxItems": 2,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
                                     "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
                                 },
                             },
                         },
                         "recommended_actions": {
-                            "type": "array", "maxItems": 5,
+                            "type": "array", "maxItems": 2,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
                                     "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
                                 },
                             },
@@ -1014,19 +1014,19 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                                 "required": ["source_id", "headline", "description"],
                                 "properties": {
                                     "source_id": {"type": "string"},
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 300},
                                 },
                             },
                         },
                         "what_to_watch": {
-                            "type": "array", "maxItems": 4,
+                            "type": "array", "maxItems": 3,
                             "items": {
                                 "type": "object", "additionalProperties": False,
                                 "required": ["headline", "description", "source_ids"],
                                 "properties": {
-                                    "headline": {"type": "string"},
-                                    "description": {"type": "string"},
+                                    "headline": {"type": "string", "maxLength": 180},
+                                    "description": {"type": "string", "maxLength": 320},
                                     "source_ids": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
                                 },
                             },
@@ -1255,10 +1255,37 @@ def _analyse_competitor(
         },
         max_output_tokens=OPENAI_OUTPUT_TOKENS,
     )
+    response_status = getattr(response, "status", None)
+    incomplete_details = getattr(response, "incomplete_details", None)
+    incomplete_reason = (
+        getattr(incomplete_details, "reason", None)
+        if incomplete_details is not None else None
+    )
+    usage = getattr(response, "usage", None)
+    output_tokens = getattr(usage, "output_tokens", None) if usage is not None else None
+    if response_status and response_status != "completed":
+        raise RuntimeError(
+            "OpenAI briefing response was incomplete: "
+            f"status={response_status}, reason={incomplete_reason or 'unknown'}, "
+            f"output_tokens={output_tokens or 'unknown'}, "
+            f"limit={OPENAI_OUTPUT_TOKENS}."
+        )
     output_text = (getattr(response, "output_text", None) or "").strip()
     if not output_text:
-        raise RuntimeError("OpenAI returned an empty briefing response.")
-    parsed = json.loads(output_text)
+        raise RuntimeError(
+            "OpenAI returned an empty briefing response "
+            f"(status={response_status or 'unknown'}, reason={incomplete_reason or 'unknown'})."
+        )
+    try:
+        parsed = json.loads(output_text)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            "OpenAI returned malformed or truncated briefing JSON: "
+            f"status={response_status or 'unknown'}, "
+            f"reason={incomplete_reason or 'unknown'}, "
+            f"output_tokens={output_tokens or 'unknown'}, "
+            f"output_chars={len(output_text)}."
+        ) from exc
     if not isinstance(parsed, dict) or not isinstance(parsed.get("periods"), dict):
         raise RuntimeError("OpenAI briefing response did not match the expected schema.")
     return parsed["periods"]
