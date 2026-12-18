@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SERVICE = ROOT / "backend" / "briefings" / "service.py"
+
+
+def _module_assignments():
+    source = SERVICE.read_text(encoding="utf-8")
+    module = ast.parse(source, filename=str(SERVICE))
+    values = {}
+    for node in module.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id in {
+                    "OUTPUT_SCHEMA", "SYSTEM_INSTRUCTIONS"
+                }:
+                    values[target.id] = ast.literal_eval(node.value)
+    return values
+
+
+def test_briefing_output_schema_is_python_evaluable_and_json_compatible():
+    assignments = _module_assignments()
+    schema = assignments["OUTPUT_SCHEMA"]
+
+    assert schema["type"] == "object"
+    periods = schema["properties"]["periods"]["properties"]
+    assert set(periods) == {"7", "10", "30", "90"}
+
+    required_sections = {
+        "financial_readthrough",
+        "hiring_validation",
+        "governance_readthrough",
+        "notification_readthrough",
+        "leap_impact",
+        "recommended_actions",
+    }
+    for period_schema in periods.values():
+        period = period_schema["properties"]
+        assert required_sections.issubset(period)
+        for section in required_sections:
+            insight_schema = period[section]["items"]
+            assert insight_schema["type"] == "object"
+            assert insight_schema["additionalProperties"] is False
+
+
+def test_briefing_prompt_keeps_cross_pillar_and_leap_instructions():
+    prompt = _module_assignments()["SYSTEM_INSTRUCTIONS"]
+    for phrase in (
+        "FINANCIAL INTELLIGENCE",
+        "HIRING AND EXECUTION VALIDATION",
+        "GOVERNANCE, OWNERSHIP AND DECISION-MAKERS",
+        "INTELLIGENCE NOTIFICATION CENTRE",
+        "LEAP STRATEGY READ-THROUGH",
+        "EXECUTIVE RESPONSE AND ACTIONS",
+    ):
+        assert phrase in prompt
