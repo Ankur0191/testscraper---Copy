@@ -1039,7 +1039,11 @@ OUTPUT_SCHEMA: dict[str, Any] = {
     "required": ["periods"],
 }
 
-def _filter_period_items(items: Any, valid_ids: set[str]) -> list[dict[str, Any]]:
+def _filter_period_items(
+    items: Any,
+    valid_ids: set[str],
+    evidence_by_id: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     if not isinstance(items, list):
         return []
     result = []
@@ -1053,6 +1057,18 @@ def _filter_period_items(items: Any, valid_ids: set[str]) -> list[dict[str, Any]
             "headline": _as_text(item.get("headline"), 220),
             "description": _as_text(item.get("description"), 420),
             "source_ids": refs,
+            "sources": [
+                {
+                    "id": evidence_by_id[source_id]["id"],
+                    "title": evidence_by_id[source_id]["title"],
+                    "source_name": evidence_by_id[source_id]["source_name"],
+                    "url": evidence_by_id[source_id]["url"],
+                    "published_at": evidence_by_id[source_id]["published_at"],
+                    "source_table": evidence_by_id[source_id]["source_table"],
+                }
+                for source_id in refs
+                if evidence_by_id and source_id in evidence_by_id
+            ],
         })
     return result[:5]
 
@@ -1125,8 +1141,8 @@ def _prepare_period(
             "verification_status": verification,
             "image_url": image_url,
         })
-    opportunities = _filter_period_items(raw.get("opportunities"), period_valid_ids)
-    risks = _filter_period_items(raw.get("risks"), period_valid_ids)
+    opportunities = _filter_period_items(raw.get("opportunities"), period_valid_ids, evidence_by_id)
+    risks = _filter_period_items(raw.get("risks"), period_valid_ids, evidence_by_id)
     developments = []
     for item in raw.get("latest_developments", [])[:6]:
         if not isinstance(item, dict) or str(item.get("source_id")) not in period_valid_ids:
@@ -1142,13 +1158,13 @@ def _prepare_period(
             "source_table": source["source_table"],
             "category": source.get("category"),
         })
-    what_to_watch = _filter_period_items(raw.get("what_to_watch"), period_valid_ids)
-    financial_readthrough = _filter_period_items(raw.get("financial_readthrough"), all_valid_ids)
-    hiring_validation = _filter_period_items(raw.get("hiring_validation"), all_valid_ids)
-    governance_readthrough = _filter_period_items(raw.get("governance_readthrough"), all_valid_ids)
-    notification_readthrough = _filter_period_items(raw.get("notification_readthrough"), all_valid_ids)
-    leap_impact = _filter_period_items(raw.get("leap_impact"), all_valid_ids)
-    recommended_actions = _filter_period_items(raw.get("recommended_actions"), all_valid_ids)
+    what_to_watch = _filter_period_items(raw.get("what_to_watch"), period_valid_ids, evidence_by_id)
+    financial_readthrough = _filter_period_items(raw.get("financial_readthrough"), all_valid_ids, evidence_by_id)
+    hiring_validation = _filter_period_items(raw.get("hiring_validation"), all_valid_ids, evidence_by_id)
+    governance_readthrough = _filter_period_items(raw.get("governance_readthrough"), all_valid_ids, evidence_by_id)
+    notification_readthrough = _filter_period_items(raw.get("notification_readthrough"), all_valid_ids, evidence_by_id)
+    leap_impact = _filter_period_items(raw.get("leap_impact"), all_valid_ids, evidence_by_id)
+    recommended_actions = _filter_period_items(raw.get("recommended_actions"), all_valid_ids, evidence_by_id)
     return {
         "days": days,
         "executive_headline": _as_text(raw.get("executive_headline"), 220),
