@@ -333,6 +333,7 @@ def _source_record(
         source_url = None
     return {
         "id": source_id,
+        "record_id": str(row.get("id") or ""),
         "source_table": table,
         "title": record_title,
         "excerpt": _as_text(excerpt, 2600),
@@ -521,8 +522,7 @@ def _build_evidence(
             url=row.get("source_url"), source_name=row.get("source_title") or row.get("source_domain"),
             geography=", ".join(filter(None, [row.get("city"), row.get("region"), row.get("country")])),
             business_line=row.get("facility_type"), category="Facility",
-            confidence=row.get("confidence"), context_only=True,
-            date_basis="first_seen_or_last_verified",
+            confidence=row.get("confidence"), date_basis="first_seen_or_last_verified",
         )
 
     for row in sources.get("social", []):
@@ -655,7 +655,7 @@ def _build_evidence(
                     f"Ownership: {row.get('percentage')}%", f"Previous ownership: {row.get('previous_percentage')}%",
                     f"As of: {row.get('as_of_date')}",
                 ]))
-                date_value = row.get("as_of_date") or row.get("updated_at") or row.get("created_at")
+                date_value = row.get("as_of_date") if _datetime(row.get("as_of_date")) else (row.get("updated_at") or row.get("created_at"))
                 category = "Ownership"
             else:
                 role = row.get("role") or ("Board member" if table == "governance_board_members" else "Executive")
@@ -731,8 +731,12 @@ def _build_evidence(
         )
 
     for row in sources.get("leap_strategy", []):
+        leap_row = dict(row)
+        # LEAP rows are workspace strategy context and may belong to the primary
+        # company rather than the competitor currently being analysed.
+        leap_row["competitor_id"] = competitor_id
         add(
-            "leap_strategy_research", row,
+            "leap_strategy_research", leap_row,
             date_value=row.get("source_published_at") or row.get("created_at"),
             title=row.get("title") or row.get("leap_theme") or "LEAP strategy research",
             excerpt=" · ".join(filter(None, [
@@ -786,7 +790,10 @@ def _build_evidence(
         published = _datetime(built["published_at"])
         if not published or published > now + timedelta(days=1):
             continue
-        dedupe_key = _normal(built["url"]) or f"{table}:{raw['row'].get('id') or _normal(built['title'])}"
+        if table in {"developments", "news_events", "news_items", "social_posts", "intelligence_notifications"} and built.get("url"):
+            dedupe_key = _normal(built["url"])
+        else:
+            dedupe_key = f"{table}:{raw['row'].get('id') or _normal(built['title'])}"
         if dedupe_key in seen:
             continue
         seen.add(dedupe_key)
@@ -1133,7 +1140,8 @@ def _analyse_competitor(
         "period_evidence_source_ids": {
             str(days): [
                 item["id"] for item in evidence
-                if (_datetime(item["published_at"]) or datetime.min.replace(tzinfo=timezone.utc))
+                if not item.get("context_only")
+                and (_datetime(item["published_at"]) or datetime.min.replace(tzinfo=timezone.utc))
                 >= datetime.now(timezone.utc) - timedelta(days=days)
             ]
             for days in PERIODS
@@ -1211,8 +1219,8 @@ def _build_one(
         "strategy_research": [
             {
                 "source_id": next((item["id"] for item in evidence
-                                   if item["source_table"] == "leap_strategy_research"
-                                   and str(row.get("id")) in item.get("excerpt", "")), None),
+                               if item["source_table"] == "leap_strategy_research"
+                               and item.get("record_id") == str(row.get("id"))), None),
                 "company_name": row.get("company_name"),
                 "company_slug": row.get("company_slug"),
                 "leap_theme": row.get("leap_theme"),
