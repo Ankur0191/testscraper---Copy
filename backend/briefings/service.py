@@ -28,7 +28,7 @@ from supabase_client import get_supabase
 logger = logging.getLogger("rivalmap.briefings")
 PERIODS = (7, 10, 30, 90)
 MAX_PAGE_SIZE = 500
-MAX_SOURCE_ROWS_PER_COMPETITOR = 300
+MAX_SOURCE_ROWS_PER_COMPETITOR = 340
 BRIEFING_PROMPT_VERSION = "2026-12-18-strategic-cross-pillar-v1"
 MAX_JOB_ROWS_PER_ORGANIZATION = 20000
 OPENAI_OUTPUT_TOKENS = 9000
@@ -559,6 +559,25 @@ def _build_evidence(
         )
 
     # Join facts and derived finance signals to the original disclosure wherever possible.
+    for row in sources.get("financial_sources", []):
+        add(
+            "financial_sources", row,
+            date_value=row.get("published_at") or row.get("document_date") or row.get("created_at"),
+            title=row.get("title") or row.get("source_type") or "Financial source document",
+            excerpt=" · ".join(filter(None, [
+                f"Source type: {row.get('source_type')}",
+                f"Publisher: {row.get('publisher')}",
+                f"Document date: {row.get('document_date')}",
+                f"Fiscal period: {row.get('fiscal_year')} {row.get('fiscal_period')}",
+                f"Extraction status: {row.get('extraction_status')}",
+                f"Reliability score: {row.get('reliability_score')}",
+                f"Metadata: {_as_text(row.get('metadata'), 350)}",
+            ])),
+            url=row.get("url"), source_name=row.get("publisher") or "Financial source document",
+            category=row.get("source_type"), context_only=True,
+            date_basis="source_publication_or_document_date",
+        )
+
     for row in sources.get("financial_facts", []):
         source = financial_source_map.get(str(row.get("source_id") or ""), {})
         source_date = source.get("published_at") or source.get("document_date")
@@ -811,7 +830,7 @@ def _build_evidence(
         "developments": 28, "news_events": 18, "news_items": 15,
         "technology_intelligence_findings": 20, "industrial_facilities": 12, "industrial_equipment_inventory": 14, "social_posts": 8,
         "intelligence_notifications": 30,
-        "financial_signals": 15, "financial_facts": 18, "financial_segments": 10,
+        "financial_sources": 12, "financial_signals": 15, "financial_facts": 18, "financial_segments": 10,
         "financial_guidance": 10, "financial_commentary": 10,
         "governance_executives": 15, "governance_board_members": 10, "governance_shareholders": 8,
         "leap_strategy_research": 15, "leap_opportunity_assessments": 15,
