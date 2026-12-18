@@ -27,6 +27,20 @@ def test_briefing_output_schema_is_python_evaluable_and_json_compatible():
     schema = assignments["OUTPUT_SCHEMA"]
 
     assert schema["type"] == "object"
+
+    def validate_strict_objects(value):
+        if isinstance(value, dict):
+            if value.get("type") == "object":
+                properties = set(value.get("properties", {}))
+                assert set(value.get("required", [])) == properties
+                assert value.get("additionalProperties") is False
+            for child in value.values():
+                validate_strict_objects(child)
+        elif isinstance(value, list):
+            for child in value:
+                validate_strict_objects(child)
+
+    validate_strict_objects(schema)
     periods = schema["properties"]["periods"]["properties"]
     assert set(periods) == {"7", "10", "30", "90"}
 
