@@ -126,6 +126,8 @@ function verificationStyle(value: BriefingCard["verification_status"]) {
 function sourceCategory(table?: string) {
   if (table === "technology_intelligence_findings") return "Technology / operational";
   if (table === "industrial_facilities") return "Facilities";
+  if (table === "industrial_equipment_inventory") return "Industrial equipment";
+  if (table === "leap_opportunity_assessments") return "LEAP opportunity";
   if (table === "social_posts") return "Social";
   if (table === "hiring_jobs" || table === "hiring_job_snapshots") return "Hiring";
   if (table?.startsWith("financial_")) return "Financial";
