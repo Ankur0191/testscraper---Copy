@@ -35,20 +35,26 @@ type BriefingCard = {
   verification_status: "strong_evidence" | "cross_corroborated" | "source_supported" | "cross_checked" | "single_source";
   image_url: string | null;
 };
+type BriefingInsight = {
+  headline: string;
+  description: string;
+  source_ids: string[];
+  sources?: SourceItem[];
+};
 type BriefingPeriod = {
   morning_reviewed?: boolean;
   days: number; executive_headline: string; executive_summary: string;
   cards: BriefingCard[];
   metrics: { signals: number; evidence_reviewed?: number; featured_developments?: number; opportunities: number; risks: number };
-  opportunities: { headline: string; description: string; source_ids: string[] }[];
-  risks: { headline: string; description: string; source_ids: string[] }[];
-  financial_readthrough?: { headline: string; description: string; source_ids: string[] }[];
-  hiring_validation?: { headline: string; description: string; source_ids: string[] }[];
-  governance_readthrough?: { headline: string; description: string; source_ids: string[] }[];
-  notification_readthrough?: { headline: string; description: string; source_ids: string[] }[];
-  leap_impact?: { headline: string; description: string; source_ids: string[] }[];
-  recommended_actions?: { headline: string; description: string; source_ids: string[] }[];
-  what_to_watch?: { headline: string; description: string; source_ids: string[] }[];
+  opportunities: BriefingInsight[];
+  risks: BriefingInsight[];
+  financial_readthrough?: BriefingInsight[];
+  hiring_validation?: BriefingInsight[];
+  governance_readthrough?: BriefingInsight[];
+  notification_readthrough?: BriefingInsight[];
+  leap_impact?: BriefingInsight[];
+  recommended_actions?: BriefingInsight[];
+  what_to_watch?: BriefingInsight[];
   latest_developments: {
     date: string; headline: string; description: string; source_url: string | null;
     source_name: string; source_id: string; source_table?: string; category?: string | null;
@@ -958,7 +964,7 @@ function InsightList({
   title, icon, items, emptyText = "No supported items in this period.",
 }: {
   title: string; icon: React.ReactNode;
-  items: { headline: string; description: string; source_ids: string[] }[];
+  items: BriefingInsight[];
   emptyText?: string;
 }) {
   return (
@@ -969,6 +975,18 @@ function InsightList({
           <div key={item.headline + "-" + index} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
             <p className="text-xs font-bold text-[var(--text-primary)]">{item.headline}</p>
             <p className="mt-1 text-[10px] leading-4 text-[var(--text-secondary)]">{item.description}</p>
+            {item.sources?.length ? (
+              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                {item.sources.map((source) => source.url ? (
+                  <a key={source.id} href={source.url} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 text-[9px] font-bold text-[var(--accent)] hover:underline">
+                    <span className="truncate">{source.source_name || source.title}</span>
+                    <ArrowUpRight className="h-2.5 w-2.5 shrink-0" />
+                  </a>
+                ) : (
+                  <span key={source.id} className="text-[9px] text-[var(--text-secondary)]">{source.title}</span>
+                ))}
+              </div>
+            ) : null}
           </div>
         )) : <p className="py-2 text-[10px] leading-4 text-[var(--text-secondary)]">{emptyText}</p>}
       </div>
