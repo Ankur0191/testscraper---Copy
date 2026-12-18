@@ -13,19 +13,23 @@ def _module_assignments():
     module = ast.parse(source, filename=str(SERVICE))
     values = {}
     for node in module.body:
-        if not isinstance(node, ast.Assign):
+        if isinstance(node, ast.Assign):
+            targets, expression = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign):
+            targets, expression = [node.target], node.value
+        else:
             continue
-        for target in node.targets:
+        for target in targets:
             if not isinstance(target, ast.Name):
                 continue
             if target.id == "OUTPUT_SCHEMA":
-                expression = ast.Expression(body=node.value)
+                schema_expression = ast.Expression(body=expression)
                 values[target.id] = eval(
-                    compile(expression, str(SERVICE), "eval"),
+                    compile(schema_expression, str(SERVICE), "eval"),
                     {"__builtins__": {}, "str": str, "PERIODS": (7, 10, 30, 90)},
                 )
             elif target.id == "SYSTEM_INSTRUCTIONS":
-                values[target.id] = ast.literal_eval(node.value)
+                values[target.id] = ast.literal_eval(expression)
     return values
 
 
