@@ -42,6 +42,12 @@ type BriefingPeriod = {
   metrics: { signals: number; evidence_reviewed?: number; featured_developments?: number; opportunities: number; risks: number };
   opportunities: { headline: string; description: string; source_ids: string[] }[];
   risks: { headline: string; description: string; source_ids: string[] }[];
+  financial_readthrough?: { headline: string; description: string; source_ids: string[] }[];
+  hiring_validation?: { headline: string; description: string; source_ids: string[] }[];
+  governance_readthrough?: { headline: string; description: string; source_ids: string[] }[];
+  notification_readthrough?: { headline: string; description: string; source_ids: string[] }[];
+  leap_impact?: { headline: string; description: string; source_ids: string[] }[];
+  recommended_actions?: { headline: string; description: string; source_ids: string[] }[];
   what_to_watch?: { headline: string; description: string; source_ids: string[] }[];
   latest_developments: {
     date: string; headline: string; description: string; source_url: string | null;
@@ -112,10 +118,14 @@ function verificationStyle(value: BriefingCard["verification_status"]) {
   return "border-slate-200 bg-slate-50 text-slate-600";
 }
 function sourceCategory(table?: string) {
-  if (table === "technology_intelligence_findings") return "Technology";
+  if (table === "technology_intelligence_findings") return "Technology / operational";
   if (table === "industrial_facilities") return "Facilities";
   if (table === "social_posts") return "Social";
-  if (table === "hiring_jobs") return "Hiring";
+  if (table === "hiring_jobs" || table === "hiring_job_snapshots") return "Hiring";
+  if (table?.startsWith("financial_")) return "Financial";
+  if (table?.startsWith("governance_")) return "Governance";
+  if (table === "intelligence_notifications") return "Intelligence alert";
+  if (table === "leap_strategy_research") return "LEAP strategy";
   if (["developments", "news_events", "news_items"].includes(table || "")) return "News";
   return "Other";
 }
@@ -901,6 +911,12 @@ export default function BriefingPage() {
               <div className="px-4 py-4 briefing-reveal-stage briefing-stage-outlook-content">
                 {currentPeriod.executive_summary ? <p className="max-w-5xl text-sm leading-6 text-[var(--text-secondary)]">{currentPeriod.executive_summary}</p> : <p className="text-xs text-[var(--text-secondary)]">There is not enough source-backed evidence to produce a broader strategic summary for this period.</p>}
                 <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3 briefing-reveal-stage briefing-stage-outlook-cards">
+                  <InsightList title="Financial read-through" icon={<Building2 className="h-4 w-4 text-blue-600" />} items={currentPeriod.financial_readthrough ?? []} emptyText="No material financial implication is supported by the available records." />
+                  <InsightList title="Hiring validation" icon={<BriefcaseBusiness className="h-4 w-4 text-violet-600" />} items={currentPeriod.hiring_validation ?? []} emptyText="No hiring signal currently validates or contradicts a strategic move." />
+                  <InsightList title="Governance & decision-makers" icon={<ShieldCheck className="h-4 w-4 text-slate-600" />} items={currentPeriod.governance_readthrough ?? []} emptyText="No source-backed decision-maker connection was identified." />
+                  <InsightList title="Intelligence alert analysis" icon={<Radio className="h-4 w-4 text-sky-600" />} items={currentPeriod.notification_readthrough ?? []} emptyText="No material notification-centre alert requires executive interpretation." />
+                  <InsightList title="LEAP impact assessment" icon={<Target className="h-4 w-4 text-rose-600" />} items={currentPeriod.leap_impact ?? []} emptyText="No relevant LEAP impact could be established from available strategy and evidence." />
+                  <InsightList title="Recommended actions" icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />} items={currentPeriod.recommended_actions ?? []} emptyText="No evidence-backed action is recommended for this period." />
                   <InsightList title="Emerging opportunities" icon={<Target className="h-4 w-4 text-emerald-600" />} items={currentPeriod.opportunities} emptyText="No material opportunity identified." />
                   <InsightList title="Strategic risks" icon={<AlertTriangle className="h-4 w-4 text-amber-600" />} items={currentPeriod.risks} emptyText="No material risks identified in this period." />
                   <InsightList title="What to watch next" icon={<Eye className="h-4 w-4 text-sky-600" />} items={currentPeriod.what_to_watch ?? []} emptyText="No specific follow-up trigger was identified." />
