@@ -31,7 +31,7 @@ MAX_PAGE_SIZE = 500
 MAX_SOURCE_ROWS_PER_COMPETITOR = 300
 BRIEFING_PROMPT_VERSION = "2026-12-18-strategic-cross-pillar-v1"
 MAX_JOB_ROWS_PER_ORGANIZATION = 20000
-OPENAI_OUTPUT_TOKENS = 6200
+OPENAI_OUTPUT_TOKENS = 9000
 
 SYSTEM_INSTRUCTIONS = """You are RivalMap's senior competitive-intelligence strategist advising the CEO and executive leadership team.
 
@@ -525,6 +525,27 @@ def _build_evidence(
             confidence=row.get("confidence"), date_basis="first_seen_or_last_verified",
         )
 
+    for row in sources.get("industrial_equipment", []):
+        add(
+            "industrial_equipment_inventory", row,
+            date_value=row.get("first_seen_at") or row.get("last_verified_at") or row.get("created_at"),
+            title=row.get("equipment_name") or row.get("normalized_name") or "Industrial equipment",
+            excerpt=" · ".join(filter(None, [
+                f"Category: {row.get('category')}",
+                f"Manufacturer/model: {row.get('manufacturer')} {row.get('model')}",
+                f"Quantity: {row.get('quantity')}",
+                f"Relationship/status: {row.get('relationship')} / {row.get('inventory_status')}",
+                f"Facility: {row.get('facility_key')}",
+                f"Confidence: {row.get('confidence')}",
+                _as_text(row.get("reviewer_notes"), 350),
+                f"Last verified: {row.get('last_verified_at')}",
+            ])),
+            url=None, source_name="Industrial equipment inventory",
+            business_line=row.get("category"), category="Industrial equipment",
+            confidence=row.get("confidence"), context_only=True,
+            date_basis="first_seen_or_last_verified",
+        )
+
     for row in sources.get("social", []):
         add(
             "social_posts", row, date_value=row.get("published_at") or row.get("collected_at"),
@@ -540,12 +561,16 @@ def _build_evidence(
     # Join facts and derived finance signals to the original disclosure wherever possible.
     for row in sources.get("financial_facts", []):
         source = financial_source_map.get(str(row.get("source_id") or ""), {})
-        date_value = row.get("period_end") or source.get("published_at") or source.get("document_date") or row.get("updated_at") or row.get("created_at")
+        source_date = source.get("published_at") or source.get("document_date")
+        has_publication_date = bool(_datetime(source_date))
+        date_value = source_date or row.get("updated_at") or row.get("created_at")
         metric = row.get("metric_name") or row.get("metric_code") or "Financial metric"
         period = " ".join(str(value) for value in (row.get("fiscal_year"), row.get("fiscal_period")) if value)
         title = f"{metric} · {period}".strip(" ·")
         excerpt = " · ".join(filter(None, [
             f"Reported value: {row.get('original_value_text') or row.get('value')}",
+            f"Fiscal period end: {row.get('period_end')}",
+            f"Reported/derived: {'reported' if row.get('is_reported') else 'derived'}",
             f"Normalized value: {row.get('normalized_value')} {row.get('normalized_currency')}" if row.get("normalized_value") is not None else None,
             f"Unit: {row.get('unit')}", f"Validation: {row.get('validation_status')} (score {row.get('validation_score')})",
             f"Confidence: {row.get('confidence_score')}", f"Segment: {row.get('segment_name')}",
@@ -558,7 +583,8 @@ def _build_evidence(
             url=source.get("url"), source_name=source.get("publisher") or source.get("title") or "Financial disclosure",
             geography=row.get("geographic_region"), business_line=row.get("segment_name"),
             category=row.get("metric_code"), confidence=row.get("confidence_score"),
-            date_basis="financial_period_end_or_source_publication",
+            context_only=not has_publication_date,
+            date_basis="source_publication_date" if has_publication_date else "record_update_no_publication_date",
         )
 
     for row in sources.get("financial_segments", []):
@@ -756,14 +782,40 @@ def _build_evidence(
             context_only=True, date_basis="leap_source_published_at",
         )
 
+    for row in sources.get("leap_opportunities", []):
+        opportunity_row = dict(row)
+        opportunity_row["competitor_id"] = competitor_id
+        raw_urls = row.get("source_urls")
+        opportunity_url = raw_urls[0] if isinstance(raw_urls, list) and raw_urls else None
+        add(
+            "leap_opportunity_assessments", opportunity_row,
+            date_value=now,
+            title=row.get("opportunity_name") or row.get("opportunity_key") or "LEAP opportunity assessment",
+            excerpt=" · ".join(filter(None, [
+                f"Opportunity key: {row.get('opportunity_key')}",
+                f"Market attractiveness: {row.get('market_attractiveness')}",
+                f"Primary-company advantage: {row.get('bv_competitive_advantage')}",
+                _as_text(row.get("market_evidence"), 600),
+                _as_text(row.get("bv_evidence"), 600),
+                _as_text(row.get("assessment_rationale"), 650),
+                f"Recommendation: {_as_text(row.get('recommended_action'), 450)}",
+                f"Confidence/basis/review: {row.get('confidence')} / {row.get('assessment_basis')} / {row.get('review_status')}",
+                f"Linked LEAP research IDs: {_as_text(row.get('source_research_ids'), 300)}",
+            ])),
+            url=opportunity_url, source_name="LEAP opportunity assessment",
+            category="LEAP opportunity", confidence=row.get("confidence"),
+            context_only=True, date_basis="undated_leap_strategy_context",
+        )
+
     table_limits = {
         "developments": 28, "news_events": 18, "news_items": 15,
-        "technology_intelligence_findings": 20, "industrial_facilities": 12, "social_posts": 8,
+        "technology_intelligence_findings": 20, "industrial_facilities": 12, "industrial_equipment_inventory": 14, "social_posts": 8,
         "intelligence_notifications": 30,
         "financial_signals": 15, "financial_facts": 18, "financial_segments": 10,
         "financial_guidance": 10, "financial_commentary": 10,
         "governance_executives": 15, "governance_board_members": 10, "governance_shareholders": 8,
-        "leap_strategy_research": 15, "hiring_job_snapshots": 15, "hiring_jobs": 20,
+        "leap_strategy_research": 15, "leap_opportunity_assessments": 15,
+        "hiring_job_snapshots": 15, "hiring_jobs": 20,
     }
     evidence: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -1414,6 +1466,7 @@ def generate_all_briefings(
         "news_items": ("news_items", "id,organization_id,competitor_id,title,summary,url,published_at,category,created_at"),
         "technology": ("technology_intelligence_findings", "id,organization_id,competitor_id,pillar,category,item_name,description,manufacturer,model,operational_role,location,source_url,source_domain,source_title,source_published_at,evidence_type,confidence,status,observed_at,extra,created_at"),
         "facilities": ("industrial_facilities", "id,organization_id,competitor_id,canonical_name,normalized_name,facility_type,address,city,region,country,source_url,source_title,source_domain,confidence,discovery_status,last_verified_at,first_seen_at,last_seen_at,created_at"),
+        "industrial_equipment": ("industrial_equipment_inventory", "id,organization_id,competitor_id,facility_id,facility_key,inventory_key,equipment_name,normalized_name,category,manufacturer,model,quantity,relationship,inventory_status,confidence,first_seen_at,last_seen_at,last_verified_at,reviewer_notes,metadata,created_at,updated_at"),
         "social": ("social_posts", "id,organization_id,competitor_id,platform,external_id,author_username,tracked_handle,post_url,post_text,published_at,collected_at,post_type,public_metrics"),
         "hiring": ("hiring_jobs", "id,organization_id,competitor_id,title,canonical_url,description,location,city,country,posted_at,first_seen_at,last_seen_at,updated_at,created_at,is_active,department,job_category,employment_type,work_arrangement,company_verified"),
         "hiring_snapshots": ("hiring_job_snapshots", "id,organization_id,competitor_id,job_id,title,canonical_url,company_name,company_verified,description,location,posted_text,posted_at,applicant_count,employment_type,work_arrangement,change_type,observed_at,created_at,raw_data"),
@@ -1423,7 +1476,7 @@ def generate_all_briefings(
         "notifications": ("intelligence_notifications", "id,organization_id,competitor_id,pillar,event_type,title,summary,source_url,entity_type,entity_id,label,is_new,payload,created_at"),
     }
     org_source_progress = {
-        "news_items": 28, "technology": 36, "facilities": 43, "social": 49,
+        "news_items": 28, "technology": 36, "facilities": 43, "industrial_equipment": 46, "social": 49,
         "hiring": 55, "hiring_snapshots": 59, "governance_executives": 62,
         "governance_board_members": 64, "governance_shareholders": 66, "notifications": 68,
     }
