@@ -878,6 +878,7 @@ def _build_evidence(
 OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
+    "required": ["periods"],
     "properties": {
         "periods": {
             "type": "object",
