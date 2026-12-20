@@ -23,8 +23,8 @@
   --color-positive: var(--positive);
   --color-warning: var(--warning);
   --color-negative: var(--negative);
-  --font-sans: var(--font-nunito);
-  --font-display: var(--font-display);
+  --font-sans: "Nunito Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root, :root[data-theme="executive-light"] {

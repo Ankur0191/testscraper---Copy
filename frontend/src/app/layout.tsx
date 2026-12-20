@@ -1,20 +1,10 @@
 import type { Metadata } from "next";
-import { Nunito, Space_Grotesk } from "next/font/google";
+// Bundle the font assets via npm instead of downloading them during next build.
+import "@fontsource-variable/nunito";
+import "@fontsource-variable/space-grotesk";
 import "./globals.css";
 import Script from "next/script";
 import { WORKSPACE_THEME_IDS } from "@/lib/workspace/settings";
-
-const nunito = Nunito({
-  variable: "--font-nunito",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-});
-
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
 
 const themeInitScript = `(() => {
   try {
@@ -52,7 +42,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${nunito.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body className="antialiased font-sans">
         <Script id="rivalmap-theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {children}
