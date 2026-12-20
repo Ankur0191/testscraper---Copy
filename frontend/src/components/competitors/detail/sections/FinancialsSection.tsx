@@ -1,331 +1,72 @@
 "use client";
 
-import { useMemo } from "react";
-import { getFinancialsBySlug, formatMetric, formatMillions, FINANCIALS_2025 } from "@/data/mockFinancials";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, Cell, LabelList, ReferenceLine,
-} from "recharts";
-import {
-  TrendingUp, TrendingDown, Users, DollarSign, Zap,
-  ExternalLink, CheckCircle2, AlertCircle, BarChart3,
-  Activity, Minus,
-} from "lucide-react";
 import Link from "next/link";
+import { ArrowUpRight, AlertCircle, CheckCircle2, BarChart3 } from "lucide-react";
+import { getFinancialsBySlug, formatMetric, formatMillions, FINANCIALS_2025, type CompetitorFinancials } from "@/data/mockFinancials";
 import { cn } from "@/lib/utils";
 
-const BRAND = "#A05AFF";
-const TEAL  = "#4BCBEB";
-
-interface Props {
-  competitorSlug: string;
-  competitorName: string;
+type Props = { competitorSlug: string; competitorName: string };
+const panel = "min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5";
+const marginFields = [
+  ["adjustedOperatingMargin","Adjusted operating margin"],
+  ["adjustedEbitdaMargin","Adjusted EBITDA margin"],
+  ["ebitdaMargin","EBITDA margin"],
+  ["ebitMargin","EBIT margin"],
+] as const;
+function revenueMillions(f: CompetitorFinancials) {
+  const metric = f.revenue;
+  return metric && metric.value != null && metric.unit !== "count" && Number.isFinite(metric.value) ? metric.value * (metric.unit === "billion" ? 1000 : 1) : null;
 }
 
-function MetricTile({
-  label, value, sub, accent, icon: Icon,
-}: {
-  label: string; value: string; sub?: string; accent?: string; icon?: any;
-}) {
-  return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 hover:shadow-md transition-shadow">
-      {Icon && (
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2.5" style={{ background: `${accent || BRAND}15` }}>
-          <Icon className="w-4 h-4" style={{ color: accent || BRAND }} strokeWidth={2.5} />
-        </div>
-      )}
-      <p className="text-[22px] font-extrabold text-gray-900 tracking-tight leading-none">{value}</p>
-      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1.5">{label}</p>
-      {sub && <p className="text-[11px] text-gray-500 mt-0.5">{sub}</p>}
-    </div>
-  );
+type BarRow = { name: string; value: number; current: boolean };
+function PeerBars({title,description,rows,format}:{title:string;description:string;rows:BarRow[];format:(value:number)=>string}) {
+  const minimum = Math.min(0,...rows.map(r=>r.value));
+  const maximum = Math.max(0,...rows.map(r=>r.value));
+  const range = maximum-minimum || 1;
+  const position = (value:number) => 100*(value-minimum)/range;
+  return <section className={panel}><h3 className="text-base font-bold text-foreground">{title}</h3><p className="mt-1 text-xs text-slate-500">{description}</p>
+    {rows.length>1 ? <div className="mt-4 space-y-3">
+      {rows.map(row=><div key={row.name} className="grid grid-cols-[minmax(75px,1fr)_minmax(45px,1.3fr)_5.5rem] items-center gap-2 text-xs sm:grid-cols-[minmax(100px,1fr)_minmax(60px,1.5fr)_6rem]"><span className={cn("break-words font-semibold",row.current?"text-brand-primary":"text-foreground")}>{row.name}{row.current&&<span className="block text-[10px] font-normal text-slate-500">Current company</span>}</span><div className="relative h-4 rounded-sm bg-surface-muted" aria-hidden="true"><span className="absolute inset-y-0 w-px bg-[var(--border-strong)]" style={{left:position(0)+"%"}}/><span className="absolute inset-y-0 rounded-sm" style={{left:position(Math.min(0,row.value))+"%",width:Math.abs(row.value)/range*100+"%",background:row.current?"var(--chart-1)":"var(--chart-5)"}}/></div><span className="text-right font-bold tabular-nums text-foreground">{format(row.value)}</span></div>)}
+      <p className="text-xs text-slate-500">Zero baseline · {rows.length} comparable records</p>
+    </div>:<p className="mt-4 rounded-lg bg-surface-muted p-4 text-sm text-slate-500">Not enough comparable peer records for a meaningful comparison.</p>}
+  </section>;
 }
-
-function Highlight({ text, index }: { text: string; index: number }) {
-  const dots = [BRAND, TEAL, "#1BCFB4", "#F5A623"];
-  const bgs  = [`${BRAND}07`, `${TEAL}07`, "#1BCFB407", "#F5A62307"];
-  const borders = [`${BRAND}25`, `${TEAL}25`, "#1BCFB425", "#F5A62325"];
-  const i = index % 4;
-  return (
-    <div className="flex items-start gap-3 rounded-xl px-4 py-3 border" style={{ background: bgs[i], borderColor: borders[i] }}>
-      <div className="w-2 h-2 rounded-full mt-1.5 shrink-0" style={{ background: dots[i] }} />
-      <p className="text-[13px] font-semibold text-gray-700 leading-relaxed">{text}</p>
-    </div>
-  );
+function Tile({label,value,sub}:{label:string;value:string;sub?:string}) {
+  return <div className={panel}><p className="text-xs font-semibold text-slate-500">{label}</p><p className="mt-2 break-words text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">{value}</p>{sub&&<p className="mt-1 text-xs text-slate-500">{sub}</p>}</div>;
 }
-
-function CustomTooltip({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="bg-gray-900 text-white rounded-xl px-4 py-3 shadow-2xl text-[12px] border border-white/10">
-      <p className="font-extrabold mb-1">{label}</p>
-      {payload.map((p: any, i: number) => (
-        <p key={i} style={{ color: p.color ?? "#fff" }} className="font-semibold">
-          {p.name}: {typeof p.value === "number" ? p.value.toFixed(1) : "—"}
-          {p.name?.includes("%") || p.name?.includes("Margin") || p.name?.includes("Growth") ? "%" : ""}
-        </p>
-      ))}
-    </div>
-  );
-}
-
 export default function FinancialsSection({ competitorSlug, competitorName }: Props) {
   const comp = getFinancialsBySlug(competitorSlug);
-
-  // ── Peer comparison data ──────────────────────────────────────────────────
-
-  const revenueData = useMemo(() =>
-    FINANCIALS_2025
-      .filter(f => f.revenue !== null)
-      .map(f => ({
-        name: f.name.replace("TÜV ", "TÜV ").replace("UL Solutions", "UL Sol."),
-        revenue: f.revenue!.value,
-        isCurrent: f.slug === competitorSlug,
-      }))
-      .sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0)),
-  [competitorSlug]);
-
-  const marginData = useMemo(() => {
-    const getM = (f: typeof FINANCIALS_2025[0]) =>
-      f.adjustedOperatingMargin ?? f.adjustedEbitdaMargin ?? f.ebitdaMargin ?? f.ebitMargin ?? null;
-    return FINANCIALS_2025
-      .map(f => ({ name: f.name.replace("TÜV ", "TÜV ").replace("UL Solutions", "UL Sol."), margin: getM(f), isCurrent: f.slug === competitorSlug }))
-      .filter(d => d.margin !== null)
-      .sort((a, b) => (b.margin ?? 0) - (a.margin ?? 0));
-  }, [competitorSlug]);
-
-  // ── No data state ─────────────────────────────────────────────────────────
-
-  if (!comp) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-        <div className="w-12 h-12 bg-gray-50 border border-gray-200 rounded-xl flex items-center justify-center mb-3">
-          <BarChart3 className="w-5 h-5 text-gray-300" />
-        </div>
-        <p className="text-[13px] font-extrabold text-gray-700 mb-1">No financial data available</p>
-        <p className="text-[12px] text-gray-400 max-w-xs leading-relaxed mb-4">
-          FY2025 financial data is not yet loaded for <strong>{competitorName}</strong>.
-        </p>
-        <Link
-          href="/financials"
-          className="px-4 py-2 text-[12px] font-bold text-[#A05AFF] border border-[#A05AFF]/30 rounded-lg hover:bg-[#A05AFF]/5 transition-colors"
-        >
-          View Financial Intelligence Hub →
-        </Link>
-      </div>
-    );
-  }
-
-  const margin =
-    comp.adjustedOperatingMargin ??
-    comp.adjustedEbitdaMargin ??
-    comp.ebitdaMargin ??
-    comp.ebitMargin;
-
-  const marginLabel =
-    comp.adjustedOperatingMargin != null ? "Adj. Op. Margin" :
-    comp.adjustedEbitdaMargin != null ? "Adj. EBITDA Margin" :
-    comp.ebitdaMargin != null ? "EBITDA Margin" :
-    comp.ebitMargin != null ? "EBIT Margin" : "Margin";
-
-  // ── Statement rows ────────────────────────────────────────────────────────
-
+  if(!comp) return <div className={cn(panel,"py-12 text-center")}><BarChart3 className="mx-auto mb-3 text-slate-400" size={28}/><h3 className="font-bold text-foreground">No financial data available</h3><p className="mt-1 text-sm text-slate-500">FY2025 figures are not loaded for {competitorName}.</p><Link href="/financials" className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-brand-primary">Financial intelligence hub <ArrowUpRight size={15}/></Link></div>;
+  const currency=comp.revenue?.currency;
+  const marginField=marginFields.find(([key])=>comp[key]!=null);
+  const revenueRows=FINANCIALS_2025.flatMap(f=>{const value=revenueMillions(f);return value!==null&&currency&&f.revenue?.currency===currency&&f.period===comp.period?[{name:f.name,value,current:f.slug===competitorSlug}]:[];}).sort((a,b)=>b.value-a.value);
+  const marginRows=marginField?FINANCIALS_2025.flatMap(f=>{const value=f[marginField[0]];return value!=null&&Number.isFinite(value)&&f.period===comp.period?[{name:f.name,value,current:f.slug===competitorSlug}]:[];}).sort((a,b)=>b.value-a.value):[];
+  const percent=(v:number)=>v.toLocaleString("en-US",{maximumFractionDigits:1})+"%";
   const statementRows = [
-    { label: "Revenue", metric: comp.revenue, bold: true },
-    { label: "Adj. Operating Profit", metric: comp.adjustedOperatingProfit },
-    { label: "Operating Profit / EBIT", metric: comp.operatingProfit ?? comp.ebit },
-    { label: "EBITDA", metric: comp.ebitda ?? comp.adjustedEbitda },
-    { label: "Net Profit", metric: comp.netProfitAttributable ?? comp.netProfit },
-    { label: "Operating Cash Flow", metric: comp.operatingCashFlow },
-    { label: "Free Cash Flow", metric: comp.freeCashFlow ?? comp.adjustedFreeCashFlow },
-    { label: "Net Debt", metric: comp.netDebt ?? comp.netFinancialDebt },
-  ].filter(r => r.metric !== null && r.metric !== undefined);
-
-  const revenue = comp.revenue?.value ?? 1;
-
-  return (
-    <div className="space-y-6 py-2">
-
-      {/* ── Data Quality Banner ── */}
-      <div className={cn(
-        "flex items-start gap-3 rounded-xl px-4 py-3 border",
-        comp.source.verified
-          ? "bg-emerald-50/60 border-emerald-200"
-          : "bg-amber-50/60 border-amber-200"
-      )}>
-        {comp.source.verified
-          ? <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
-          : <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />}
-        <div>
-          <p className={cn("text-[12px] font-bold", comp.source.verified ? "text-emerald-700" : "text-amber-700")}>
-            {comp.source.verified ? "Verified official source" : "Estimated / third-party source"} · {comp.period} · {comp.source.type}
-          </p>
-          {comp.source.note && (
-            <p className="text-[11px] text-amber-600 mt-0.5">{comp.source.note}</p>
-          )}
-          <a href={comp.source.url} target="_blank" rel="noreferrer"
-            className="text-[11px] text-gray-500 hover:text-[#A05AFF] flex items-center gap-1 mt-0.5 transition-colors">
-            <ExternalLink className="w-3 h-3" /> {comp.source.url}
-          </a>
-        </div>
-      </div>
-
-      {/* ── Hero KPI Row ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-        {comp.revenue && (
-          <MetricTile
-            label="Revenue"
-            value={formatMetric(comp.revenue)}
-            sub={comp.revenueGrowth != null ? `${comp.revenueGrowth > 0 ? "+" : ""}${comp.revenueGrowth.toFixed(1)}% YoY` : undefined}
-            icon={BarChart3} accent={BRAND}
-          />
-        )}
-        {margin != null && (
-          <MetricTile label={marginLabel} value={`${margin.toFixed(1)}%`} icon={TrendingUp} accent={TEAL} />
-        )}
-        {(comp.freeCashFlow ?? comp.adjustedFreeCashFlow) && (
-          <MetricTile label="Free Cash Flow" value={formatMetric(comp.freeCashFlow ?? comp.adjustedFreeCashFlow)} icon={Zap} accent="#1BCFB4" />
-        )}
-        {(comp.ebitda ?? comp.adjustedEbitda) && (
-          <MetricTile
-            label={comp.adjustedEbitda ? "Adj. EBITDA" : "EBITDA"}
-            value={formatMetric(comp.ebitda ?? comp.adjustedEbitda)}
-            sub={(comp.ebitdaMargin ?? comp.adjustedEbitdaMargin) != null ? `${(comp.ebitdaMargin ?? comp.adjustedEbitdaMargin)!.toFixed(1)}% margin` : undefined}
-            icon={Activity} accent="#F5A623"
-          />
-        )}
-        {comp.employees && (
-          <MetricTile label="Employees" value={comp.employees.toLocaleString()} icon={Users} accent="#6366F1" />
-        )}
-        {(comp.netDebt ?? comp.netFinancialDebt) && (
-          <MetricTile label="Net Debt" value={formatMetric(comp.netDebt ?? comp.netFinancialDebt)} icon={DollarSign} accent="#EF4444" />
-        )}
-        {comp.organicGrowth != null && (
-          <MetricTile label="Organic Growth" value={`+${comp.organicGrowth.toFixed(1)}%`} icon={TrendingUp} accent="#10B981" />
-        )}
-      </div>
-
-      {/* ── Income Statement ── */}
-      {statementRows.length > 0 && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-gray-100 bg-gray-50/50">
-            <p className="text-[12px] font-extrabold text-gray-700 uppercase tracking-widest">
-              Income & Cash Flow Summary · {comp.period}
-            </p>
-          </div>
-          <div className="divide-y divide-gray-50">
-            {statementRows.map((row, i) => {
-              const pct = row.metric?.value && !row.bold
-                ? ((row.metric.value / revenue) * 100).toFixed(1)
-                : null;
-              return (
-                <div key={i} className={cn("px-5 py-3.5 flex items-center justify-between hover:bg-gray-50/40 transition-colors", row.bold && "bg-[#A05AFF]/3")}>
-                  <div>
-                    <p className={cn("text-[13px] font-semibold text-gray-700", row.bold && "font-extrabold text-gray-900")}>
-                      {row.label}
-                    </p>
-                    {pct && <p className="text-[11px] text-gray-400 mt-0.5">{pct}% of revenue</p>}
-                  </div>
-                  <p className={cn("text-[14px] font-extrabold text-gray-900", row.bold && "text-[17px]")}>
-                    {formatMillions(row.metric ?? null)}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ── Margin Profile ── */}
-      {margin != null && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-          <p className="text-[12px] font-extrabold text-gray-700 uppercase tracking-widest mb-4">Margin Profile</p>
-          <div className="space-y-3.5">
-            {[
-              { label: "Adj. Operating Margin", value: comp.adjustedOperatingMargin },
-              { label: "Adj. EBITDA Margin",    value: comp.adjustedEbitdaMargin },
-              { label: "EBITDA Margin",          value: comp.ebitdaMargin },
-              { label: "EBIT Margin",            value: comp.ebitMargin },
-            ].filter(m => m.value != null).map((m, i) => (
-              <div key={i}>
-                <div className="flex justify-between mb-1">
-                  <span className="text-[12px] font-semibold text-gray-600">{m.label}</span>
-                  <span className="text-[12px] font-extrabold text-gray-900">{m.value!.toFixed(1)}%</span>
-                </div>
-                <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                  <div className="h-full rounded-full" style={{
-                    width: `${Math.min((m.value! / 30) * 100, 100)}%`,
-                    background: `linear-gradient(90deg, ${BRAND}, ${TEAL})`,
-                  }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Peer Revenue Comparison ── */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-        <p className="text-[12px] font-extrabold text-gray-700 uppercase tracking-widest mb-4">
-          Revenue vs Peers · FY2025 · {comp.name} highlighted
-        </p>
-        <ResponsiveContainer width="100%" height={230}>
-          <BarChart data={revenueData} margin={{ top: 5, right: 5, left: 5, bottom: 50 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
-            <XAxis dataKey="name" tick={{ fontSize: 10, fontWeight: 700, fill: "#9ca3af" }} angle={-35} textAnchor="end" interval={0} />
-            <YAxis tick={{ fontSize: 10, fill: "#9ca3af" }} tickFormatter={v => v >= 1000 ? `${(v/1000).toFixed(0)}B` : `${v}M`} />
-            <Tooltip content={<CustomTooltip />} />
-            <Bar dataKey="revenue" name="Revenue" radius={[5, 5, 0, 0]}>
-              {revenueData.map((entry, idx) => (
-                <Cell key={idx} fill={entry.isCurrent ? BRAND : "#e5e7eb"} opacity={entry.isCurrent ? 1 : 0.6} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-
-      {/* ── Peer Margin Comparison ── */}
-      {marginData.length > 1 && (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-          <p className="text-[12px] font-extrabold text-gray-700 uppercase tracking-widest mb-4">
-            Operating Margin vs Peers · FY2025 — dashed line = 15% benchmark
-          </p>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={marginData} margin={{ top: 5, right: 5, left: 5, bottom: 50 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fontWeight: 700, fill: "#9ca3af" }} angle={-35} textAnchor="end" interval={0} />
-              <YAxis tick={{ fontSize: 10, fill: "#9ca3af" }} tickFormatter={v => `${v}%`} />
-              <Tooltip content={<CustomTooltip />} />
-              <ReferenceLine y={15} stroke={TEAL} strokeDasharray="4 4" />
-              <Bar dataKey="margin" name="Margin %" radius={[5, 5, 0, 0]}>
-                {marginData.map((entry, idx) => (
-                  <Cell key={idx} fill={entry.isCurrent ? BRAND : "#e5e7eb"} opacity={entry.isCurrent ? 1 : 0.6} />
-                ))}
-                <LabelList dataKey="margin" position="top" formatter={(v: any) => typeof v === "number" ? `${v.toFixed(0)}%` : ""} style={{ fontSize: 9, fontWeight: 700, fill: "#6b7280" }} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {/* ── Intelligence Highlights ── */}
-      <div>
-        <p className="text-[12px] font-extrabold text-gray-700 uppercase tracking-widest mb-3">Intelligence Highlights</p>
-        <div className="space-y-2.5">
-          {comp.highlights.map((h, i) => <Highlight key={i} text={h} index={i} />)}
-        </div>
-      </div>
-
-      {/* ── Full Detail Link ── */}
-      <div className="pt-2">
-        <Link
-          href={`/financials/${competitorSlug}`}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-[#A05AFF]/30 text-[13px] font-bold text-[#A05AFF] hover:bg-[#A05AFF]/5 transition-colors"
-        >
-          <BarChart3 className="w-4 h-4" />
-          Open Full Financial Intelligence — {comp.name}
-        </Link>
-      </div>
+    {label:"Revenue",metric:comp.revenue},{label:"Adjusted operating profit",metric:comp.adjustedOperatingProfit},{label:"Operating profit / EBIT",metric:comp.operatingProfit??comp.ebit},{label:"EBITDA",metric:comp.ebitda},{label:"Adjusted EBITDA",metric:comp.adjustedEbitda},{label:"Net profit",metric:comp.netProfitAttributable??comp.netProfit},{label:"Operating cash flow",metric:comp.operatingCashFlow},{label:"Free cash flow",metric:comp.freeCashFlow??comp.adjustedFreeCashFlow},{label:"Net debt",metric:comp.netDebt??comp.netFinancialDebt}
+  ].filter(r=>r.metric?.value!=null);
+  const source=comp.source;
+  return <div className="space-y-4">
+    <div className={cn(panel,"flex flex-wrap items-start gap-3")}><span className={cn("mt-0.5",source.verified?"text-status-positive":"text-status-watch")}>{source.verified?<CheckCircle2 size={19}/>:<AlertCircle size={19}/>}</span><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-foreground">{comp.period} · {source.verified?"Official source (dataset marked verified)":"Estimated / third-party source"}</p><p className="mt-1 text-xs text-slate-500">Reported currency · {source.type}{source.note?" · "+source.note:""}</p></div><a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-brand-primary">Original source <ArrowUpRight size={14}/></a></div>
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <Tile label="Revenue" value={formatMetric(comp.revenue)} sub={comp.revenueGrowth!=null?"Reported growth "+percent(comp.revenueGrowth):undefined}/>
+      <Tile label={marginField?.[1]??"Margin"} value={marginField?percent(comp[marginField[0]]!):"—"}/>
+      <Tile label="Free cash flow" value={formatMetric(comp.freeCashFlow??comp.adjustedFreeCashFlow)}/>
+      <Tile label="Employees" value={comp.employees?.toLocaleString("en-US")??"—"}/>
+      {comp.ebitda&&<Tile label="EBITDA" value={formatMetric(comp.ebitda)}/>}
+      {comp.adjustedEbitda&&<Tile label="Adjusted EBITDA" value={formatMetric(comp.adjustedEbitda)}/>}
+      {(comp.netDebt??comp.netFinancialDebt)&&<Tile label="Net debt" value={formatMetric(comp.netDebt??comp.netFinancialDebt)}/>}
+      {comp.organicGrowth!=null&&<Tile label="Organic growth" value={percent(comp.organicGrowth)}/>}
     </div>
-  );
+    <div className="grid gap-4 xl:grid-cols-2">
+      <section className={panel}><h3 className="text-base font-bold text-foreground">Income & cash flow</h3><p className="mt-1 text-xs text-slate-500">{comp.period} · reported amounts</p><dl className="mt-3 divide-y divide-border">{statementRows.map(({label,metric})=><div key={label} className="flex flex-wrap items-center justify-between gap-2 py-3"><dt className="text-sm text-slate-600">{label}</dt><dd className="text-sm font-bold tabular-nums text-foreground">{formatMillions(metric??null)}</dd></div>)}</dl></section>
+      <section className={panel}><h3 className="text-base font-bold text-foreground">Reported profitability</h3><p className="mt-1 text-xs text-slate-500">Different margin definitions are listed separately.</p><dl className="mt-3 divide-y divide-border">{marginFields.filter(([k])=>comp[k]!=null).map(([key,label])=><div key={key} className="flex items-center justify-between gap-2 py-3"><dt className="text-sm text-slate-600">{label}</dt><dd className="text-sm font-bold tabular-nums text-foreground">{percent(comp[key]!)}</dd></div>)}</dl>{!marginField&&<p className="mt-4 text-sm text-slate-500">No reported margin available.</p>}</section>
+    </div>
+    <div className="grid gap-4 xl:grid-cols-2">
+      <PeerBars title="Revenue vs peers" description={currency?comp.period+" · "+currency+" millions · same currency only":"Currency unavailable; no comparison"} rows={revenueRows} format={v=>v.toLocaleString("en-US",{maximumFractionDigits:1})}/>
+      <PeerBars title="Profitability vs peers" description={marginField?comp.period+" · "+marginField[1]+" only":"Margin definition unavailable"} rows={marginRows} format={percent}/>
+    </div>
+    {comp.highlights.length>0&&<section className={panel}><h3 className="text-base font-bold text-foreground">Financial highlights</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">{comp.highlights.map((h,i)=><li key={i}>{h}</li>)}</ul></section>}
+    <Link href={"/financials/"+encodeURIComponent(competitorSlug)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-semibold text-white">Open full financial intelligence <ArrowUpRight size={16}/></Link>
+  </div>;
 }
