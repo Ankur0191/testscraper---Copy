@@ -1,10 +1,8 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import CompetitorsHeader from "@/components/competitors/CompetitorsHeader";
-import CompetitorMetrics from "@/components/competitors/CompetitorMetrics";
-import CompetitorFilters, { CompetitorFilterState } from "@/components/competitors/CompetitorFilters";
-import CompetitorTable from "@/components/competitors/CompetitorTable";
+import { useState, useMemo, useCallback } from "react";
+import CompetitorDirectory from "@/components/competitors/CompetitorDirectory";
+import type { CompetitorFilterState } from "@/components/competitors/CompetitorFilters";
 import AddCompetitorDialog from "@/components/competitors/AddCompetitorDialog";
 import EditCompetitorDialog from "@/components/competitors/EditCompetitorDialog";
 import {
@@ -43,7 +41,8 @@ export default function CompetitorsPage() {
   const signalBySlug = useMemo(() => {
     const map = new Map<string, (typeof MOCK_INTELLIGENCE)[0]>();
     MOCK_INTELLIGENCE.forEach(s => {
-      if (!map.has(s.company.slug)) map.set(s.company.slug, s);
+      const existing = map.get(s.company.slug);
+      if (!existing || s.date > existing.date) map.set(s.company.slug, s);
     });
     return map;
   }, []);
@@ -55,15 +54,15 @@ export default function CompetitorsPage() {
     return map;
   }, []);
 
-  const getSignal = (c: Competitor) =>
-    (c.latestSignalId ? signalById.get(c.latestSignalId) : undefined) ??
-    signalBySlug.get(c.slug);
+  const getSignal = useCallback((c: Competitor) =>
+    signalBySlug.get(c.slug) ?? (c.latestSignalId ? signalById.get(c.latestSignalId) : undefined), [signalBySlug, signalById]);
 
   // Handlers
   const handleFollow = (id: string) =>
     setFollowedIds(prev => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
 
@@ -74,7 +73,7 @@ export default function CompetitorsPage() {
 
   const handleAdd = async (input: CreateCompetitorInput | UntrackableCompetitor) => {
     let createdComp: Competitor;
-    let payload: any = {};
+    let payload: Parameters<typeof addCompetitorToSupabase>[0];
 
     // UntrackableCompetitor (Browse tab): re-activate or create from minimal data
     if ("domain" in input) {
@@ -211,7 +210,7 @@ export default function CompetitorsPage() {
       if (!sigA && !sigB) return 0;
       if (!sigA) return 1;
       if (!sigB) return -1;
-      return sigB.date > sigA.date ? 1 : -1;
+      return sigB.date.localeCompare(sigA.date);
     });
 
     const primaryCompany = sorted.find(c => c.isPrimary);
@@ -223,46 +222,18 @@ export default function CompetitorsPage() {
         : null,
       rows: trackedRows.map(c => ({ competitor: c, signal: getSignal(c) })),
     };
-  }, [competitors, filters, sortBy]);
+  }, [competitors, filters, sortBy, getSignal]);
+
+  const universe = useMemo(() => competitors.filter(c => c.isPrimary || c.isTracked)
+    .map(competitor => ({ competitor, signal: getSignal(competitor) })), [competitors, getSignal]);
 
   return (
-    <div className="flex flex-col min-h-full bg-[#F0FAFB]">
-      <CompetitorsHeader onAddCompetitor={() => setShowAddDialog(true)} />
-
-      <div className="flex-1 px-6 py-6 lg:px-10 flex flex-col gap-4">
-        <CompetitorMetrics competitors={competitors} signals={MOCK_INTELLIGENCE} />
-
-        <CompetitorFilters
-          filters={filters}
-          setFilters={setFilters}
-          sortBy={sortBy}
-          setSortBy={setSortBy}
-        />
-
-        {primary ? (
-          <CompetitorTable
-            primary={primary}
-            rows={rows}
-            followedIds={followedIds}
-            onFollow={handleFollow}
-            onRemove={handleRemove}
-            onEdit={(id) => setEditingCompetitor(competitorRepository.getById(id) ?? null)}
-          />
-        ) : (
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-16 flex flex-col items-center text-center">
-            <h3 className="text-[16px] font-extrabold text-gray-900 mb-2">No competitors tracked</h3>
-            <p className="text-[13px] font-medium text-gray-500 mb-5 max-w-sm leading-relaxed">
-              Add competitors to start monitoring the competitive landscape.
-            </p>
-            <button
-              onClick={() => setShowAddDialog(true)}
-              className="px-5 py-2.5 bg-[#A05AFF] text-white text-[13px] font-bold rounded-lg hover:bg-[#A05AFF]/90 transition-colors shadow-sm"
-            >
-              Add Competitor
-            </button>
-          </div>
-        )}
-      </div>
+    <div className="min-h-full bg-background">
+      <CompetitorDirectory primary={primary} rows={rows} universe={universe}
+        filters={filters} setFilters={setFilters} sortBy={sortBy} setSortBy={setSortBy}
+        followedIds={followedIds} onFollow={handleFollow} onRemove={handleRemove}
+        onEdit={id => setEditingCompetitor(competitorRepository.getById(id) ?? null)}
+        onAdd={() => setShowAddDialog(true)} />
 
       {showAddDialog && (
         <AddCompetitorDialog
