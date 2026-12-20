@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { ResearchProvider } from "./Research";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -11,7 +11,6 @@ import WorkspaceThemeSync from "./WorkspaceThemeSync";
 import NavigationDiagnostics from "./NavigationDiagnostics";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import { FinancialCurrencyProvider } from "@/lib/financial-currency/FinancialCurrencyContext";
-import GlobalFinancialCurrencyBar from "@/components/financials/GlobalFinancialCurrencyBar";
 import ExecutiveCopilot from "@/components/intel/ExecutiveCopilot";
 
 interface AppShellProps {
@@ -21,7 +20,6 @@ interface AppShellProps {
 
 export default function AppShell({ children, serverUser }: AppShellProps) {
   const router = useRouter();
-  const pathname = usePathname();
   // Only an explicit user action opens the sidebar, at every viewport size.
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [mounted, setMounted] = useState(false);
@@ -93,7 +91,6 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar toggleSidebar={() => setIsSidebarCollapsed(!isSidebarCollapsed)} serverUser={serverUser} />
-          {(pathname === "/" || pathname.startsWith("/financials") || pathname.startsWith("/competitors/") || pathname === "/canvas" || pathname.startsWith("/pillars/")) && <GlobalFinancialCurrencyBar />}
           <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[var(--background)]">
             {children}
           </main>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useHiring } from "@/lib/hooks/useHiring";
 import {
-  Activity, MapPin, Briefcase, Clock, Users, ExternalLink,
+  Activity, MapPin, Briefcase, Users, ExternalLink,
   TrendingUp, TrendingDown, Inbox, RefreshCw,
 } from "lucide-react";
 import IntelligenceLoadingPanel from "@/components/ui/IntelligenceLoadingPanel";
@@ -13,6 +14,7 @@ type Props = {
   competitorId: string;
   competitorName: string;
   organizationId?: string | null;
+  workspaceHref: string;
 };
 
 const WORK_ARRANGEMENT_COLOR: Record<string, string> = {
@@ -65,10 +67,9 @@ function StatCard({ icon: Icon, label, value, accent }: {
   );
 }
 
-export default function HiringSection({ competitorId, competitorName, organizationId }: Props) {
+export default function HiringSection({ competitorId, competitorName, organizationId, workspaceHref }: Props) {
   const { jobs, summary, loading, refreshing, realtimeConnected, error, reload } = useHiring(competitorId, organizationId);
   const [search, setSearch] = useState("");
-  const [showAll, setShowAll] = useState(false);
 
   if (loading) {
     return (
@@ -113,7 +114,7 @@ export default function HiringSection({ competitorId, competitorName, organizati
     return (j.title + " " + (j.location ?? "")).toLowerCase().includes(q);
   });
 
-  const visible = showAll ? filtered : filtered.slice(0, 15);
+  const visible = filtered.slice(0, 15);
 
   return (
     <div className="space-y-5">
@@ -346,14 +347,14 @@ export default function HiringSection({ competitorId, competitorName, organizati
       </div>
 
       {/* Show more */}
-      {!showAll && filtered.length > 15 && (
+      {filtered.length > 15 && (
         <div className="text-center">
-          <button
-            onClick={() => setShowAll(true)}
+          <Link
+            href={workspaceHref}
             className="px-5 py-2 text-[12px] font-bold text-[#A05AFF] border border-[#A05AFF]/30 rounded-lg hover:bg-[#A05AFF]/5 transition-colors"
           >
-            Show all {filtered.length} listings
-          </button>
+            Show all hiring in dedicated workspace →
+          </Link>
         </div>
       )}
     </div>

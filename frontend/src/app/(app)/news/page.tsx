@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Activity, ArrowDownToLine, ArrowLeft, ArrowRight, Building2, Calendar, ChevronDown, ExternalLink, Filter, Info, Newspaper, RefreshCw, Search, Target, X } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import Link from "next/link";
+import { useCompanyScope } from "@/lib/competitors/use-company-scope";
+import { scopeCompanyRows } from "@/lib/competitors/workspace-links";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import { fetchAllDevelopments } from "../actions";
 import type { DevelopmentRow } from "@/lib/supabase/types";
@@ -112,10 +115,16 @@ function exportCSV(rows:DevelopmentRow[]) {
   const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8;"}));const a=document.createElement("a");a.href=url;a.download="rivalmap-market-intelligence.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export default function NewsPage() {
+  return <Suspense fallback={<RivalMapLoader variant="panel" title="Loading market intelligence"/>}><NewsWorkspace/></Suspense>;
+}
+function NewsWorkspace() {
   const {organizationId}=useOrgContext();
+  const {scope,setCompany:setScope,params}=useCompanyScope();
+  const company=scope?.name??"all";
+  const setCompany=(value:string)=>setScope(value==="all"?"":value);
   const [data,setData]=useState<DevelopmentRow[]>([]),[status,setStatus]=useState<"loading"|"live"|"sample"|"error">("loading"),[error,setError]=useState(""),[refresh,setRefresh]=useState(0);
-  const [range,setRange]=useState<TimeRange>("all"),[company,setCompany]=useState("all"),[category,setCategory]=useState("all"),[search,setSearch]=useState(""),[benchmark,setBenchmark]=useState("");
-  const [view,setView]=useState<View>("overview"),[drill,setDrill]=useState<Drill|null>(null),[selected,setSelected]=useState<string|null>(null),[pageSize,setPageSize]=useState(20);
+  const [range,setRange]=useState<TimeRange>("all"),[category,setCategory]=useState("all"),[search,setSearch]=useState(""),[benchmark,setBenchmark]=useState("");
+  const [view,setView]=useState<View>(()=>params.get("view")==="feed"?"feed":"overview"),[drill,setDrill]=useState<Drill|null>(null),[selected,setSelected]=useState<string|null>(null),[pageSize,setPageSize]=useState(20);
   const [now,setNow]=useState(()=>Date.now());
   const [loadedOrg,setLoadedOrg]=useState(organizationId);
   useEffect(()=>{
@@ -132,8 +141,9 @@ export default function NewsPage() {
   },[organizationId,refresh]);
   const unique=useMemo(()=>loadedOrg===organizationId?deduplicate(data):[],[data,loadedOrg,organizationId]);
   const companies=useMemo(()=>ranked(unique,companyOf).map(x=>x.name),[unique]);
+  const companyOptions=company!=="all"&&!companies.includes(company)?[company,...companies]:companies;
   const categories=useMemo(()=>ranked(unique,categoryOf).map(x=>x.name),[unique]);
-  const filtered=useMemo(()=>filterRows(unique,{range,company,category,search},now),[unique,range,company,category,search,now]);
+  const filtered=useMemo(()=>filterRows(scopeCompanyRows(unique,scope,"news",row=>row.company_id,companyOf),{range,company:"all",category,search},now),[unique,range,scope,category,search,now]);
   const metrics=useMemo(()=>({companies:ranked(filtered,companyOf),categories:ranked(filtered,categoryOf),types:ranked(filtered,eventOf),geos:ranked(filtered,geographyOf),ma:filtered.filter(isMA).length,high:filtered.filter(isHighImpact).length,unscored:filtered.filter(r=>!(r.importance>0)).length,recent:filtered.filter(r=>dateOf(r)>=now-7*86400000&&dateOf(r)<=now).length,trend:buildTrend(filtered,range,now)}),[filtered,range,now]);
   const feedRows=useMemo(()=>sortRecent(filtered.filter(r=>matchesDrill(r,drill,metrics.trend.size,now))),[filtered,drill,metrics.trend.size,now]);
   const recent=useMemo(()=>sortRecent(filtered).slice(0,3),[filtered]);
@@ -151,7 +161,7 @@ export default function NewsPage() {
   return <div className="min-h-full bg-background text-foreground">
     <div className="mx-auto max-w-[1680px] px-4 py-5 sm:px-6 lg:px-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div><div className="flex items-center gap-2 text-xs font-semibold text-slate-500"><Newspaper size={15}/> Market updates</div><h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-[30px]">Market Intelligence</h1><p className="mt-1 text-sm text-slate-500">Track competitor moves and understand their strategic impact.</p></div>
+        <div>{scope?.slug&&<Link href={"/competitors/"+encodeURIComponent(scope.slug)+"#overview"} className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-primary"><ArrowLeft size={14}/> Back to {scope.name}</Link>}<div className="flex items-center gap-2 text-xs font-semibold text-slate-500"><Newspaper size={15}/> Market updates</div><h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-[30px]">Market Intelligence</h1><p className="mt-1 text-sm text-slate-500">Track competitor moves and understand their strategic impact.</p></div>
         <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={()=>{setStatus("loading");setError("");setRefresh(v=>v+1);}} disabled={isLoading} className={cn(control,"inline-flex items-center gap-2 disabled:opacity-50")}><RefreshCw size={15} className={isLoading?"animate-spin":""}/> Refresh data</button><button type="button" disabled={isLoading||status==="error"||!filtered.length} onClick={()=>exportCSV(view==="feed"?feedRows:filtered)} className={cn(focus,"inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-primary px-3 text-sm font-bold text-white disabled:opacity-40")}><ArrowDownToLine size={15}/> Export CSV</button></div>
       </header>
       <div className="mt-5 flex items-center gap-5 overflow-x-auto border-b border-border" aria-label="Market intelligence views">
@@ -160,7 +170,7 @@ export default function NewsPage() {
       <div className={cn(panel,"mt-4 flex flex-wrap items-end gap-3 p-3")}>
         <div className="flex size-9 items-center justify-center text-slate-500" aria-hidden="true"><Filter size={17}/></div>
         <label className="flex min-w-[128px] flex-col gap-1 text-xs font-semibold text-slate-500">Date range<select className={control} value={range} onChange={e=>{setRange(e.target.value as TimeRange);resetDrill();}}>{RANGES.map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-slate-500 sm:flex-none">Company<select className={cn(control,"max-w-[200px]")} value={company} onChange={e=>{setCompany(e.target.value);resetDrill();}}><option value="all">All companies</option>{companies.map(c=><option key={c}>{c}</option>)}</select></label>
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-slate-500 sm:flex-none">Company<select className={cn(control,"max-w-[200px]")} value={company} onChange={e=>{setCompany(e.target.value);resetDrill();}}><option value="all">All companies</option>{companyOptions.map(c=><option key={c}>{c}</option>)}</select></label>
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold text-slate-500 sm:flex-none">Category<select className={cn(control,"max-w-[200px]")} value={category} onChange={e=>{setCategory(e.target.value);resetDrill();}}><option value="all">All categories</option>{categories.map(c=><option key={c} value={c}>{humanize(c)}</option>)}</select></label>
         <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-semibold text-slate-500">Search<span className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-3 text-slate-400"/><input className={cn(control,"w-full pl-9")} placeholder="Search developments…" value={search} onChange={e=>{setSearch(e.target.value);resetDrill();}}/></span></label>
         {filteredState&&<button type="button" onClick={clearFilters} className={cn(focus,"min-h-10 rounded px-2 text-xs font-bold text-brand-primary")}>Clear filters</button>}

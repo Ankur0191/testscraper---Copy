@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { ServerUser } from "@/lib/auth/types";
 import { getInitials } from "@/lib/auth/types";
 import { NotificationBell, IntelligenceTools } from "@/components/notifications/NotificationCenter";
+import GlobalFinancialCurrencyBar from "@/components/financials/GlobalFinancialCurrencyBar";
 import WorkspaceThemeSwitcher from "./WorkspaceThemeSwitcher";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import { useOrgContext } from "@/lib/context/OrgContext";
@@ -91,7 +92,7 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
   }
 
   return (
-    <header className="rivalmap-chrome relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-[#263B54] bg-[#0F1D32] px-4 text-slate-100 shadow-sm lg:px-7">
+    <header className="rivalmap-chrome relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-[#263B54] bg-[#0F1D32] px-2.5 text-slate-100 sm:px-4 shadow-sm lg:px-7">
       <div className="flex min-w-0 items-center gap-2">
         <button
           onClick={toggleSidebar}
@@ -105,8 +106,9 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
           <span className="hidden truncate md:inline">{primaryCompany?.name || "Workspace"}</span>
         </button>
       </div>
-      <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-3">
         <IntelligenceTools/>
+        <GlobalFinancialCurrencyBar />
         <WorkspaceThemeSwitcher />
         <NotificationBell />
 

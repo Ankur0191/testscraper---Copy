@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { companyWorkspaceHref } from "@/lib/competitors/workspace-links";
 import type { Competitor } from "@/lib/competitors/types";
 import type { CompetitorIntelligence } from "@/lib/intelligence/types";
 import type { SectionId } from "../SectionNavbar";
@@ -40,12 +42,13 @@ export default function OverviewSection({ competitor, intelligence, onNavigate }
       <section className={panel}>
         <h3 className="text-base font-bold text-foreground">Company footprint</h3>
         <div className="mt-4 space-y-4"><div><p className="flex items-center gap-2 text-xs font-semibold text-slate-500"><Building2 size={15}/> Business capabilities</p><div className="mt-2 flex flex-wrap gap-1.5">{competitor.coreBusiness.length?competitor.coreBusiness.map(v=><span key={v} className="rounded-md border border-border bg-surface-muted px-2.5 py-1.5 text-xs font-medium text-foreground">{v}</span>):<span className="text-sm text-slate-500">Not available</span>}</div></div><div><p className="flex items-center gap-2 text-xs font-semibold text-slate-500"><Globe2 size={15}/> Key markets</p><div className="mt-2 flex flex-wrap gap-1.5">{competitor.keyMarkets.length?competitor.keyMarkets.map(v=><span key={v} className="rounded-md border border-border px-2.5 py-1.5 text-xs text-foreground">{v}</span>):<span className="text-sm text-slate-500">Not available</span>}</div></div></div>
+        <Link href={companyWorkspaceHref("hiring", competitor)} className="mr-4 mt-4 inline-flex items-center gap-1 text-xs font-bold text-brand-primary hover:underline">Show all hiring <ArrowRight size={14}/></Link>
         <button onClick={()=>onNavigate("expansion")} className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-brand-primary hover:underline">Explore expansion signals <ArrowRight size={14}/></button>
         {g && <div className="mt-4 border-t border-border pt-4"><div className="flex items-center justify-between gap-2"><h4 className="text-sm font-bold text-foreground">Governance snapshot</h4><button className="text-xs font-bold text-brand-primary hover:underline" onClick={()=>onNavigate("governance")}>View governance</button></div><dl className="mt-3 grid grid-cols-2 gap-3"><div><dt className="text-xs text-slate-500">Board members</dt><dd className="mt-1 text-lg font-bold text-foreground">{g.metrics?.boardCount??"—"}</dd></div><div><dt className="text-xs text-slate-500">Executives</dt><dd className="mt-1 text-lg font-bold text-foreground">{g.metrics?.executiveCount??"—"}</dd></div></dl></div>}
       </section>
     </div>
     <section className={panel}>
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-bold text-foreground">Development evidence</h3><p className="mt-1 text-xs text-slate-500">{filtered.length} records{theme?" · "+theme:" · dated records first"}</p></div><div className="flex flex-wrap items-center gap-3">{theme&&<button className="text-xs font-bold text-brand-primary" onClick={()=>{setTheme(null);setLimit(5);}}>Clear filter</button>}<button className="inline-flex items-center gap-1 text-xs font-bold text-brand-primary" onClick={()=>onNavigate("news")}>Open news <ArrowRight size={14}/></button></div></header>
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-bold text-foreground">Development evidence</h3><p className="mt-1 text-xs text-slate-500">{filtered.length} records{theme?" · "+theme:" · dated records first"}</p></div><div className="flex flex-wrap items-center gap-3">{theme&&<button className="text-xs font-bold text-brand-primary" onClick={()=>{setTheme(null);setLimit(5);}}>Clear filter</button>}<Link className="inline-flex items-center gap-1 text-xs font-bold text-brand-primary" href={companyWorkspaceHref("news", competitor)}>Show all news <ArrowRight size={14}/></Link></div></header>
       {filtered.length ? <div className="divide-y divide-border">{filtered.slice(0,limit).map(item=><IntelligenceItem key={item.id} item={item} company={{domain:competitor.domain,logoUrl:competitor.logo_url}}/>)}</div>:<div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-slate-500">No development records are available for this selection.</div>}
       {filtered.length>limit&&<button onClick={()=>setLimit(v=>v+10)} className="mt-4 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-brand-primary hover:bg-surface-muted">Show more records</button>}
     </section>

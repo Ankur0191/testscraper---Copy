@@ -11,6 +11,7 @@ import CompetitorDetailSectionBoundary from "./CompetitorDetailSectionBoundary";
 import DataSourceStatus from "./DataSourceStatus";
 import SectionNavbar, { SECTION_IDS, type SectionId } from "./SectionNavbar";
 import Link from "next/link";
+import { companyWorkspaceHref } from "@/lib/competitors/workspace-links";
 import { Download, FileText } from "lucide-react";
 import SectionWrapper from "./SectionWrapper";
 import OverviewSection from "./sections/OverviewSection";
@@ -218,6 +219,7 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
 
         {/* News — live events joined with article titles, sources and URLs */}
         {activeSection === "news" && <SectionWrapper {...sectionProps("news", "News & Intelligence", signalExport(resolvedNewsSignals))}>
+          <div className="mb-3 flex justify-end"><Link href={companyWorkspaceHref("news", competitor)} className="inline-flex min-h-9 items-center rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-brand-primary hover:bg-surface-muted">Show all news →</Link></div>
           <CompetitorDetailSectionBoundary section="News & Intelligence">
             <GenericSection
               id="news"
@@ -268,8 +270,10 @@ export default function CompetitorDetailClient({ competitor, initialIntelligence
 
         {/* Hiring — LIVE from hiring_jobs table */}
         {activeSection === "hiring" && <SectionWrapper {...sectionProps("hiring", "Hiring Intelligence")}>
+          <div className="mb-3 flex justify-end"><Link href={companyWorkspaceHref("hiring", competitor)} className="inline-flex min-h-9 items-center rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-brand-primary hover:bg-surface-muted">Show all hiring →</Link></div>
           <CompetitorDetailSectionBoundary section="Hiring intelligence">
             <HiringSection
+              workspaceHref={companyWorkspaceHref("hiring", competitor)}
               competitorId={competitor.id}
               competitorName={competitor.name}
               organizationId={organizationId}
