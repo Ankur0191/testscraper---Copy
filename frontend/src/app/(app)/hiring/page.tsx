@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight, Briefcase, Building2, CalendarDays, ChevronDown, Download, ExternalLink, Info, Laptop, Layers, MapPin, RefreshCw, Search, Sparkles, Users } from "lucide-react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { scopeCompanyRows } from "@/lib/competitors/workspace-links";
+import { useCompanyScope } from "@/lib/competitors/use-company-scope";
+import { ArrowLeft, ArrowDownRight, ArrowUpRight, Briefcase, Building2, CalendarDays, ChevronDown, Download, ExternalLink, Info, Laptop, Layers, MapPin, RefreshCw, Search, Sparkles, Users } from "lucide-react";
 import { BarChart, Bar, Cell, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchAllHiringJobs } from "../actions";
 import type { HiringJobRow } from "@/lib/supabase/types";
@@ -82,11 +85,15 @@ function exportCsv(jobs: HiringJobRow[]) {
   const a = document.createElement("a"); a.href = url; a.download = "rivalmap-hiring.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export default function HiringPage() {
+  return <Suspense fallback={<RivalMapLoader/>}><HiringWorkspace/></Suspense>;
+}
+function HiringWorkspace() {
   const [jobs, setJobs] = useState<HiringJobRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [now, setNow] = useState(0);
-  const [selectedCompany, setCompany] = useState("");
+  const {scope,setCompany}=useCompanyScope();
+  const selectedCompany=scope?.name??"";
   const [selectedRegion, setRegion] = useState("");
   const [selectedFunction, setFunction] = useState("");
   const [period, setPeriod] = useState("4");
@@ -102,7 +109,7 @@ export default function HiringPage() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { const frame = requestAnimationFrame(() => { void load(); }); return () => cancelAnimationFrame(frame); }, [load]);
-  const base = useMemo(() => jobs.filter(j => (!selectedCompany || company(j) === selectedCompany) && (!selectedRegion || region(j) === selectedRegion) && (!selectedFunction || roleFunction(j.title) === selectedFunction)), [jobs, selectedCompany, selectedRegion, selectedFunction]);
+  const base = useMemo(() => scopeCompanyRows(jobs,scope,"hiring",j=>j.competitor_id,company).filter(j => (!selectedRegion || region(j) === selectedRegion) && (!selectedFunction || roleFunction(j.title) === selectedFunction)), [jobs, scope, selectedRegion, selectedFunction]);
   const analytics = useMemo(() => buildHiringAnalytics(base.map(job => ({
     id: job.id, title: job.title, location: job.location, firstSeenAt: job.first_seen_at,
     canonicalUrl: job.canonical_url, companyName: job.company_name, isActive: job.is_active,
@@ -139,6 +146,8 @@ export default function HiringPage() {
   const selectSeniority = (v: string) => { setSeniority(v); go(); };
   const selectWork = (v: string) => { setWork(v); go(); };
   const allOptions = (key: (j: HiringJobRow) => string, label: string) => [{value:"",label}, ...rank(jobs,key).map(r=>({value:r.name,label:r.name}))];
+  const companyOptions=allOptions(company,"All companies");
+  if(selectedCompany&&!companyOptions.some(option=>option.value===selectedCompany)) companyOptions.splice(1,0,{value:selectedCompany,label:selectedCompany});
   const total = analytics.totalActive, top = metrics.companies[0], topFunction = metrics.functions[0], topSenior = metrics.seniority[0], topLocation = metrics.locations[0];
   const unknown = metrics.work.find(r=>r.name==="Unspecified")?.count || 0;
   const change = analytics.weeklyChangePercent;
@@ -149,10 +158,10 @@ export default function HiringPage() {
     {label:"Companies with openings", value:number(metrics.companies.filter(r=>r.name!=="Unknown").length), icon:<Users size={25}/>, color:"bg-blue-50 text-blue-700"},
   ];
   return <div className="min-h-full w-full min-w-0 overflow-x-clip bg-[#edf2fa] p-4 text-[#122039] sm:p-6">
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-3xl font-bold tracking-tight text-[#0b1931]">Hiring Intelligence</h1><p className="mt-1 text-sm text-[#455873]">Monitor competitor hiring activity and emerging talent priorities.</p></div><div className="flex flex-wrap gap-2"><button className={button} disabled={loading || !visible.length} onClick={()=>exportCsv(visible)}><Download size={17}/>Export</button><button className={button} onClick={()=>void load()} disabled={loading}><RefreshCw size={17} className={loading?"animate-spin":""}/>Refresh data</button></div></header>
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div>{scope?.slug&&<Link href={"/competitors/"+encodeURIComponent(scope.slug)+"#hiring"} className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-blue-700"><ArrowLeft size={14}/> Back to {scope.name}</Link>}<h1 className="text-3xl font-bold tracking-tight text-[#0b1931]">Hiring Intelligence</h1><p className="mt-1 text-sm text-[#455873]">Monitor competitor hiring activity and emerging talent priorities.</p></div><div className="flex flex-wrap gap-2"><button className={button} disabled={loading || !visible.length} onClick={()=>exportCsv(visible)}><Download size={17}/>Export</button><button className={button} onClick={()=>void load()} disabled={loading}><RefreshCw size={17} className={loading?"animate-spin":""}/>Refresh data</button></div></header>
     {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error} <button className="underline" onClick={()=>void load()}>Retry</button></div>}
     {loading && !jobs.length ? <div className="flex min-h-[45vh] items-center justify-center"><RivalMapLoader/></div> : <>
-    <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"><Filter icon={<Building2 size={16}/>} label="Company" value={selectedCompany} options={allOptions(company,"All companies")} onChange={v=>{setCompany(v);setPage(1);}}/><Filter icon={<MapPin size={16}/>} label="Location" value={selectedRegion} options={allOptions(region,"All locations")} onChange={v=>{setRegion(v);setPage(1);}}/><Filter icon={<Layers size={16}/>} label="Function" value={selectedFunction} options={allOptions(j=>roleFunction(j.title),"All functions")} onChange={v=>{setFunction(v);setPage(1);}}/><Filter icon={<CalendarDays size={16}/>} label="Trend history window" value={period} options={[{value:"4",label:"Last 4 months (trend)"},{value:"6",label:"Last 6 months (trend)"},{value:"12",label:"Last 12 months (trend)"}]} onChange={setPeriod}/></div>
+    <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"><Filter icon={<Building2 size={16}/>} label="Company" value={selectedCompany} options={companyOptions} onChange={v=>{setCompany(v);setPage(1);}}/><Filter icon={<MapPin size={16}/>} label="Location" value={selectedRegion} options={allOptions(region,"All locations")} onChange={v=>{setRegion(v);setPage(1);}}/><Filter icon={<Layers size={16}/>} label="Function" value={selectedFunction} options={allOptions(j=>roleFunction(j.title),"All functions")} onChange={v=>{setFunction(v);setPage(1);}}/><Filter icon={<CalendarDays size={16}/>} label="Trend history window" value={period} options={[{value:"4",label:"Last 4 months (trend)"},{value:"6",label:"Last 6 months (trend)"},{value:"12",label:"Last 12 months (trend)"}]} onChange={setPeriod}/></div>
     <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{kpis.map(k=><div key={k.label} className={panel+" flex items-center gap-3"}><span className={"flex h-12 w-12 shrink-0 items-center justify-center rounded-lg "+k.color}>{k.icon}</span><div className="min-w-0"><p className="text-sm font-medium">{k.label}</p><div className="flex flex-wrap items-baseline gap-x-2"><strong className="text-2xl font-bold tabular-nums tracking-tight">{k.value}</strong>{k.note&&<span className="text-[10px] text-slate-500">{k.note}</span>}</div></div></div>)}</div>
     <div className="mb-3 grid gap-3 lg:grid-cols-[1.4fr_1fr]">
       <Card title="Competitor hiring volume"><RankedBars rows={metrics.companies.slice(0,6)} logos onSelect={selectCompany}/><button className={link+" mt-2 text-xs font-semibold"} onClick={()=>{setCompany("");go();}}>View all companies and openings</button></Card>
