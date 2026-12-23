@@ -168,6 +168,12 @@ export default function Topbar({ toggleSidebar, serverUser }: TopbarProps) {
               {serverUser?.email && serverUser.email !== displayName && <p className="truncate text-xs text-slate-500">{serverUser.email}</p>}
               <p className="truncate text-[11px] capitalize text-slate-400">{serverUser?.member?.role ?? "no workspace"}</p>
             </div>
+            {serverUser?.member && (
+              <button type="button" data-private className="w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
+                onClick={() => { setProfileOpen(false); window.dispatchEvent(new Event("rm:privacy")); }}>
+                Usage sharing
+              </button>
+            )}
             <button
               onClick={handleSignOut}
               className="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
