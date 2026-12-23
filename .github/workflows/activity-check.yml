@@ -1,0 +1,102 @@
+name: Member activity PostgreSQL check
+on:
+  push:
+    branches: ['qa/member-activity-db']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up disposable PostgreSQL and cron
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-16 postgresql-16-cron
+          if ! pg_lsclusters | grep -q '^16 .*main'; then sudo pg_createcluster 16 main; fi
+          sudo pg_conftool 16 main set shared_preload_libraries pg_cron
+          sudo pg_conftool 16 main set cron.database_name postgres
+          sudo pg_ctlcluster 16 main restart
+      - name: Check migration, role grants, time sums, action counts and isolation
+        run: |
+          PORT=$(pg_lsclusters -h | awk '$1==16 && $2=="main" {print $3}')
+          sudo -u postgres psql -X -p "$PORT" -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon;
+          create role authenticated;
+          create role service_role bypassrls;
+          create table public.organizations(id uuid primary key);
+          create table public.organization_members(id uuid primary key);
+          -- Apply in the TIC product project only. No browser or Control Plane grants.
+          begin;
+          create table public.rm_activity_segments (
+            id uuid primary key,
+            organization_id uuid not null references public.organizations(id) on delete cascade,
+            member_id uuid not null references public.organization_members(id) on delete cascade,
+            session_id uuid not null,
+            visit_id uuid not null,
+            screen text not null check (length(screen) between 1 and 64),
+            active_ms integer not null check (active_ms between 0 and 35000),
+            actions jsonb not null check (jsonb_typeof(actions) = 'object' and pg_column_size(actions) <= 3000),
+            recorded_at timestamptz not null default clock_timestamp()
+          );
+          alter table public.rm_activity_segments enable row level security;
+          revoke all on public.rm_activity_segments from public, anon, authenticated;
+          grant insert, select on public.rm_activity_segments to service_role;
+          create index rm_activity_org_time on public.rm_activity_segments(organization_id, recorded_at desc);
+          create index rm_activity_time on public.rm_activity_segments(recorded_at);
+          
+          -- Aggregate each screen visit before PostgREST pagination. Count time once
+          -- even when a segment contains several different interactions.
+          create function public.rm_activity_visits(workspace uuid, since_at timestamptz, until_at timestamptz)
+          returns table(member_id uuid, session_id uuid, visit_id uuid, screen text,
+                        started_at timestamptz, last_at timestamptz, active_ms bigint, actions jsonb)
+          language sql stable security invoker set search_path = '' as $$
+            with segments as materialized (
+              select s.* from public.rm_activity_segments s
+              where s.organization_id = workspace
+                and s.recorded_at >= greatest(since_at, now() - interval '30 days')
+                and s.recorded_at < until_at
+            ), totals as (
+              select s.member_id, s.session_id, s.visit_id, s.screen,
+                     min(s.recorded_at - s.active_ms * interval '1 millisecond') as started_at,
+                     max(s.recorded_at) as last_at, sum(s.active_ms) as active_ms
+              from segments s group by 1,2,3,4
+            ), counts as (
+              select s.member_id, s.session_id, s.visit_id, s.screen, a.key, sum(a.value::integer) as n
+              from segments s cross join lateral jsonb_each_text(s.actions) a group by 1,2,3,4,5
+            )
+            select t.*, coalesce(c.actions, '{}'::jsonb) from totals t left join (
+              select x.member_id,x.session_id,x.visit_id,x.screen,jsonb_object_agg(x.key,x.n) as actions
+              from counts x group by 1,2,3,4
+            ) c using (member_id,session_id,visit_id,screen);
+          $$;
+          revoke all on function public.rm_activity_visits(uuid,timestamptz,timestamptz) from public, anon, authenticated;
+          grant execute on function public.rm_activity_visits(uuid,timestamptz,timestamptz) to service_role;
+          
+          -- A daily job also expires records when a workspace stops sending activity.
+          create extension if not exists pg_cron;
+          select cron.schedule('rm-expire-activity', '17 2 * * *',
+            $$delete from public.rm_activity_segments where recorded_at < now() - interval '30 days'$$);
+          commit;
+          
+          insert into organizations values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
+          insert into organization_members values ('00000000-0000-0000-0000-000000000003');
+          set role service_role;
+          insert into rm_activity_segments (id,organization_id,member_id,session_id,visit_id,screen,active_ms,actions)
+          select gen_random_uuid(),'00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003',
+          '00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000005','Hiring',15000,'{"Button":1,"Scroll":2}'::jsonb
+          from generate_series(1,2) on conflict(id) do nothing;
+          do $$
+          declare r record;
+          begin
+           select * into strict r from rm_activity_visits('00000000-0000-0000-0000-000000000001',now()-interval '1 day',clock_timestamp());
+           assert r.active_ms=30000 and r.actions='{"Button":2,"Scroll":4}'::jsonb;
+           assert not exists(select from rm_activity_visits('00000000-0000-0000-0000-000000000002',now()-interval '1 day',clock_timestamp()));
+           assert not has_table_privilege('authenticated','rm_activity_segments','select');
+           assert not has_table_privilege('anon','rm_activity_segments','insert');
+           assert not has_function_privilege('authenticated','rm_activity_visits(uuid,timestamptz,timestamptz)','execute');
+          end $$;
+          SQL
