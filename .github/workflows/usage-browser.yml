@@ -1,0 +1,61 @@
+name: Member activity browser test
+on:
+  push:
+    branches: ['qa/usage-browser']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test frontend/tests/activity.test.mjs
+      - name: Test opt-in, reporting, screen changes and stopping
+        run: |
+          mkdir temp-activity && cd temp-activity
+          npm install --no-audit --no-fund playwright@1.56.1 esbuild react@19 react-dom@19
+          export CHROME="$(which google-chrome)"
+          node <<'NODE'
+          const {chromium}=require('playwright'),assert=require('assert/strict'),fs=require('fs');
+          (async()=>{
+            const src=fs.readFileSync('../frontend/src/components/layout/MemberActivity.tsx','utf8')
+              .replace('import { usePathname } from "next/navigation";','const usePathname=()=>location.pathname;')
+              .replace('@/lib/activity/events','../frontend/src/lib/activity/events');
+            fs.writeFileSync('app.tsx',src+'\nimport {createRoot} from "react-dom/client";const root=createRoot(document.getElementById("root"));window.render=()=>root.render(<MemberActivity member="demo" />);window.render()');
+            const code=require('esbuild').buildSync({entryPoints:['app.tsx'],bundle:true,jsx:'automatic',write:false}).outputFiles[0].text;
+            const b=await chromium.launch({executablePath:process.env.CHROME});
+            try{
+              const p=await b.newPage();p.setDefaultTimeout(6000);const rows=[];
+              await p.route('https://demo.example/**',r=>{
+                if(r.request().method()==='POST'){
+                  rows.push(r.request().postDataJSON());return r.fulfill({status:204});
+                }
+                return r.fulfill({contentType:'text/html',body:'<div id="root"></div><button data-activity="Read development">Private article name</button><input placeholder="Search"> '});
+              });
+              await p.goto('https://demo.example/briefing?personal=secret');await p.addScriptTag({content:code});
+              await p.getByText('Don’t share').click();await p.waitForTimeout(350);assert.equal(rows.length,0);
+              const open=()=>p.evaluate(()=>window.dispatchEvent(new Event('rm:privacy')));
+              await open();await p.getByText('Share usage').click();
+              await p.waitForTimeout(450);await p.locator('input').fill('sensitive words');
+              await p.getByText('Private article name').click();
+              await p.evaluate(()=>{history.pushState({},'','/hiring');window.render()});
+              await p.waitForTimeout(500);assert.equal(rows.length,1);assert.equal(rows[0].screen,'Briefing');
+              assert(rows[0].active_ms>=200);assert.equal(rows[0].actions['Read development'],1);
+              await p.evaluate(()=>window.dispatchEvent(new Event('blur')));await p.waitForTimeout(300);
+              assert.equal(rows[1].screen,'Hiring');
+              assert(!/sensitive words|secret|Private article/.test(JSON.stringify(rows)));
+              await open();await p.getByText('Stop sharing').click();
+              await p.waitForTimeout(300);const count=rows.length;
+              await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+              await p.getByText('Private article name').click();
+              await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));await p.waitForTimeout(300);
+              assert.equal(rows.length,count);console.log('Chrome activity lifecycle passed');
+            }finally{await b.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
