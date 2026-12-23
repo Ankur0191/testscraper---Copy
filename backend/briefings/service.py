@@ -29,7 +29,7 @@ logger = logging.getLogger("rivalmap.briefings")
 PERIODS = (7, 10, 30, 90)
 MAX_PAGE_SIZE = 500
 MAX_SOURCE_ROWS_PER_COMPETITOR = 340
-BRIEFING_PROMPT_VERSION = "2026-12-18-strategic-cross-pillar-v1"
+BRIEFING_PROMPT_VERSION = "2026-12-23-briefing-highlights-v2"
 MAX_JOB_ROWS_PER_ORGANIZATION = 20000
 OPENAI_OUTPUT_TOKENS = 14000
 
@@ -75,6 +75,15 @@ EXECUTIVE RESPONSE AND ACTIONS
 Prioritise what is material to the primary company, not what is merely interesting about the competitor. For every proposed action state a practical next step, recommended owner function (not an invented named owner), urgency/priority, time horizon, expected strategic value, dependencies or risks, and source IDs. Actions are recommendations for human review; do not claim they have been assigned, approved or executed.
 Explain how the primary company can use a signal: defend, accelerate, partner, price, invest, monitor, validate, engage a stakeholder, or deprioritise—only where evidence supports that response.
 If evidence conflicts, state the conflict and recommend the precise validation needed. If data is absent, say so instead of filling the gap.
+
+EXECUTIVE HIGHLIGHTS
+Use short, complete sentences. Lead with what changed and explain the consequence for the primary company. No HTML or Markdown in the copy.
+For each period, choose up to three highlights copied exactly from executive_summary. For each card, choose up to three highlights across description and why_it_matters combined. Prefer one or two precise, non-overlapping phrases (2–6 words) such as a new capability, material figure, binding deadline or concrete exposure. Preserve qualifiers and negation. Never highlight generic words, names alone, or a whole sentence. Return [] when nothing is material.
+For each phrase include a supporting source_id from period_evidence_source_ids for that window (for cards, from the card's own source_ids). Classify each phrase independently:
+- key: important context or a verified development. Default for announcements, promotions and routine certification updates.
+- watch: credible time-sensitive exposure or opportunity warranting near-term review.
+- critical: a confirmed material event requiring action now or within 72 hours of reporting_cutoff_utc. Copy the urgent phrase verbatim from the source title or excerpt into the summary. Never use critical for speculation, historic events, a risk label or high strategic priority alone. When timing or impact is unclear, use watch or key.
+Keep urgency separate from strategic priority. Do not fabricate urgency or dates.
 
 REPORTING WINDOWS
 Create separate views for 7, 10, 30 and 90 days. Each period can contain up to three featured stories; fewer or none is acceptable. Featured stories must be anchored to at least one non-context-only source inside that period. Historical financial, governance and LEAP records may be used as cross-check/context, not as newly occurring stories.
@@ -878,6 +887,20 @@ def _build_evidence(
 OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
+    "$defs": {
+        "highlights": {
+            "type": "array", "maxItems": 3,
+            "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["phrase", "urgency", "source_id"],
+                "properties": {
+                    "phrase": {"type": "string", "maxLength": 72},
+                    "urgency": {"type": "string", "enum": ["key", "watch", "critical"]},
+                    "source_id": {"type": "string"},
+                },
+            },
+        },
+    },
     "required": ["periods"],
     "properties": {
         "periods": {
@@ -888,19 +911,21 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                 str(days): {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": ["executive_headline", "executive_summary", "cards", "opportunities", "risks", "financial_readthrough", "hiring_validation", "governance_readthrough", "notification_readthrough", "leap_impact", "recommended_actions", "latest_developments", "what_to_watch"],
+                    "required": ["executive_headline", "executive_summary", "highlights", "cards", "opportunities", "risks", "financial_readthrough", "hiring_validation", "governance_readthrough", "notification_readthrough", "leap_impact", "recommended_actions", "latest_developments", "what_to_watch"],
                     "properties": {
                         "executive_headline": {"type": "string", "maxLength": 180},
                         "executive_summary": {"type": "string", "maxLength": 520},
+                        "highlights": {"$ref": "#/$defs/highlights"},
                         "cards": {
                             "type": "array", "maxItems": 3,
                             "items": {
                                 "type": "object", "additionalProperties": False,
-                                "required": ["headline", "description", "why_it_matters", "classification", "priority", "geography", "business_line", "source_ids", "cross_check_ids", "hiring_group_ids"],
+                                "required": ["headline", "description", "why_it_matters", "highlights", "classification", "priority", "geography", "business_line", "source_ids", "cross_check_ids", "hiring_group_ids"],
                                 "properties": {
                                     "headline": {"type": "string", "maxLength": 180},
                                     "description": {"type": "string", "maxLength": 320},
                                     "why_it_matters": {"type": "string", "maxLength": 380},
+                                    "highlights": {"$ref": "#/$defs/highlights"},
                                     "classification": {"type": "string", "enum": ["signal", "opportunity", "risk"]},
                                     "priority": {"type": "string", "enum": ["high", "medium", "low"]},
                                     "geography": {"type": ["string", "null"]},
@@ -1037,7 +1062,6 @@ OUTPUT_SCHEMA: dict[str, Any] = {
             },
         }
     },
-    "required": ["periods"],
 }
 
 def _filter_period_items(
@@ -1072,6 +1096,37 @@ def _filter_period_items(
             ],
         })
     return result[:5]
+
+def _validated_highlights(
+    raw: Any, texts: list[str], allowed: set[str], evidence: dict[str, dict[str, Any]],
+) -> list[dict[str, str]]:
+    """Keep only verbatim, non-overlapping spans backed by eligible sources."""
+    result = []
+    spans = []
+    for item in raw[:3] if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            continue
+        phrase = _as_text(item.get("phrase"))
+        source_id = _as_text(item.get("source_id"))
+        urgency = item.get("urgency")
+        if source_id not in allowed or urgency not in ("key", "watch", "critical"):
+            continue
+        if not 2 <= len(phrase) <= 72 or len(phrase.split()) > 8:
+            continue
+        pattern = re.compile(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)")
+        match = next(((i, m) for i, text in enumerate(texts) if (m := pattern.search(text))), None)
+        if match is None:
+            continue
+        index, found = match
+        if any(index == i and found.start() < end and start < found.end() for i, start, end in spans):
+            continue
+        record = evidence[source_id]
+        if urgency == "critical" and not any(pattern.search(_as_text(record.get(k))) for k in ("title", "excerpt")):
+            urgency = "watch"
+        spans.append((index, found.start(), found.end()))
+        result.append({"phrase": phrase, "urgency": urgency, "source_id": source_id})
+    return result
+
 
 def _prepare_period(
     days: int,
@@ -1128,6 +1183,11 @@ def _prepare_period(
         ]
         hiring_checks = [hiring_by_id[item] for item in hiring_ids]
         cards.append({
+            "highlights": _validated_highlights(
+                card.get("highlights"),
+                [_as_text(card.get("description"), 420), _as_text(card.get("why_it_matters"), 500)],
+                set(source_ids), evidence_by_id,
+            ),
             "headline": _as_text(card.get("headline"), 180),
             "description": _as_text(card.get("description"), 420),
             "why_it_matters": _as_text(card.get("why_it_matters"), 500),
@@ -1170,6 +1230,9 @@ def _prepare_period(
         "days": days,
         "executive_headline": _as_text(raw.get("executive_headline"), 220),
         "executive_summary": _as_text(raw.get("executive_summary"), 700),
+        "highlights": _validated_highlights(
+            raw.get("highlights"), [_as_text(raw.get("executive_summary"), 700)], period_valid_ids, evidence_by_id,
+        ),
         "cards": cards,
         "metrics": {
             # Evidence items are deduplicated, dated source records — not AI scores.
@@ -1408,7 +1471,7 @@ def _build_one(
     source_counts["active_hiring_openings_observed"] = active_job_count
     source_counts["hiring_locations_observed"] = len(job_groups)
     source_counts["total_evidence_records"] = len(evidence)
-    source_counts["prompt_version_code"] = 1
+    source_counts["prompt_version_code"] = 2
     return {
         "organization_id": competitor["organization_id"],
         "competitor_id": competitor_id,
@@ -1719,4 +1782,3 @@ def generate_all_briefings(
         "generated_at": now.isoformat(),
         "failures": failures,
     }
-
