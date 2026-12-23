@@ -47,7 +47,7 @@ function Section({title,description,action,children,className}:{title:string;des
   </section>;
 }
 function Metric({label,value,detail,icon:Icon,onClick}:{label:string;value:number;detail:string;icon:typeof Activity;onClick:()=>void}) {
-  return <button type="button" onClick={onClick} className={cn(panel,focus,"group flex min-w-0 items-start gap-3 p-4 text-left transition hover:border-brand-primary")}>
+  return <button type="button" data-activity="Explore metric" onClick={onClick} className={cn(panel,focus,"group flex min-w-0 items-start gap-3 p-4 text-left transition hover:border-brand-primary")}>
     <span className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-brand-primary"><Icon size={18} aria-hidden="true"/></span>
     <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-slate-500">{label}</span><span className="my-1 block text-3xl font-extrabold tabular-nums tracking-tight text-foreground">{value.toLocaleString()}</span><span className="block text-xs text-slate-500">{detail}</span></span>
     <ArrowRight size={14} className="mt-1 shrink-0 text-slate-400 transition group-hover:text-brand-primary" aria-hidden="true"/>
@@ -60,7 +60,7 @@ function RankedChart({items,total,onSelect,benchmark,limit=10}:{items:RankedItem
   if(!items.length)return <p className="py-8 text-center text-sm text-slate-500">No matching developments.</p>;
   return <div>
     <div className="space-y-1" aria-label="Ranked development counts">
-      {displayed.map(({name,count})=><button type="button" key={name} onClick={()=>onSelect(name)} className={cn(focus,"grid w-full grid-cols-[minmax(82px,1fr)_minmax(64px,1.5fr)_3.4rem] items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-surface-muted sm:grid-cols-[minmax(100px,1fr)_minmax(100px,1.7fr)_4.2rem]")} aria-label={`${name}: ${count} developments, ${total?(100*count/total).toFixed(1):0}% of current results. View evidence.`}>
+      {displayed.map(({name,count})=><button type="button" key={name} data-activity="Filter" onClick={()=>onSelect(name)} className={cn(focus,"grid w-full grid-cols-[minmax(82px,1fr)_minmax(64px,1.5fr)_3.4rem] items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-surface-muted sm:grid-cols-[minmax(100px,1fr)_minmax(100px,1.7fr)_4.2rem]")} aria-label={`${name}: ${count} developments, ${total?(100*count/total).toFixed(1):0}% of current results. View evidence.`}>
         <span className="min-w-0 break-words text-xs font-semibold leading-tight text-foreground">{name.includes("_")?humanize(name):name}{name===benchmark&&<span className="mt-0.5 block text-[10px] font-semibold text-status-high">Benchmark</span>}</span>
         <span className="flex h-3.5 items-center rounded-sm bg-surface-muted" aria-hidden="true"><span className="block h-full rounded-sm" style={{width:`${100*count/max}%`,background:name===benchmark?"var(--chart-4)":"var(--chart-1)"}}/></span>
         <span className="text-right text-xs font-bold tabular-nums text-foreground">{count.toLocaleString()} <span className="font-normal text-slate-500">{total?Math.round(count/total*100):0}%</span></span>
@@ -90,7 +90,7 @@ function TrendChart({points,size,undated,onSelect}:{points:TrendPoint[];size:str
   </>;
 }
 function NewsRow({row,onOpen,selected=false}:{row:DevelopmentRow;onOpen:()=>void;selected?:boolean}) {
-  return <button type="button" onClick={onOpen} aria-pressed={selected} className={cn(focus,"group flex w-full items-start gap-3 rounded-lg px-2 py-3 text-left transition",selected?"bg-[var(--accent-soft)]":"hover:bg-surface-muted")}>
+  return <button type="button" data-activity="Read development" onClick={onOpen} aria-pressed={selected} className={cn(focus,"group flex w-full items-start gap-3 rounded-lg px-2 py-3 text-left transition",selected?"bg-[var(--accent-soft)]":"hover:bg-surface-muted")}>
     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-muted text-xs font-extrabold text-slate-600">{companyOf(row).split(/\s+/).map(x=>x[0]).join("").slice(0,3).toUpperCase()}</span>
     <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-foreground">{companyOf(row)}</span><CategoryBadge value={categoryOf(row)}/><span className="text-xs text-slate-500">{fmt(dateOf(row))}</span></span><span className="mt-1 block text-sm font-bold leading-snug text-foreground group-hover:text-brand-primary">{row.title}</span>{cleanSummary(row.summary)&&<span className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">{cleanSummary(row.summary)}</span>}</span>
     <ArrowRight size={15} className="mt-1 shrink-0 text-slate-400 group-hover:text-brand-primary" aria-hidden="true"/>
@@ -165,7 +165,7 @@ function NewsWorkspace() {
         <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={()=>{setStatus("loading");setError("");setRefresh(v=>v+1);}} disabled={isLoading} className={cn(control,"inline-flex items-center gap-2 disabled:opacity-50")}><RefreshCw size={15} className={isLoading?"animate-spin":""}/> Refresh data</button><button type="button" disabled={isLoading||status==="error"||!filtered.length} onClick={()=>exportCSV(view==="feed"?feedRows:filtered)} className={cn(focus,"inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-primary px-3 text-sm font-bold text-white disabled:opacity-40")}><ArrowDownToLine size={15}/> Export CSV</button></div>
       </header>
       <div className="mt-5 flex items-center gap-5 overflow-x-auto border-b border-border" aria-label="Market intelligence views">
-        {VIEWS.map(tab=><button key={tab.id} type="button" aria-current={view===tab.id?"page":undefined} onClick={()=>navigate(tab.id)} className={cn(focus,"shrink-0 border-b-2 px-1 pb-3 pt-1 text-sm font-bold transition",view===tab.id?"border-brand-primary text-brand-primary":"border-transparent text-slate-500 hover:text-foreground")}>{tab.label}</button>)}
+        {VIEWS.map(tab=><button key={tab.id} type="button" aria-current={view===tab.id?"page":undefined} data-activity="Tab" onClick={()=>navigate(tab.id)} className={cn(focus,"shrink-0 border-b-2 px-1 pb-3 pt-1 text-sm font-bold transition",view===tab.id?"border-brand-primary text-brand-primary":"border-transparent text-slate-500 hover:text-foreground")}>{tab.label}</button>)}
       </div>
       <div className={cn(panel,"mt-4 flex flex-wrap items-end gap-3 p-3")}>
         <div className="flex size-9 items-center justify-center text-slate-500" aria-hidden="true"><Filter size={17}/></div>

@@ -363,7 +363,7 @@ export default function Morning({
               <button type="button" onClick={() => setEdit(null)}>
                 Cancel
               </button>
-              <button className={css.primary}>Save action</button>
+              <button data-activity="Save action" className={css.primary}>Save action</button>
             </form>
           ) : (
             view !== "closed" && (
@@ -469,6 +469,7 @@ export default function Morning({
                           <p>
                             {entry.action} {entry.due}{" "}
                             <button
+                              data-activity="Complete action"
                               onClick={() =>
                                 save({ ...entry, action: "", due: "" })
                               }
@@ -479,6 +480,7 @@ export default function Morning({
                         )}
                         <footer>
                           <button
+                            data-activity={entry.watching ? "Unwatch" : "Watch"}
                             aria-pressed={!!entry.watching}
                             onClick={() =>
                               save({ ...entry, watching: !entry.watching })
@@ -487,7 +489,7 @@ export default function Morning({
                             <Bookmark size={16} />
                             {entry.watching ? "Watching" : "Watch"}
                           </button>
-                          <button onClick={() => setEdit(entry)}>
+                          <button data-activity="Edit action" onClick={() => setEdit(entry)}>
                             <Plus size={16} />
                             {entry.action ? "Edit" : "Create"} action
                           </button>

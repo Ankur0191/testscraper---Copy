@@ -172,7 +172,7 @@ export default function Reports() {
               </div>
               <button
                 disabled={busy !== null}
-                onClick={() => void download(company.name, snapshot)}
+                data-activity="Download report" onClick={() => void download(company.name, snapshot)}
                 className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm text-[var(--accent)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
               >
                 <Download size={16} />

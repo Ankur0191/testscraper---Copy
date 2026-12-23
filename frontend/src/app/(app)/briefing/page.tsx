@@ -790,7 +790,7 @@ export default function BriefingPage() {
                   </div>
                   <div className="max-h-72 overflow-y-auto p-1.5">
                     {filteredCompetitors.map((company) => (
-                      <button key={company.id} type="button" onClick={() => selectCompetitor(company)} className={"flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2.5 text-left transition " + (company.id === selectedId ? "bg-[var(--accent)]/10 text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--background)] hover:text-[var(--text-primary)]")}>
+                      <button key={company.id} type="button" data-activity="Change company" onClick={() => selectCompetitor(company)} className={"flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2.5 text-left transition " + (company.id === selectedId ? "bg-[var(--accent)]/10 text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--background)] hover:text-[var(--text-primary)]")}>
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-bold">{company.name}{company.id === defaultId && " · Default"}</span>
                           <span className="mt-0.5 block truncate text-xs opacity-70">{company.is_primary ? "Primary company" : company.domain ?? company.slug}</span>
@@ -1149,7 +1149,7 @@ export default function BriefingPage() {
                   </div>
                   <div className="space-y-3 px-4 py-4">
                     {ranking.length ? ranking.map((item) => (
-                      <button key={item.competitor_id} type="button" onClick={() => setSelectedId(item.competitor_id)} className="group grid w-full grid-cols-[minmax(90px,120px)_minmax(0,1fr)_70px] items-center gap-2 text-left">
+                      <button key={item.competitor_id} type="button" data-activity="Change company" onClick={() => setSelectedId(item.competitor_id)} className="group grid w-full grid-cols-[minmax(90px,120px)_minmax(0,1fr)_70px] items-center gap-2 text-left">
                         <span className={"truncate text-sm font-semibold " + (item.competitor_id === selectedId ? "text-[var(--accent)]" : "text-[var(--text-primary)]")}>{item.competitor_name}</span>
                         <span className="h-2 overflow-hidden rounded-full bg-[var(--background)]">
                           <span className={"block h-full rounded-full group-hover:bg-[var(--accent)] " + (item.competitor_id === selectedId ? "bg-[var(--accent)]" : "bg-slate-300")} style={{ width: item.snapshot_available ? Math.max(2, (item.signal_count / maxSignalCount) * 100) + "%" : "0%" }} />

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ResearchProvider } from "./Research";
+import MemberActivity from "./MemberActivity";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import type { ServerUser } from "@/lib/auth/types";
@@ -82,6 +83,7 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
     <ResearchProvider key={organizationId + ":" + serverUser?.id}>
       <WorkspaceThemeSync />
       <NavigationDiagnostics />
+      {serverUser?.member && <MemberActivity key={serverUser.member.id} member={serverUser.member.id} />}
       <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[var(--color-background)]">
         <Sidebar
           isCollapsed={isSidebarCollapsed}
@@ -112,4 +114,3 @@ export default function AppShell({ children, serverUser }: AppShellProps) {
     </FinancialCurrencyProvider>
   );
 }
-
