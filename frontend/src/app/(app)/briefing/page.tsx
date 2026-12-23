@@ -4,7 +4,7 @@ import Morning from "./Morning";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, ArrowUpRight, Building2, BriefcaseBusiness, CheckCircle2,
-  ChevronDown, ChevronLeft, ChevronRight, Clock3, Cpu, Eye, Factory,
+  ChevronDown, ChevronLeft, ChevronRight, Clock3, Eye, Star,
   LoaderCircle, Newspaper, Radio, RefreshCw, Search, ShieldCheck, Sparkles, Target,
 } from "lucide-react";
 import { useOrgContext } from "@/lib/context/OrgContext";
@@ -24,6 +24,7 @@ type HiringCheck = {
   examples: { title: string; url: string | null; posted_at: string | null }[];
 };
 type BriefingCard = {
+  highlights?: Highlight[];
   morning_rank?: number;
   headline: string; description: string; why_it_matters: string;
   classification: "signal" | "opportunity" | "risk";
@@ -42,6 +43,7 @@ type BriefingInsight = {
   sources?: SourceItem[];
 };
 type BriefingPeriod = {
+  highlights?: Highlight[];
   morning_reviewed?: boolean;
   days: number; executive_headline: string; executive_summary: string;
   cards: BriefingCard[];
@@ -137,35 +139,92 @@ function sourceCategory(table?: string) {
   if (["developments", "news_events", "news_items"].includes(table || "")) return "News";
   return "Other";
 }
+type Highlight = {
+  phrase: string;
+  urgency: "key" | "watch" | "critical";
+  source_id: string;
+};
+
+const urgencyTheme = {
+  key: { label: "Key point", style: "bg-blue-100 text-blue-950" },
+  watch: { label: "Watch closely", style: "bg-amber-100 text-amber-950" },
+  critical: { label: "Critical · act now", style: "bg-red-700 text-white" },
+};
+
+// Earlier snapshots lack annotations. Emphasize names and figures only,
+// without inferring a deadline or urgency from a story's priority.
+function readingHighlights(value: string, saved?: Highlight[]): Highlight[] {
+  if (Array.isArray(saved)) return saved.filter(item =>
+    typeof item?.phrase === "string" && item.phrase.length > 0 && item.phrase.length <= 72 &&
+    Object.prototype.hasOwnProperty.call(urgencyTheme, item.urgency)
+  ).slice(0, 3);
+  const phrases = value.match(/\b(?:[A-Z][a-zA-Z-]+(?:\s+[A-Z][a-zA-Z-]+){1,4}|\d+(?:[.,]\d+)?%)/g) ?? [];
+  return [...new Set(phrases)].slice(0, 2).map(phrase => ({ phrase, urgency: "key", source_id: "" }));
+}
+
+function emphasize(full: string, visible: string, highlights: Highlight[]) {
+  const spans = highlights.flatMap(({ phrase, urgency }) => {
+    if (!phrase || !Object.prototype.hasOwnProperty.call(urgencyTheme, urgency)) return [];
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const start = full.search(new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, "u"));
+    const end = start + phrase.length;
+    return start < 0 || end > visible.length ? [] : [{ start, end, urgency }];
+  }).sort((a, b) => a.start - b.start);
+  if (!spans.length) return visible;
+  const result: React.ReactNode[] = [];
+  let offset = 0;
+  for (const { start, end, urgency } of spans) {
+    if (start < offset) continue;
+    const theme = urgencyTheme[urgency];
+    result.push(visible.slice(offset, start),
+      <mark key={start} title={theme.label} className={"box-decoration-clone rounded px-0.5 font-semibold " + theme.style}>
+        <span className="sr-only">{theme.label}. </span>{visible.slice(start, end)}
+      </mark>);
+    offset = end;
+  }
+  return [...result, visible.slice(offset)];
+}
+
+function initialCompany(rows: CompetitorOption[], key: string) {
+  let saved = "";
+  try {
+    if (key) saved = localStorage.getItem(key) ?? "";
+  } catch { /* Storage may be blocked in a private browser. */ }
+  const preferred = rows.find(row => row.id === saved);
+  return {
+    defaultId: preferred?.id ?? "",
+    selectedId: (preferred ?? rows.find(row => row.is_primary) ?? rows[0])?.id ?? "",
+  };
+}
+
 function EditorialVisual({ companyName, card }: { companyName: string; card: BriefingCard }) {
-  const table = card.sources?.[0]?.source_table;
-  const category = sourceCategory(table);
-  const VisualIcon = table === "technology_intelligence_findings" ? Cpu
-    : table === "industrial_facilities" ? Factory
-    : table === "social_posts" ? BriefcaseBusiness
-    : ["developments", "news_events", "news_items"].includes(table || "") ? Newspaper
-    : Building2;
+  const category = sourceCategory(card.sources?.[0]?.source_table);
+  const highlights = readingHighlights([card.description, card.why_it_matters].join(". "), card.highlights);
   return (
-    <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#eaf0f7] via-[#dce7f2] to-[#b8cce0] briefing-editorial-visual">
-      <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-white/50 blur-3xl" />
-      <div className="absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#4a79aa]/15 blur-3xl" />
-      <div className="absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(36,69,105,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(36,69,105,.12)_1px,transparent_1px)] [background-size:28px_28px]" />
-      <div className="relative flex h-full min-h-[230px] flex-col justify-between p-6 sm:p-8">
-        <div className="flex items-center justify-between gap-2">
-          <span className="rounded-full border border-white/70 bg-white/60 px-3 py-1 text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#315477] backdrop-blur">{category} intelligence</span>
-          <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-[#526e8b]">RivalMap</span>
-        </div>
-        <div className="flex flex-col items-center text-center">
-          <div className="mb-4 flex h-24 w-24 items-center justify-center rounded-[28px] border border-white/80 bg-white/55 text-[#315d8a] shadow-xl shadow-[#496d91]/10 backdrop-blur"><VisualIcon className="h-12 w-12" strokeWidth={1.35} /></div>
-          <p className="max-w-sm text-lg font-black tracking-tight text-[#213d5a]">{card.business_line || category + " development"}</p>
-          <p className="mt-1 text-xs font-medium text-[#57718c]">{card.geography || "Competitive landscape"}</p>
-        </div>
-        <div className="flex items-end justify-between gap-3">
-          <div><p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#55718f]">Company briefing</p><p className="mt-1 text-sm font-black text-[#254766]">{companyName}</p></div>
-          <span className="rounded-md border border-white/70 bg-white/55 px-2 py-1 text-[8px] font-semibold text-[#58718b]">Illustrative category visual</span>
-        </div>
+    <aside className="flex h-full flex-col justify-center gap-5 bg-gradient-to-br from-[#eef5ff] to-[#e3eef7] p-6 text-slate-900 sm:p-8">
+      <div className="flex items-center gap-2 text-sm font-bold text-blue-900">
+        <Newspaper className="h-4 w-4" />{companyName} · {category}
       </div>
-    </div>
+      <div>
+        <p className="text-xl font-bold leading-snug">{card.business_line || card.sources[0]?.source_name || category}</p>
+        {card.geography && <p className="mt-1 text-sm text-slate-700">{card.geography}</p>}
+      </div>
+      {highlights.length > 0 && (
+        <div className="space-y-3 border-t border-blue-900/15 pt-4">
+          <h3 className="text-xs font-bold uppercase tracking-widest text-slate-600">At a glance</h3>
+          {highlights.map(({ phrase, urgency }) => {
+            const theme = urgencyTheme[urgency];
+            return <div key={phrase} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className={"rounded-md px-2 py-1 text-xs font-bold " + theme.style}>{theme.label}</span>
+              <span className="text-sm font-semibold">{phrase}</span>
+            </div>;
+          })}
+        </div>
+      )}
+      {card.sources[0]?.url && <a className="inline-flex items-center gap-1 text-sm font-bold text-blue-900 hover:underline" href={card.sources[0].url} target="_blank" rel="noreferrer">
+        {card.sources[0].source_name || "Read original source"} <ArrowUpRight className="h-4 w-4" />
+      </a>}
+    </aside>
   );
 }
 
@@ -185,10 +244,11 @@ type ReadingState = {
 
 // Build the saved briefing in reading order. The clock belongs to the reader
 // so the navigation, profile query and daily intro don't rerender per word.
-function BriefingReader({ enabled, card, summary, children }: {
+function BriefingReader({ enabled, card, summary, summaryHighlights, children }: {
   enabled: boolean;
   card?: BriefingCard;
   summary: string;
+  summaryHighlights?: Highlight[];
   children: (state: ReadingState) => React.ReactNode;
 }) {
   const timeline = useMemo(() => {
@@ -245,11 +305,12 @@ function BriefingReader({ enabled, card, summary, children }: {
     return () => window.clearInterval(timer);
   }, [complete]);
 
-  function text(part: typeof timeline.headline) {
-    if (now >= part.end) return part.value;
+  function text(part: typeof timeline.headline, saved?: Highlight[]) {
+    const highlights = part === timeline.headline ? [] : readingHighlights(part.value, saved);
+    if (now >= part.end) return emphasize(part.value, part.value, highlights);
     if (!part.beats.length || now < part.beats[0].at) return null;
     return <>
-      {part.beats.filter(beat => beat.at <= now).map(beat => beat.word).join("")}
+      {emphasize(part.value, part.beats.filter(beat => beat.at <= now).map(beat => beat.word).join(""), highlights)}
       <span aria-hidden="true" className="ml-0.5 inline-block h-[1em] w-0.5 align-text-bottom bg-[var(--accent)]" />
     </>;
   }
@@ -265,8 +326,8 @@ function BriefingReader({ enabled, card, summary, children }: {
         </div>
       )}
       {children({
-        headline: text(timeline.headline), description: text(timeline.description),
-        why: text(timeline.why), outlook: text(timeline.outlook),
+        headline: text(timeline.headline), description: text(timeline.description, card?.highlights),
+        why: text(timeline.why, card?.highlights), outlook: text(timeline.outlook, summaryHighlights),
         evidence: now >= timeline.evidence, metrics: now >= timeline.metrics,
         showOutlook: now >= timeline.outlookStart,
         insights: Math.floor((now - timeline.insights) / 90) + 1,
@@ -279,6 +340,9 @@ function BriefingReader({ enabled, card, summary, children }: {
 export default function BriefingPage() {
   const { organizationId } = useOrgContext();
   const [competitors, setCompetitors] = useState<CompetitorOption[]>([]);
+  const [userId, setUserId] = useState("");
+  const [defaultId, setDefaultId] = useState("");
+  const defaultKey = userId && organizationId ? `rivalmap:briefing:default:${organizationId}:${userId}` : "";
   const [selectedId, setSelectedId] = useState("");
   const [period, setPeriod] = useState("7");
   const [search, setSearch] = useState("");
@@ -308,6 +372,7 @@ export default function BriefingPage() {
         const { data: authData, error: authError } = await supabase.auth.getUser();
         if (authError) throw authError;
         if (!authData.user) return;
+        if (!cancelled) setUserId(authData.user.id);
         const { data, error } = await supabase
           .from("profiles")
           .select("briefing_live_effects")
@@ -327,6 +392,7 @@ export default function BriefingPage() {
 
   useEffect(() => {
     let cancelled = false;
+    if (!preferenceReady) return;
     async function loadCompetitors() {
       setCompetitorsLoading(true);
       setPageError(null);
@@ -348,9 +414,9 @@ export default function BriefingPage() {
         if (!cancelled) {
           const rows = (data ?? []) as CompetitorOption[];
           setCompetitors(rows);
-          setSelectedId((current) => current && rows.some((row) => row.id === current)
-            ? current
-            : (rows.find((row) => row.is_primary)?.id ?? rows[0]?.id ?? ""));
+          const initial = initialCompany(rows, defaultKey);
+          setDefaultId(initial.defaultId);
+          setSelectedId(initial.selectedId);
         }
       } catch (error) {
         if (!cancelled) setPageError(error instanceof Error ? error.message : "Competitors could not be loaded.");
@@ -360,7 +426,7 @@ export default function BriefingPage() {
     }
     void loadCompetitors();
     return () => { cancelled = true; };
-  }, [organizationId]);
+  }, [organizationId, defaultKey, preferenceReady]);
 
   useEffect(() => {
     if (!organizationId || !competitors.length || !SUPABASE_CONFIGURED) {
@@ -548,6 +614,18 @@ export default function BriefingPage() {
     setSearch("");
   };
 
+  const toggleDefault = () => {
+    if (!selectedId || !defaultKey) return;
+    const next = defaultId === selectedId ? "" : selectedId;
+    try {
+      if (next) localStorage.setItem(defaultKey, next);
+      else localStorage.removeItem(defaultKey);
+      setDefaultId(next);
+    } catch {
+      setPageError("This browser blocked saving your default company. Enable site storage and try again.");
+    }
+  };
+
   const toggleLiveEffects = async () => {
     if (effectsSaving) return;
     const nextValue = !liveEffects;
@@ -682,11 +760,11 @@ export default function BriefingPage() {
             <Morning key={organizationId} companies={competitors} snapshots={peerSnapshots} ready={peerReady || (!competitorsLoading && !competitors.length)} />
       </div>
       <div className="mx-auto max-w-[1440px] [overflow-wrap:anywhere]">
-        <div className="mb-2 flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
+        <div className="mb-2 flex flex-col gap-2 2xl:flex-row 2xl:items-center 2xl:justify-between">
           <div className="min-w-0">
             <p className="mb-0.5 text-xs font-extrabold uppercase tracking-[0.18em] text-[var(--accent)]">RivalMap Intelligence</p>
             <h1 className="text-xl font-black leading-tight tracking-[-0.035em] text-[var(--text-primary)] sm:text-2xl">Executive briefing</h1>
-            <p className="mt-0.5 text-sm leading-5 text-[var(--text-secondary)]">Prepared competitor intelligence, cross-checked against the latest available RivalMap evidence.</p>
+            <p className="mt-0.5 text-sm leading-5 text-[var(--text-secondary)]">The latest developments, their impact and what to watch next.</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -695,13 +773,13 @@ export default function BriefingPage() {
                 type="button"
                 onClick={() => setDropdownOpen((open) => !open)}
                 aria-expanded={dropdownOpen}
-                className="flex h-9 min-w-[180px] items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-xs font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]"
+                className="flex h-9 w-44 max-w-full items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-xs font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]"
               >
                 <span className="min-w-0 truncate">{selectedCompetitor?.name ?? (competitorsLoading ? "Loading companies..." : "Select competitor")}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
               </button>
               {dropdownOpen && (
-                <div className="absolute right-0 top-11 z-30 w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+                <div className="absolute left-0 top-11 z-30 w-[min(320px,calc(100vw-6rem))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">
                   <div className="border-b border-[var(--border)] p-2.5">
                     <div className="relative">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
@@ -712,7 +790,7 @@ export default function BriefingPage() {
                     {filteredCompetitors.map((company) => (
                       <button key={company.id} type="button" onClick={() => selectCompetitor(company)} className={"flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition " + (company.id === selectedId ? "bg-[var(--accent)]/10 text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--background)] hover:text-[var(--text-primary)]")}>
                         <span className="min-w-0">
-                          <span className="block truncate text-xs font-bold">{company.name}</span>
+                          <span className="block truncate text-sm font-bold">{company.name}{company.id === defaultId && " · Default"}</span>
                           <span className="mt-0.5 block truncate text-[13px] opacity-70">{company.is_primary ? "Primary company" : company.domain ?? company.slug}</span>
                         </span>
                         {company.id === selectedId && <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />}
@@ -724,6 +802,14 @@ export default function BriefingPage() {
               )}
             </div>
 
+            {selectedCompetitor && defaultKey && (
+              <button type="button" aria-pressed={defaultId === selectedId} onClick={toggleDefault}
+                title={defaultId === selectedId ? "Remove default on this browser" : "Open " + selectedCompetitor.name + " first on this browser"}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] font-semibold text-[var(--accent)] shadow-sm hover:border-[var(--accent)]">
+                <Star className="h-4 w-4" fill={defaultId === selectedId ? "currentColor" : "none"} />
+                {defaultId === selectedId ? "Default" : "Set default"}
+              </button>
+            )}
             <select aria-label="Briefing reporting period" value={period} onChange={(event) => setPeriod(event.target.value)} className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] font-semibold text-[var(--text-primary)] shadow-sm outline-none focus:border-[var(--accent)]">
               {PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
@@ -757,10 +843,21 @@ export default function BriefingPage() {
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
           <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
             <Clock3 className="h-3.5 w-3.5" />
-            {currentSnapshot ? <>Prepared {formatDate(currentSnapshot.generated_at, true)} · {formatDate(currentSnapshot.snapshot_date)}</> : "Waiting for the first prepared briefing snapshot"}
+            {currentSnapshot ? <>Prepared {formatDate(currentSnapshot.generated_at, true)}</> : "Waiting for the first prepared briefing snapshot"}
           </div>
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
-            {manualRunActive ? "Preparing · " + manualRun?.progress + "%" : manualRun?.status === "failed" ? "Last attempt failed" : currentSnapshot?.status === "limited_evidence" ? "Limited source coverage" : currentSnapshot ? "Precomputed intelligence" : "No snapshot yet"}
+          {currentSnapshot && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-[var(--text-secondary)]">
+              <span className="font-bold">Highlights</span>
+              {Object.entries(urgencyTheme).map(([key, theme]) => (
+                <span key={key} className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className={"h-2 w-2 rounded-full " + (key === "critical" ? "bg-red-700" : key === "watch" ? "bg-amber-500" : "bg-blue-500")} />
+                  {theme.label}
+                </span>
+              ))}
+            </div>
+          )}
+          <span className="empty:hidden text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+            {manualRunActive ? "Preparing · " + manualRun?.progress + "%" : manualRun?.status === "failed" ? "Last attempt failed" : currentSnapshot?.status === "limited_evidence" ? "Limited source coverage" : currentSnapshot ? "" : "No snapshot yet"}
           </span>
         </div>
 
@@ -843,6 +940,7 @@ export default function BriefingPage() {
             key={[selectedId, period, currentSnapshot.id, currentSnapshot.generated_at, liveEffects].join(":")}
             enabled={liveEffects}
             card={activeCard}
+            summaryHighlights={currentPeriod.highlights}
             summary={currentPeriod.executive_summary || ""}
           >
             {reader => (<>
@@ -860,7 +958,7 @@ export default function BriefingPage() {
                           <div className="flex min-w-0 flex-col p-5 sm:p-6">
                             <div>
                               <div className="mb-2 flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.17em] text-[var(--accent)]"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Executive briefing</span>
+                                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.17em] text-[var(--accent)]"><span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />{selectedCompetitor.name}</span>
                                 <span className={"rounded-full border px-2 py-1 text-xs font-bold uppercase tracking-wide " + classificationStyle(card.classification)}>{card.classification}</span>
                                 <span className={"inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs font-bold " + verificationStyle(card.verification_status)}>
                                   <ShieldCheck className="h-3 w-3" />{verificationLabel(card.verification_status)}
@@ -869,7 +967,7 @@ export default function BriefingPage() {
                               <h2 className="max-w-3xl text-[22px] font-black leading-[1.1] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[25px] lg:text-[28px]">{reader.headline}</h2>
                               {reader.description && <p className="mt-4 max-w-[66ch] text-base leading-[1.7] text-[var(--text-primary)] lg:text-[17px]">{reader.description}</p>}
                               {reader.why && (
-                              <div className="my-4 max-w-[68ch] border-l-[3px] border-[var(--accent)] pl-4">
+                              <div className="my-4 max-w-[68ch] border-l-[3px] border-[var(--accent)] bg-[var(--background)] rounded-r-xl px-4 py-3">
                                 <h3 className="text-base font-bold text-[var(--text-primary)]">Why it matters</h3>
                                 <p className="mt-1 text-[15px] leading-[1.7] text-[var(--text-primary)] sm:text-base">{reader.why}</p>
                               </div>
@@ -923,7 +1021,7 @@ export default function BriefingPage() {
                             {reader.evidence && <div className="mt-5 flex flex-wrap items-center gap-2">
                               {card.geography && <span className="rounded-md bg-[var(--background)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--text-secondary)]">{card.geography}</span>}
                               {card.business_line && <span className="rounded-md bg-[var(--background)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--text-secondary)]">{card.business_line}</span>}
-                              {card.priority === "high" && <span className="rounded-md bg-rose-50 px-2.5 py-1.5 text-[13px] font-bold text-rose-700">High priority</span>}
+                              {card.priority === "high" && <span className="rounded-md bg-violet-50 px-2.5 py-1.5 text-[13px] font-bold text-violet-800">High priority</span>}
                               {card.sources.slice(0, 2).map((source) => source.url && (
                                 <a key={source.id} href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-[13px] font-bold text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]">
                                   {source.source_name || "View source"} <ArrowUpRight className="h-3 w-3" />
@@ -937,7 +1035,7 @@ export default function BriefingPage() {
                                 <img key={currentSnapshot.id + "-" + period + "-" + activeSlide + "-" + index} src={card.image_url} alt={card.headline} className="h-full w-full object-cover" loading="eager" />
                                 <span className="absolute bottom-3 left-3 rounded-md bg-black/55 px-2 py-1 text-xs font-semibold text-white backdrop-blur">Open source image ↗</span>
                               </a>
-                            ) : <EditorialVisual companyName={selectedCompetitor.name} card={card} />}
+                            ) : reader.evidence ? <EditorialVisual companyName={selectedCompetitor.name} card={card} /> : null}
                           </div>
                         </article>
                       ))}
