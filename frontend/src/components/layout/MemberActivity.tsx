@@ -81,10 +81,13 @@ function collect(member: string, session: string, path: string) {
     if (target && !target.closest("[data-private]")) count(actionName(target));
   }, opts);
   document.addEventListener("change", event => {
+    if (event.target instanceof HTMLInputElement && event.target.matches('input[type="search"], [aria-label^="Search"], [placeholder^="Search"]')) count("Search");
     if (event.target instanceof HTMLSelectElement)
       count(event.target.getAttribute("aria-label") === "Briefing reporting period" ? "Change period" : "Filter");
   }, opts);
-  document.addEventListener("submit", () => count("Submit"), opts);
+  document.addEventListener("submit", event => {
+    if (!event.submitter?.hasAttribute("data-activity")) count("Submit");
+  }, opts);
   document.addEventListener("scroll", () => {
     if (performance.now() - lastScroll > 1200) count("Scroll");
     lastScroll = performance.now();

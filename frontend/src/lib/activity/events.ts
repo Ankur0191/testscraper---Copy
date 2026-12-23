@@ -12,7 +12,8 @@ const tabs = ["overview","hiring","financials","technology","governance","news",
 const details = ["competitors","financials","governance","technology","hiring","news","reports"];
 const actions = ["Button", "Navigation", "Link", "External link", "Tab", "Filter", "Submit", "Scroll",
   "Prepare briefing", "Change period", "Set default", "Next story", "Previous story", "Ask RivalMap",
-  "Open report", "Save", "Export", "Search", "Toggle live reveal", "Open details", "Change company"];
+  "Download report", "Watch", "Unwatch", "Edit action", "Save action", "Complete action",
+  "Read development", "Explore metric", "Refresh", "Clear filters", "Replay", "Show all", "Save", "Export", "Search", "Toggle live reveal", "Open details", "Change company"];
 const screens = new Set(["Other", ...Object.values(routes), ...details.map(key => routes[key]+" detail"),
   ...tabs.map(t => "Competitor · "+t), ...tabs.map(t => "LEAP · "+t)]);
 
@@ -28,6 +29,8 @@ export function screenName(path: string, hash: string) {
 }
 
 export function actionName(el: Element) {
+  const tag = el.getAttribute("data-activity");
+  if (tag && actions.includes(tag)) return tag;
   const hint = el.getAttribute("aria-label") || el.getAttribute("title") || el.textContent?.trim() || "";
   const match = actions.find(a => hint.toLowerCase() === a.toLowerCase());
   if (match) return match;
