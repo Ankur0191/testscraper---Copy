@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import Morning from "./Morning";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -206,7 +207,7 @@ function EditorialVisual({ companyName, card }: { companyName: string; card: Bri
         <Newspaper className="h-4 w-4" />{companyName} · {category}
       </div>
       <div>
-        <p className="text-xl font-bold leading-snug">{card.business_line || card.sources[0]?.source_name || category}</p>
+        <p className="text-base font-bold leading-snug">{card.business_line || card.sources[0]?.source_name || category}</p>
         {card.geography && <p className="mt-1 text-sm text-slate-700">{card.geography}</p>}
       </div>
       {highlights.length > 0 && (
@@ -228,6 +229,12 @@ function EditorialVisual({ companyName, card }: { companyName: string; card: Bri
   );
 }
 
+// Stored summaries may include escaped line breaks or pasted /n separators.
+// Normalize before timing the reveal so its final frame matches static text.
+function summaryText(value: string) {
+  return value.replace(/\\r\\n|\\[rn]|(?:^|\s)\/n(?=\s|[A-Z]|$)/g, " ").replace(/\s+/g, " ").trim();
+}
+
 type ReadingState = {
   headline: React.ReactNode;
   description: React.ReactNode;
@@ -244,11 +251,12 @@ type ReadingState = {
 
 // Build the saved briefing in reading order. The clock belongs to the reader
 // so the navigation, profile query and daily intro don't rerender per word.
-function BriefingReader({ enabled, card, summary, summaryHighlights, children }: {
+function BriefingReader({ enabled, card, summary, summaryHighlights, controls, children }: {
   enabled: boolean;
   card?: BriefingCard;
   summary: string;
   summaryHighlights?: Highlight[];
+  controls: HTMLDivElement | null;
   children: (state: ReadingState) => React.ReactNode;
 }) {
   const timeline = useMemo(() => {
@@ -271,7 +279,7 @@ function BriefingReader({ enabled, card, summary, summaryHighlights, children }:
     const evidence = time;
     const metrics = pause(150);
     const outlookStart = pause(130);
-    const outlook = write(summary, 32);
+    const outlook = write(summaryText(summary), 32);
     const insights = pause(100);
     const developments = pause(9 * 90);
     const end = pause(180);
@@ -318,12 +326,10 @@ function BriefingReader({ enabled, card, summary, summaryHighlights, children }:
   const finish = () => setElapsed(Infinity);
   return (
     <>
-      {enabled && !reduced && (
-        <div className="mb-3 flex items-center justify-between gap-3 text-sm">
-          <span role="status" className="text-[var(--text-secondary)]">{complete ? "Briefing ready" : "Revealing prepared briefing…"}</span>
-          <button type="button" className="font-bold text-[var(--accent)] hover:underline"
-            onClick={complete ? () => setElapsed(0) : finish}>{complete ? "Replay" : "Show all"}</button>
-        </div>
+      {enabled && !reduced && controls && createPortal(
+        <button type="button" className="h-8 min-w-16 rounded-lg px-2 text-xs font-bold text-[var(--accent)] hover:bg-[var(--surface)]"
+          onClick={complete ? () => setElapsed(0) : finish}>{complete ? "Replay" : "Show all"}</button>,
+        controls,
       )}
       {children({
         headline: text(timeline.headline), description: text(timeline.description, card?.highlights),
@@ -340,6 +346,7 @@ function BriefingReader({ enabled, card, summary, summaryHighlights, children }:
 export default function BriefingPage() {
   const { organizationId } = useOrgContext();
   const [competitors, setCompetitors] = useState<CompetitorOption[]>([]);
+  const [readerControls, setReaderControls] = useState<HTMLDivElement | null>(null);
   const [userId, setUserId] = useState("");
   const [defaultId, setDefaultId] = useState("");
   const defaultKey = userId && organizationId ? `rivalmap:briefing:default:${organizationId}:${userId}` : "";
@@ -755,48 +762,43 @@ export default function BriefingPage() {
   const manualRunActive = manualRun?.status === "running" || manualRun?.status === "queued";
 
   return (
-    <main className="min-h-full bg-[var(--background)] px-3 py-4 sm:px-5 lg:px-7">
+    <main className="min-h-full bg-[var(--background)] px-3 py-2.5 sm:px-5 lg:px-6">
       <div className="mx-auto max-w-[1500px]">
             <Morning key={organizationId} companies={competitors} snapshots={peerSnapshots} ready={peerReady || (!competitorsLoading && !competitors.length)} />
       </div>
       <div className="mx-auto max-w-[1440px] [overflow-wrap:anywhere]">
-        <div className="mb-2 flex flex-col gap-2 2xl:flex-row 2xl:items-center 2xl:justify-between">
-          <div className="min-w-0">
-            <p className="mb-0.5 text-xs font-extrabold uppercase tracking-[0.18em] text-[var(--accent)]">RivalMap Intelligence</p>
-            <h1 className="text-xl font-black leading-tight tracking-[-0.035em] text-[var(--text-primary)] sm:text-2xl">Executive briefing</h1>
-            <p className="mt-0.5 text-sm leading-5 text-[var(--text-secondary)]">The latest developments, their impact and what to watch next.</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+        <header className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <h1 className="shrink-0 text-lg font-extrabold leading-6 tracking-tight text-[var(--text-primary)]">Executive briefing</h1>
+          <div className="flex max-w-full flex-wrap items-center gap-1.5 text-xs">
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setDropdownOpen((open) => !open)}
                 aria-expanded={dropdownOpen}
-                className="flex h-9 w-44 max-w-full items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-left text-xs font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]"
+                className="flex h-8 w-40 max-w-full items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-left text-xs font-semibold text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent)]"
               >
                 <span className="min-w-0 truncate">{selectedCompetitor?.name ?? (competitorsLoading ? "Loading companies..." : "Select competitor")}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
               </button>
               {dropdownOpen && (
-                <div className="absolute left-0 top-11 z-30 w-[min(320px,calc(100vw-6rem))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+                <div className="absolute left-0 top-9 z-30 w-[min(320px,calc(100vw-6rem))] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">
                   <div className="border-b border-[var(--border)] p-2.5">
                     <div className="relative">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
-                      <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search a company..." className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
+                      <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search a company..." className="h-8 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]" />
                     </div>
                   </div>
                   <div className="max-h-72 overflow-y-auto p-1.5">
                     {filteredCompetitors.map((company) => (
-                      <button key={company.id} type="button" onClick={() => selectCompetitor(company)} className={"flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition " + (company.id === selectedId ? "bg-[var(--accent)]/10 text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--background)] hover:text-[var(--text-primary)]")}>
+                      <button key={company.id} type="button" onClick={() => selectCompetitor(company)} className={"flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2.5 text-left transition " + (company.id === selectedId ? "bg-[var(--accent)]/10 text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--background)] hover:text-[var(--text-primary)]")}>
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-bold">{company.name}{company.id === defaultId && " · Default"}</span>
-                          <span className="mt-0.5 block truncate text-[13px] opacity-70">{company.is_primary ? "Primary company" : company.domain ?? company.slug}</span>
+                          <span className="mt-0.5 block truncate text-xs opacity-70">{company.is_primary ? "Primary company" : company.domain ?? company.slug}</span>
                         </span>
                         {company.id === selectedId && <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />}
                       </button>
                     ))}
-                    {!filteredCompetitors.length && <p className="px-3 py-4 text-xs text-[var(--text-secondary)]">No matching companies.</p>}
+                    {!filteredCompetitors.length && <p className="px-2.5 py-4 text-xs text-[var(--text-secondary)]">No matching companies.</p>}
                   </div>
                 </div>
               )}
@@ -805,12 +807,12 @@ export default function BriefingPage() {
             {selectedCompetitor && defaultKey && (
               <button type="button" aria-pressed={defaultId === selectedId} onClick={toggleDefault}
                 title={defaultId === selectedId ? "Remove default on this browser" : "Open " + selectedCompetitor.name + " first on this browser"}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] font-semibold text-[var(--accent)] shadow-sm hover:border-[var(--accent)]">
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--accent)] shadow-sm hover:border-[var(--accent)]">
                 <Star className="h-4 w-4" fill={defaultId === selectedId ? "currentColor" : "none"} />
                 {defaultId === selectedId ? "Default" : "Set default"}
               </button>
             )}
-            <select aria-label="Briefing reporting period" value={period} onChange={(event) => setPeriod(event.target.value)} className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] font-semibold text-[var(--text-primary)] shadow-sm outline-none focus:border-[var(--accent)]">
+            <select aria-label="Briefing reporting period" value={period} onChange={(event) => setPeriod(event.target.value)} className="h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] shadow-sm outline-none focus:border-[var(--accent)]">
               {PERIODS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
             <button
@@ -819,47 +821,56 @@ export default function BriefingPage() {
               disabled={effectsSaving || !preferenceReady}
               aria-pressed={liveEffects}
               title="Save the progressive reading preference to your personal profile"
-              className={"inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-bold shadow-sm transition " + (liveEffects ? "border-violet-300 bg-violet-50 text-violet-800" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]") + " disabled:opacity-60"}
+              className={"inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold shadow-sm transition " + (liveEffects ? "border-violet-300 bg-violet-50 text-violet-800" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]") + " disabled:opacity-60"}
             >
               {effectsSaving ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
               Live reveal {liveEffects ? "On" : "Off"}
             </button>
+            <div ref={setReaderControls} className="empty:hidden" />
             <button
               type="button"
               onClick={() => void startManualPreparation()}
               disabled={!selectedId || manualRequestLoading || manualRunActive}
               title="Force-generate the selected competitor briefing now"
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-[13px] font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-2.5 text-xs font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {manualRunActive || manualRequestLoading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
               {manualRunActive ? "Preparing..." : "Prepare now"}
             </button>
-            <button type="button" onClick={() => void refreshSnapshot()} disabled={snapshotLoading || !selectedId} title="Reload the latest prepared snapshot" className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm transition hover:text-[var(--accent)] disabled:opacity-50">
+            <button type="button" onClick={() => void refreshSnapshot()} disabled={snapshotLoading || !selectedId} title="Reload the latest prepared snapshot" className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-sm transition hover:text-[var(--accent)] disabled:opacity-50">
               {snapshotLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             </button>
+            <details className="relative" onKeyDown={event => {
+              if (event.key === "Escape") {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }
+            }} onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false;
+            }}>
+              <summary className="flex h-8 cursor-pointer list-none items-center gap-1 rounded-lg px-2 font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface)]">
+                Details <ChevronDown className="h-3.5 w-3.5" />
+              </summary>
+              <div className="absolute right-0 top-9 z-30 w-max max-w-[calc(100vw-6rem)] space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--text-primary)] shadow-lg">
+                <div className="flex items-center gap-2">
+                  <Clock3 className="h-4 w-4" />
+                  {currentSnapshot ? "Prepared " + formatDate(currentSnapshot.generated_at, true) : "No briefing prepared yet"}
+                </div>
+                <div className="space-y-2 border-t border-[var(--border)] pt-2">
+                  <p className="font-bold">Highlight guide</p>
+                  {Object.entries(urgencyTheme).map(([key, theme]) => (
+                    <p key={key}><span className={"rounded px-1.5 py-0.5 font-semibold " + theme.style}>{theme.label}</span></p>
+                  ))}
+                </div>
+              </div>
+            </details>
           </div>
-        </div>
-
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
-          <div className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
-            <Clock3 className="h-3.5 w-3.5" />
-            {currentSnapshot ? <>Prepared {formatDate(currentSnapshot.generated_at, true)}</> : "Waiting for the first prepared briefing snapshot"}
-          </div>
-          {currentSnapshot && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-[var(--text-secondary)]">
-              <span className="font-bold">Highlights</span>
-              {Object.entries(urgencyTheme).map(([key, theme]) => (
-                <span key={key} className="inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className={"h-2 w-2 rounded-full " + (key === "critical" ? "bg-red-700" : key === "watch" ? "bg-amber-500" : "bg-blue-500")} />
-                  {theme.label}
-                </span>
-              ))}
-            </div>
-          )}
-          <span className="empty:hidden text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
-            {manualRunActive ? "Preparing · " + manualRun?.progress + "%" : manualRun?.status === "failed" ? "Last attempt failed" : currentSnapshot?.status === "limited_evidence" ? "Limited source coverage" : currentSnapshot ? "" : "No snapshot yet"}
-          </span>
-        </div>
+        </header>
+        {(manualRunActive || currentSnapshot?.status === "limited_evidence") && (
+          <p role="status" className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">
+            {manualRunActive ? "Preparing · " + manualRun?.progress + "%" : "Limited source coverage"}
+          </p>
+        )}
 
         {pageError && (
           <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
@@ -938,6 +949,7 @@ export default function BriefingPage() {
         ) : (
           <BriefingReader
             key={[selectedId, period, currentSnapshot.id, currentSnapshot.generated_at, liveEffects].join(":")}
+            controls={readerControls}
             enabled={liveEffects}
             card={activeCard}
             summaryHighlights={currentPeriod.highlights}
@@ -955,7 +967,7 @@ export default function BriefingPage() {
                   <>
                     {cards.map((card, index) => card !== activeCard ? null : (
                       <article key={index} className="grid min-h-[275px] grid-cols-1 md:grid-cols-[minmax(0,3fr)_minmax(240px,2fr)]">
-                          <div className="flex min-w-0 flex-col p-5 sm:p-6">
+                          <div className="flex min-w-0 flex-col p-4 sm:p-5">
                             <div>
                               <div className="mb-2 flex flex-wrap items-center gap-2">
                                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.17em] text-[var(--accent)]"><span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />{selectedCompetitor.name}</span>
@@ -964,12 +976,12 @@ export default function BriefingPage() {
                                   <ShieldCheck className="h-3 w-3" />{verificationLabel(card.verification_status)}
                                 </span>
                               </div>
-                              <h2 className="max-w-3xl text-[22px] font-black leading-[1.1] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[25px] lg:text-[28px]">{reader.headline}</h2>
-                              {reader.description && <p className="mt-4 max-w-[66ch] text-base leading-[1.7] text-[var(--text-primary)] lg:text-[17px]">{reader.description}</p>}
+                              <h2 className="max-w-3xl text-xl font-extrabold leading-[1.2] tracking-tight text-[var(--text-primary)] sm:text-[22px]">{reader.headline}</h2>
+                              {reader.description && <p className="mt-2.5 text-[15px] leading-6 text-[var(--text-primary)]">{reader.description}</p>}
                               {reader.why && (
-                              <div className="my-4 max-w-[68ch] border-l-[3px] border-[var(--accent)] bg-[var(--background)] rounded-r-xl px-4 py-3">
-                                <h3 className="text-base font-bold text-[var(--text-primary)]">Why it matters</h3>
-                                <p className="mt-1 text-[15px] leading-[1.7] text-[var(--text-primary)] sm:text-base">{reader.why}</p>
+                              <div className="my-3 border-l-[3px] border-[var(--accent)] bg-[var(--background)] rounded-r-xl px-4 py-3">
+                                <h3 className="text-sm font-bold text-[var(--text-primary)]">Why it matters</h3>
+                                <p className="mt-1 text-sm leading-[1.6] text-[var(--text-primary)]">{reader.why}</p>
                               </div>
                             )}
                               {reader.evidence && (card.hiring_checks.length > 0 || card.cross_checks.length > 0) && (
@@ -1062,9 +1074,9 @@ export default function BriefingPage() {
                 )}
               </section>
 
-              {reader.metrics && <section className="mt-6">
+              {reader.metrics && <section className="mt-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xl font-bold text-[var(--text-primary)]">Executive snapshot</h2>
+                  <h2 className="text-base font-bold text-[var(--text-primary)]">Executive snapshot</h2>
                   <span className="text-[13px] text-[var(--text-secondary)]">
                     {currentSnapshot.source_counts?.total_evidence_records ?? 0} records in 90-day evidence pool
                     {" · "}{(currentSnapshot.source_counts?.active_hiring_openings_observed ?? 0).toLocaleString("en-IN")} active job listings observed
@@ -1080,14 +1092,14 @@ export default function BriefingPage() {
                 <p className="mt-2 text-right text-xs text-[var(--text-secondary)]">Change compares with the previous daily briefing snapshot, when available.</p>
               </section>}
 
-              {reader.showOutlook && <section className="mt-6 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+              {reader.showOutlook && <section className="mt-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-                  <div><h2 className="flex items-center gap-2 text-xl font-bold text-[var(--text-primary)]"><Eye className="h-4 w-4 text-[var(--accent)]" />Strategic outlook</h2><p className="mt-0.5 text-sm text-[var(--text-secondary)]">AI interpretation of this evidence window · implications are not confirmed facts</p></div>
+                  <div><h2 className="flex items-center gap-2 text-base font-bold text-[var(--text-primary)]"><Eye className="h-4 w-4 text-[var(--accent)]" />Strategic outlook</h2><p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">AI assessment based on the selected period</p></div>
                   <span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)]">{period}-day view</span>
                 </div>
                 <div className="px-4 py-4">
-                  {currentPeriod.executive_summary ? <p className="max-w-[74ch] text-base leading-7 text-[var(--text-primary)]">{reader.outlook}</p> : <p className="text-xs text-[var(--text-secondary)]">There is not enough source-backed evidence to produce a broader strategic summary for this period.</p>}
-                  <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {currentPeriod.executive_summary ? <p className="w-full whitespace-normal text-[15px] leading-6 text-[var(--text-primary)]">{reader.outlook}</p> : <p className="text-xs text-[var(--text-secondary)]">There is not enough source-backed evidence to produce a broader strategic summary for this period.</p>}
+                  <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {reader.insights > 0 && <InsightList title="Recommended actions" icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />} items={currentPeriod.recommended_actions ?? []} emptyText="No evidence-backed action is recommended for this period." />}
                     {reader.insights > 1 && <InsightList title="Strategic risks" icon={<AlertTriangle className="h-4 w-4 text-amber-600" />} items={currentPeriod.risks} emptyText="No material risks identified in this period." />}
                     {reader.insights > 2 && <InsightList title="Emerging opportunities" icon={<Target className="h-4 w-4 text-emerald-600" />} items={currentPeriod.opportunities} emptyText="No material opportunity identified." />}
@@ -1101,10 +1113,10 @@ export default function BriefingPage() {
                 </div>
               </section>}
 
-              {reader.developments && <section className="mt-6 grid items-start grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)]">
+              {reader.developments && <section className="mt-4 grid items-start grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(340px,0.95fr)]">
                 <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
                   <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
-                    <div><h2 className="text-xl font-bold text-[var(--text-primary)]">Latest developments</h2><p className="mt-0.5 text-sm text-[var(--text-secondary)]">Up to six curated, chronological source-backed updates</p></div>
+                    <div><h2 className="text-base font-bold text-[var(--text-primary)]">Latest developments</h2><p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">Up to six curated, chronological source-backed updates</p></div>
                     <Newspaper className="h-4 w-4 text-[var(--text-secondary)]" />
                   </div>
                   <div className="flex flex-wrap gap-1.5 border-b border-[var(--border)] px-3 py-2">
@@ -1121,8 +1133,8 @@ export default function BriefingPage() {
                       <div key={item.source_id} className="flex flex-col gap-1 sm:flex-row sm:gap-4 px-4 py-3">
                         <span className="sm:w-24 shrink-0 pt-0.5 text-xs font-semibold text-[var(--text-secondary)]">{formatDate(item.date)}</span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2"><p className="text-base font-bold leading-6 text-[var(--text-primary)]">{item.headline}</p><span className="rounded-full bg-[var(--background)] px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">{sourceCategory(item.source_table)}</span></div>
-                          {item.description && <p className="mt-1 text-[15px] leading-6 text-[var(--text-primary)]">{item.description}</p>}
+                          <div className="flex flex-wrap items-center gap-2"><p className="text-[15px] font-bold leading-5 text-[var(--text-primary)]">{item.headline}</p><span className="rounded-full bg-[var(--background)] px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">{sourceCategory(item.source_table)}</span></div>
+                          {item.description && <p className="mt-1 text-sm leading-[1.6] text-[var(--text-primary)]">{item.description}</p>}
                           {item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)] hover:underline">{item.source_name || "Source"} <ArrowUpRight className="h-2.5 w-2.5" /></a>}
                         </div>
                       </div>
@@ -1132,7 +1144,7 @@ export default function BriefingPage() {
 
                 {reader.ranking && <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
                   <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
-                    <div><h2 className="text-xl font-bold text-[var(--text-primary)]">Competitor activity ranking</h2><p className="mt-0.5 text-sm text-[var(--text-secondary)]">Tracked companies ranked by evidence volume</p></div>
+                    <div><h2 className="text-base font-bold text-[var(--text-primary)]">Competitor activity ranking</h2><p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">Tracked companies ranked by evidence volume</p></div>
                     <Target className="h-4 w-4 text-[var(--text-secondary)]" />
                   </div>
                   <div className="space-y-3 px-4 py-4">
@@ -1174,7 +1186,7 @@ function MetricCard({
         <span className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">{icon}{label}</span>
         {change && <span className="text-xs font-bold text-[var(--text-secondary)]">{change}</span>}
       </div>
-      <div className="mt-2 text-3xl font-black tracking-tight text-[var(--text-primary)] tabular-nums">{value.toLocaleString("en-IN")}</div>
+      <div className="mt-2 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] tabular-nums">{value.toLocaleString("en-IN")}</div>
       <p className="mt-1 text-xs text-[var(--text-secondary)]">{subtitle}</p>
     </div>
   );
@@ -1189,12 +1201,12 @@ function InsightList({
 }) {
   return (
     <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-      <div className="mb-3 flex items-center gap-2">{icon}<h2 className="text-[17px] font-bold text-[var(--text-primary)]">{title}</h2></div>
+      <div className="mb-3 flex items-center gap-2">{icon}<h2 className="text-[15px] font-bold text-[var(--text-primary)]">{title}</h2></div>
       <div className="space-y-3">
         {items.length ? items.map((item, index) => (
           <div key={item.headline + "-" + index} className="border-t border-[var(--border)] pt-3 first:border-0 first:pt-0">
-            <p className="text-base font-bold text-[var(--text-primary)]">{item.headline}</p>
-            <p className="mt-1 text-[15px] leading-6 text-[var(--text-primary)]">{item.description}</p>
+            <p className="text-sm font-bold leading-5 text-[var(--text-primary)]">{item.headline}</p>
+            <p className="mt-1 text-sm leading-[1.6] text-[var(--text-primary)]">{item.description}</p>
             {item.sources?.length ? (
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                 {item.sources.map((source) => source.url ? (
@@ -1208,7 +1220,7 @@ function InsightList({
               </div>
             ) : null}
           </div>
-        )) : <p className="py-2 text-[15px] leading-6 text-[var(--text-primary)]">{emptyText}</p>}
+        )) : <p className="py-2 text-sm leading-[1.6] text-[var(--text-primary)]">{emptyText}</p>}
       </div>
     </div>
   );
