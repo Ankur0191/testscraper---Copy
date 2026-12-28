@@ -397,3 +397,22 @@
   }
 }
 .dialog.inline:not([open]) {display:block;position:relative;height:auto;min-height:100%;background:transparent;color:var(--text-primary)} .dialog.inline::before,.dialog.inline::after{display:none} .inline article,.inline form{color:#102449;background:white}
+
+.dialog .desk {
+  margin-top: 22px;
+  padding: clamp(16px, 2vw, 28px);
+  border: 1px solid #ceddf6;
+  border-radius: 22px;
+  background: #f4f8ffed;
+  overflow-wrap: anywhere;
+}
+.dialog .desk h3 { margin: 0; }
+.dialog .desk button {
+  background: white;
+  border: 1px solid #cedeef;
+  color: #124cae;
+  border-radius: 10px;
+  text-align: left;
+}
+.dialog .desk button:disabled { cursor: wait; opacity: .6; }
+.dialog .desk [role="alert"] { color: #a11e25; }

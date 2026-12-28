@@ -15,10 +15,12 @@ import { useOrgContext } from "@/lib/context/OrgContext";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import type { Snapshot } from "./page";
 import "@fontsource/allura/400.css";
+import DecisionDesk from "./DecisionDesk";
 import css from "./Morning.module.css";
 
 type Company = { id: string; name: string };
 type Entry = {
+  detail?: string;
   title: string;
   url: string;
   watching?: boolean;
@@ -427,6 +429,7 @@ export default function Morning({
                     )}
                   </div>
                 )}
+                {view === "saved" && <DecisionDesk key={key} storageKey={key} items={Object.values(list)}/>}
                 <div className={guided ? css.stage : css.grid}>
                   {guided && (
                     <button
@@ -441,6 +444,7 @@ export default function Morning({
                   {rows.map((item) => {
                     const entry = list[item.url] || {
                       title: item.title,
+                      detail: item.story ? [item.story.company,item.story.date,item.story.description,item.story.why_it_matters].join(" · ") : undefined,
                       url: item.url,
                     };
                     return (

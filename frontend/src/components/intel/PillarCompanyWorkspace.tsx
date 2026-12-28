@@ -8,7 +8,7 @@ import {
   ExternalLink, FileSearch, Filter, Handshake, Landmark, Lightbulb, Network, Pencil, Save,
   Search, ShieldAlert, Sparkles, Users, X, type LucideIcon,
 } from "lucide-react";
-import { Compare, Summary, Metrics, Segments, control, primary, panel, exportRows } from "./FinancePanels";
+import { AiRatings, Compare, Summary, Metrics, Segments, control, primary, panel, exportRows } from "./FinancePanels";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import type { PillarCompetitor, PillarRecord, PillarWorkspaceData } from "@/lib/intelligence/pillarWorkspace";
 import type { TicPillar } from "@/lib/intelligence/ticPillars";
@@ -730,7 +730,7 @@ export default function PillarCompanyWorkspace({ pillar, initialData, organizati
       </header>
       <div className="mx-auto max-w-[1500px] space-y-5 px-4 py-6 lg:px-8">
        {compare?<Compare companies={initialData.competitors} all={all} select={select}/>:!company?<p>No companies available.</p>:
-       overview||activeTab==="metrics"?<FinanceOverview key={company.id+range} companyId={company.id} records={companyRecords} all={all} overview={overview} onTab={onTab} organizationId={organizationId}/>:
+       overview||activeTab==="metrics"?<AiRatings all={all} rows={companyRecords}><FinanceOverview key={company.id+range} companyId={company.id} records={companyRecords} all={all} overview={overview} onTab={onTab} organizationId={organizationId}/></AiRatings>:
        activeTab==="analysis"?<AnalysisView pillar={pillar} company={company} records={companyRecords} coverageNote={initialData.coverageNote}/>:
        activeTab==="segments"&&recordsForTab.length?<Segments rows={recordsForTab}/>:
        <section className={panel+" p-5"}>

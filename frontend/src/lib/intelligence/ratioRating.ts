@@ -39,27 +39,12 @@ export function group(r: PillarRecord) {
     return "Market valuation";
   return "Operating results";
 }
-function direction(r: PillarRecord) {
-  const name = metricName(r).toLowerCase();
-  if (
-    r.attributes.unit === "percent" &&
-    /margin|return on|revenue growth|organic growth/.test(name)
-  )
-    return 1;
-  if (r.attributes.unit !== "multiple") return 0;
-  if (/current ratio|quick ratio|interest coverage/.test(name)) return 1;
-  if (/debt\s*(\/|to)|^ev\s*\/|p\s*\/\s*e\b|^price\s*\/|^peg ratio/.test(name))
-    return -1;
-  return 0;
-}
-
 // Compare one observation per other company. Input records are newest first.
-export function rateRatio(r: PillarRecord, universe: PillarRecord[]) {
+export function peerEvidence(r: PillarRecord, universe: PillarRecord[]) {
   const a = r.attributes,
-    d = direction(r),
     value = a.value;
   if (
-    !d ||
+    (a.unit !== "multiple" && a.unit !== "percent") ||
     !r.companySlug ||
     !a.fiscalYear ||
     !a.periodType ||
@@ -101,6 +86,5 @@ export function rateRatio(r: PillarRecord, universe: PillarRecord[]) {
   if (nums.length < 2) return null;
   const mid = Math.floor(nums.length / 2);
   const median = (nums[mid] + nums[Math.floor((nums.length - 1) / 2)]) / 2;
-  const diff = Number(value.toFixed(2)) - Number(median.toFixed(2));
-  return { score: Math.sign(diff) * d, median, count: nums.length };
+  return { median, count: nums.length };
 }

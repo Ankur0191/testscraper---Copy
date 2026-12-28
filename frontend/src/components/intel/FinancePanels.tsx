@@ -1,7 +1,14 @@
 "use client";
 
 import { useOrgContext } from "@/lib/context/OrgContext";
-import { useRef, useState } from "react";
+import { useAssessments, type Assessment } from "@/lib/ai/decisions";
+import {
+  createContext,
+  useContext,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { useFinancialCurrency } from "@/lib/financial-currency/FinancialCurrencyContext";
@@ -13,7 +20,7 @@ import {
   metricName,
   period,
   group,
-  rateRatio,
+  peerEvidence,
 } from "@/lib/intelligence/ratioRating";
 
 export const control =
@@ -44,6 +51,64 @@ function Growth({ v }: { v: number | null }) {
     </span>
   );
 }
+const Ratings = createContext<Record<string, Assessment>>({});
+export function AiRatings({
+  rows,
+  all,
+  children,
+}: {
+  rows: Row[];
+  all: Row[];
+  children: ReactNode;
+}) {
+  const inputs = rows.flatMap((r) => {
+    if (
+      r.sourceTable !== "financial_facts" ||
+      !["multiple", "percent"].includes(String(r.attributes.unit)) ||
+      r.attributes.value == null
+    )
+      return [];
+    const peers = peerEvidence(r, all);
+    const unit = r.attributes.unit === "percent" ? "%" : "×";
+    return [
+      {
+        id: r.id,
+        title: r.companyName + " · " + metricName(r),
+        detail:
+          period(r) +
+          " · " +
+          r.attributes.value +
+          unit +
+          (peers
+            ? " · Median " +
+              peers.median.toFixed(2) +
+              unit +
+              " across " +
+              peers.count +
+              " other companies"
+            : " · No reliable peer benchmark"),
+      },
+    ];
+  });
+  const result = useAssessments("ratios", inputs);
+  return (
+    <Ratings.Provider value={result.labels}>
+      {result.error ? (
+        <div className="mb-3 text-sm text-amber-800">
+          {result.error}{" "}
+          <button className={control} onClick={result.retry}>
+            Retry AI ratings
+          </button>
+        </div>
+      ) : result.loading ? (
+        <p className="mb-3 text-sm text-blue-700" role="status">
+          OpenAI is reviewing financial ratios…
+        </p>
+      ) : null}
+      {children}
+    </Ratings.Provider>
+  );
+}
 export function Ratio({
   row,
   all,
@@ -55,8 +120,14 @@ export function Ratio({
   all: Row[];
   format: Format;
 }) {
-  const rating = rateRatio(row, all);
-  const score = rating?.score ?? 0;
+  const rating = peerEvidence(row, all);
+  const assessment = useContext(Ratings)[row.id];
+  const score =
+    assessment?.label === "Favorable"
+      ? 1
+      : assessment?.label === "Unfavorable"
+        ? -1
+        : 0;
   const note = rating
     ? "Median " +
       rating.median.toFixed(2) +
@@ -67,7 +138,8 @@ export function Ratio({
     : "";
   return (
     <span
-      title={note}
+      title={[assessment?.reason, note].filter(Boolean).join(" · ")}
+      tabIndex={assessment ? 0 : undefined}
       className={
         "inline-block rounded-md py-1 font-extrabold tabular-nums " +
         (large
@@ -85,7 +157,7 @@ export function Ratio({
       {format(row)}
       <span className="sr-only">
         {score > 0 ? " Favorable " : score < 0 ? " Unfavorable " : " "}
-        {note}
+        {assessment?.reason} {note}
       </span>
     </span>
   );
@@ -110,17 +182,16 @@ export function Metrics({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="max-w-3xl text-sm leading-relaxed text-slate-600">
           <strong className="text-emerald-800">✓ Favorable</strong> ·{" "}
-          <strong className="text-red-800">! Unfavorable</strong> vs. the median
-          of at least two peers for the same period.
+          <strong className="text-red-800">! Unfavorable</strong> · OpenAI
+          assessment
           <details>
             <summary className="cursor-pointer font-bold text-blue-700">
-              How are ratios rated?
+              Why this rating?
             </summary>
-            Higher returns, growth, margins, coverage and liquidity score green.
-            Lower debt and cheaper valuation multiples score green. A cheaper
-            multiple alone does not establish business quality. Equal values,
-            nonpositive multiples and insufficient comparisons stay neutral.
-            Hover over a rated value for its benchmark.
+            OpenAI evaluates each ratio using the metric, reporting period and
+            available peer median. Hover over a value for its explanation.
+            Unrated and neutral values have no color. AI assessments may be
+            wrong.
           </details>
         </div>
         <input
@@ -411,105 +482,121 @@ export function Compare({
     c.name.toLowerCase().includes(query.toLowerCase()),
   );
   return (
-    <section className={panel + " overflow-hidden"}>
-      <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-        <h2 className="text-xl font-extrabold">Peer comparison</h2>
-        <input
-          className={control}
-          aria-label="Search companies"
-          type="search"
-          placeholder="Search companies"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[810px] text-right text-sm">
-          <thead className="bg-slate-50 text-slate-600">
-            <tr>
-              {[
-                "Company",
-                "Revenue",
-                "Revenue growth",
-                "Organic growth",
-                "Operating margin",
-                "Free cash flow",
-                "Profile",
-              ].map((s) => (
-                <th className="p-4 first:text-left" key={s}>
-                  {s}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((c) => {
-              const rows = all.filter(
-                (r) =>
-                  r.sourceTable === "financial_facts" &&
-                  r.companySlug === c.slug &&
-                  r.attributes.periodType === "annual",
-              );
-              return (
-                <tr className="border-t border-slate-100" key={c.id}>
-                  <td className="p-4 text-left">
-                    <button
-                      className="font-bold text-blue-700"
-                      onClick={() => select(c.id)}
-                    >
-                      {c.name}
-                    </button>
-                  </td>
-                  {[/^revenue$/i, ...featured.slice(0, 4)].map((pattern) => {
-                    const row = latest(rows, pattern);
-                    return (
-                      <td className="p-3" key={pattern.source}>
-                        {row ? (
-                          <>
-                            <Ratio
-                              row={row}
-                              all={all}
-                              format={(r) =>
-                                r.attributes.unit === "currency"
-                                  ? formatMoney(
-                                      Number(r.attributes.value),
-                                      String(
-                                        r.attributes.originalCurrency || "",
-                                      ),
-                                      { compact: true },
-                                    )
-                                  : pct(number(r.attributes.value))
-                              }
-                            />
-                            <div className="text-xs text-slate-500">
-                              {period(row)}
-                            </div>
-                          </>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    );
-                  })}
-                  <td className="p-4">
-                    <Link
-                      className="font-bold text-blue-700"
-                      href={"/financials/" + encodeURIComponent(c.slug)}
-                    >
-                      Details
-                    </Link>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="p-5 text-sm text-slate-600">
-        {visible.length} companies · Latest annual figures per metric. ✓ Above
-        peer median · ! Below peer median
-      </p>
-    </section>
+    <AiRatings
+      all={all}
+      rows={companies.flatMap((c) => {
+        const facts = all.filter(
+          (r) =>
+            r.sourceTable === "financial_facts" &&
+            r.companySlug === c.slug &&
+            r.attributes.periodType === "annual",
+        );
+        return featured
+          .slice(0, 3)
+          .map((pattern) => latest(facts, pattern))
+          .filter(Boolean);
+      })}
+    >
+      <section className={panel + " overflow-hidden"}>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <h2 className="text-xl font-extrabold">Peer comparison</h2>
+          <input
+            className={control}
+            aria-label="Search companies"
+            type="search"
+            placeholder="Search companies"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[810px] text-right text-sm">
+            <thead className="bg-slate-50 text-slate-600">
+              <tr>
+                {[
+                  "Company",
+                  "Revenue",
+                  "Revenue growth",
+                  "Organic growth",
+                  "Operating margin",
+                  "Free cash flow",
+                  "Profile",
+                ].map((s) => (
+                  <th className="p-4 first:text-left" key={s}>
+                    {s}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((c) => {
+                const rows = all.filter(
+                  (r) =>
+                    r.sourceTable === "financial_facts" &&
+                    r.companySlug === c.slug &&
+                    r.attributes.periodType === "annual",
+                );
+                return (
+                  <tr className="border-t border-slate-100" key={c.id}>
+                    <td className="p-4 text-left">
+                      <button
+                        className="font-bold text-blue-700"
+                        onClick={() => select(c.id)}
+                      >
+                        {c.name}
+                      </button>
+                    </td>
+                    {[/^revenue$/i, ...featured.slice(0, 4)].map((pattern) => {
+                      const row = latest(rows, pattern);
+                      return (
+                        <td className="p-3" key={pattern.source}>
+                          {row ? (
+                            <>
+                              <Ratio
+                                row={row}
+                                all={all}
+                                format={(r) =>
+                                  r.attributes.unit === "currency"
+                                    ? formatMoney(
+                                        Number(r.attributes.value),
+                                        String(
+                                          r.attributes.originalCurrency || "",
+                                        ),
+                                        { compact: true },
+                                      )
+                                    : pct(number(r.attributes.value))
+                                }
+                              />
+                              <div className="text-xs text-slate-500">
+                                {period(row)}
+                              </div>
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="p-4">
+                      <Link
+                        className="font-bold text-blue-700"
+                        href={"/financials/" + encodeURIComponent(c.slug)}
+                      >
+                        Details
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="p-5 text-sm text-slate-600">
+          {visible.length} companies · Latest annual figures per metric. AI · ✓
+          Favorable · ! Unfavorable
+        </p>
+      </section>
+    </AiRatings>
   );
 }
 export function exportRows(rows: Row[]) {
