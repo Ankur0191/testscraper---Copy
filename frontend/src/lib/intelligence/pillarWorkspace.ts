@@ -155,6 +155,8 @@ function mapRow(
       metricName: nullableText(row.metric_name || row.signal_title || row.metric_code || row.topic),
       metricCode: nullableText(row.metric_code),
       fiscalYear: numberOrNull(row.fiscal_year),
+      periodType: nullableText(row.period_type),
+      periodEnd: nullableText(row.period_end),
       fiscalPeriod: nullableText(row.fiscal_period || row.period_type || row.guidance_period),
       segmentName: nullableText(row.segment_name || row.segment_type),
       segmentRevenue: numberOrNull(row.revenue),
