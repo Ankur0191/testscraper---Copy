@@ -114,5 +114,5 @@ def test_summary_highlights_are_bounded_and_grounded():
     assert check(urgent, urgent, dict(urgent, phrase="close tomorrow")) == [urgent]
     assert not check(dict(urgent, source_id="other"), dict(urgent, phrase="Bids close today"))
     assert not check(dict(urgent, phrase="sure"), dict(urgent, urgency="unknown"))
-    assert check(dict(urgent, phrase="digital assurance"))[0]["urgency"] == "watch"
+    assert not check(dict(urgent, phrase="digital assurance"))
     assert validate(None, [], set(), {}) == []

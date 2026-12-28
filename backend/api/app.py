@@ -40,6 +40,7 @@ except ImportError:
 
 from supabase_client import get_supabase
 from rag.api import router as rag_router
+from briefings.assistant import Request as DecisionRequest, run as run_decision
 
 # ── Application ────────────────────────────────────────────────────────────────
 
@@ -419,3 +420,11 @@ def scrape_engine(competitor_id: str, engine_id: str) -> dict[str, Any]:
         "organization_id": org_id,
         **result,
     }
+
+
+
+
+@app.post("/briefings/assist")
+def prepare_decision(payload: DecisionRequest, authorization: str | None = Header(default=None)):
+    user = _user_from_supabase_token(authorization)
+    return run_decision(payload, str(user["id"]), get_supabase())

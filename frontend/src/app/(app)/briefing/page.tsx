@@ -152,15 +152,13 @@ const urgencyTheme = {
   critical: { label: "Critical · act now", style: "bg-red-700 text-white" },
 };
 
-// Earlier snapshots lack annotations. Emphasize names and figures only,
-// without inferring a deadline or urgency from a story's priority.
-function readingHighlights(value: string, saved?: Highlight[]): Highlight[] {
+// Only show annotations supplied by the model.
+function readingHighlights(saved?: Highlight[]): Highlight[] {
   if (Array.isArray(saved)) return saved.filter(item =>
     typeof item?.phrase === "string" && item.phrase.length > 0 && item.phrase.length <= 72 &&
     Object.prototype.hasOwnProperty.call(urgencyTheme, item.urgency)
   ).slice(0, 3);
-  const phrases = value.match(/\b(?:[A-Z][a-zA-Z-]+(?:\s+[A-Z][a-zA-Z-]+){1,4}|\d+(?:[.,]\d+)?%)/g) ?? [];
-  return [...new Set(phrases)].slice(0, 2).map(phrase => ({ phrase, urgency: "key", source_id: "" }));
+  return [];
 }
 
 function emphasize(full: string, visible: string, highlights: Highlight[]) {
@@ -200,7 +198,7 @@ function initialCompany(rows: CompetitorOption[], key: string) {
 
 function EditorialVisual({ companyName, card }: { companyName: string; card: BriefingCard }) {
   const category = sourceCategory(card.sources?.[0]?.source_table);
-  const highlights = readingHighlights([card.description, card.why_it_matters].join(". "), card.highlights);
+  const highlights = readingHighlights(card.highlights);
   return (
     <aside className="flex h-full flex-col justify-center gap-5 bg-gradient-to-br from-[#eef5ff] to-[#e3eef7] p-6 text-slate-900 sm:p-8">
       <div className="flex items-center gap-2 text-sm font-bold text-blue-900">
@@ -314,7 +312,7 @@ function BriefingReader({ enabled, card, summary, summaryHighlights, controls, c
   }, [complete]);
 
   function text(part: typeof timeline.headline, saved?: Highlight[]) {
-    const highlights = part === timeline.headline ? [] : readingHighlights(part.value, saved);
+    const highlights = part === timeline.headline ? [] : readingHighlights(saved);
     if (now >= part.end) return emphasize(part.value, part.value, highlights);
     if (!part.beats.length || now < part.beats[0].at) return null;
     return <>

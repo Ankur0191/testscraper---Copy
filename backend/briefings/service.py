@@ -1122,7 +1122,7 @@ def _validated_highlights(
             continue
         record = evidence[source_id]
         if urgency == "critical" and not any(pattern.search(_as_text(record.get(k))) for k in ("title", "excerpt")):
-            urgency = "watch"
+            continue  # Reject unsupported urgency without inventing a replacement label.
         spans.append((index, found.start(), found.end()))
         result.append({"phrase": phrase, "urgency": urgency, "source_id": source_id})
     return result

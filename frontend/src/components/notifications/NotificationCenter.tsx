@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import CompanyLogo from "@/components/ui/CompanyLogo";
+import {useAlertLabels,AlertAssessment} from "./AlertAssessment";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import type {
   IntelligenceNotificationRow,
@@ -876,6 +877,7 @@ function FloatingNotificationBubble() {
   const [reminderNow, setReminderNow] = useState<number | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const globalNotifications = notifications.filter((notification) => notification.pillar !== "digital");
+  const alertLabels = useAlertLabels(isOpen ? globalNotifications : latestIncoming ? [latestIncoming] : []);
 
   useEffect(() => {
     if (!reminderTargetId) return;
@@ -927,6 +929,7 @@ function FloatingNotificationBubble() {
               >
                 {latestIncoming.title}
               </button>
+              <AlertAssessment feed={alertLabels} id={latestIncoming.id}/>
               {latestIncomingIsReminder ? (
                 <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">Your scheduled reminder is due. Open the alert to review the source and context.</p>
               ) : latestIncoming.summary ? (
@@ -1127,11 +1130,7 @@ function FloatingNotificationBubble() {
                       <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
                         {pillarLabel(notification.pillar)}
                       </span>
-                      {notification.label === "new" && (
-                        <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-blue-700">
-                          New
-                        </span>
-                      )}
+                      <AlertAssessment feed={alertLabels} id={notification.id}/>
                       {notification.is_new && <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />}
                     </div>
                     <button
@@ -1287,17 +1286,6 @@ function FloatingNotificationBubble() {
 
 type FeedFilter = "all" | "digital" | "industrial" | "operational";
 
-function eventMeaning(eventType: string) {
-  const meanings: Record<string, string> = {
-    technology_change: "A monitored web asset changed its detected technology stack.",
-    new_finding: "A new intelligence finding was recorded. Inferred findings should be treated as leads, not confirmed facts.",
-    industrial_facility_discovered: "A potential or supported facility was identified from a source.",
-    industrial_equipment_discovered: "Industrial equipment was found in the monitored company's footprint.",
-    industrial_evidence_added: "New source evidence was attached to an industrial capability or equipment record.",
-  };
-  return meanings[eventType] ?? "A new intelligence record was added to the monitored company workspace.";
-}
-
 export function TechnologyNotificationFeed() {
   const { notifications, competitorsById, unreadCountsByPillar, connectionState, unreadCount, markRead } = useNotificationContext();
   const [filter, setFilter] = useState<FeedFilter>("all");
@@ -1317,6 +1305,7 @@ export function TechnologyNotificationFeed() {
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
         .slice(0, 8)
     : filteredNotifications.slice(0, 8);
+  const techLabels = useAlertLabels(items);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
@@ -1403,11 +1392,7 @@ export function TechnologyNotificationFeed() {
                   <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
                     {pillarLabel(item.pillar)}
                   </span>
-                  {item.label === "new" && (
-                    <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[8px] font-black uppercase text-blue-700">
-                      New
-                    </span>
-                  )}
+                  <AlertAssessment feed={techLabels} id={item.id}/>
                   {company && <CompanyLogo name={company.name} domain={company.domain} logoUrl={company.logoUrl} size={24} compact />}
                 </div>
                 <button
@@ -1418,7 +1403,7 @@ export function TechnologyNotificationFeed() {
                   {item.title}
                 </button>
                 {item.summary && <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-gray-500">{item.summary}</p>}
-                <p className="mt-1 text-[10px] leading-relaxed text-gray-400">{eventMeaning(item.event_type)}</p>
+
                 <div className="mt-1.5 flex items-center gap-3">
                   {company?.domain && <span className="truncate text-[9px] font-medium text-gray-400">{company.domain}</span>}
                   <span className="text-[9px] font-medium text-gray-400">{formatTime(item.created_at)}</span>
