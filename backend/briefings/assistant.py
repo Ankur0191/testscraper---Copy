@@ -17,7 +17,7 @@ TASKS = {
     "scenarios": ("Scenario analysis", 0.85, "Develop upside, downside and contrarian scenarios. Specify assumptions, leading indicators, triggers, first response and what would invalidate each."),
     "brief": ("Board brief", 0.25, "Write a one-page board memo with a decision request, supporting evidence, material risks and questions for management."),
 }
-LABELS = {"alerts": ["Critical", "Watch", "Key", "Unclear"],
+LABELS = {"alerts": ["Operational", "M&A", "Financial", "Technology", "Regulatory", "Leadership", "Hiring", "Expansion", "General"],
           "ratios": ["Favorable", "Unfavorable", "Neutral"]}
 
 
@@ -68,21 +68,27 @@ def generate(client, request: Request):
         instructions += ("Classify each index exactly once. Give a reason of at most 20 words. "
                          "Never infer urgency from arrival time or the word new. ")
         instructions += (
-            "Assess urgency and impact. Critical requires explicit material and immediate action. "
-            "Watch indicates a developing risk or opportunity. Key is informational. Use Unclear when unsupported."
+            "Choose the single primary business category from the alert content. "
+            "Earnings, results, margins and capital raising are Financial. Acquisitions, mergers, "
+            "takeovers and divestitures are M&A even if values are disclosed. Operational covers "
+            "service delivery, facilities and process changes. Use General if no category fits. "
+            "Independently set urgent true only for credible immediate material risks, ongoing "
+            "disruptions or explicit near-term deadlines requiring action within 72 hours. "
+            "Routine results and stale or uncertain events are not urgent. Explain both judgments."
             if task == "alerts" else
             "Assess the company's ratio in context against the supplied same-period peers. "
             "Account for the metric's economics, leverage, valuation ambiguity and denominator issues. "
             "Use Neutral when evidence is weak, tied, ambiguous or lacks two comparable peers. "
             "A lower multiple alone does not establish quality. Do not give investment advice."
         )
+        fields = {"index": {"type": "integer"}, "label": {"type": "string", "enum": LABELS[task]},
+                  "reason": {"type": "string"}}
+        if task == "alerts":
+            fields["urgent"] = {"type": "boolean"}
+        item = {"type": "object", "additionalProperties": False, "required": list(fields), "properties": fields}
         options["text"] = {"format": {"type": "json_schema", "name": "assessments", "strict": True,
             "schema": {"type": "object", "additionalProperties": False, "required": ["labels"],
-                       "properties": {"labels": {"type": "array", "items": {
-                           "type": "object", "additionalProperties": False,
-                           "required": ["index", "label", "reason"], "properties": {
-                               "index": {"type": "integer"}, "label": {"type": "string", "enum": LABELS[task]},
-                               "reason": {"type": "string"}}}}}}}}
+                       "properties": {"labels": {"type": "array", "items": item}}}}}
     else:
         title, base, prompt = TASKS[task]
         temperature = round(min(1., max(.1, base + {"focused": -.2, "balanced": 0., "exploratory": .2}[request.creativity])), 2)
@@ -104,6 +110,8 @@ def generate(client, request: Request):
         raise ValueError("Incomplete label mapping")
     if any(x["label"] not in LABELS[task] or not x["reason"].strip() for x in labels):
         raise ValueError("Invalid label")
+    if task == "alerts" and any(type(x.get("urgent")) is not bool for x in labels):
+        raise ValueError("Missing or invalid urgency")
     return {"labels": sorted(labels, key=lambda x: x["index"])}
 
 

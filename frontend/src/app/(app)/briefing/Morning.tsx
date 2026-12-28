@@ -20,6 +20,7 @@ import css from "./Morning.module.css";
 
 type Company = { id: string; name: string };
 type Entry = {
+  alertId?: string;
   detail?: string;
   title: string;
   url: string;
@@ -247,12 +248,27 @@ export default function Morning({
     return () => clearTimeout(timer);
   }, [view, penReady]);
 
+  useEffect(() => {
+    if (!key) return;
+    function refresh() {
+      try { setList(JSON.parse(localStorage.getItem(key) || "{}")); }
+      catch { setError("Could not reload this device’s watchlist."); }
+    }
+    window.addEventListener("storage", refresh);
+    window.addEventListener("rm-watchlist", refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("rm-watchlist", refresh);
+    };
+  }, [key]);
+
   function save(entry: Entry) {
     const next = { ...list, [entry.url]: entry };
     if (!entry.watching && !entry.action) delete next[entry.url];
     try {
       localStorage.setItem(key, JSON.stringify(next));
       setList(next);
+      window.dispatchEvent(new Event("rm-watchlist"));
       setEdit(null);
       setError("");
     } catch {
@@ -442,7 +458,7 @@ export default function Morning({
                     </button>
                   )}
                   {rows.map((item) => {
-                    const entry = list[item.url] || {
+                    const entry: Entry = list[item.url] || {
                       title: item.title,
                       detail: item.story ? [item.story.company,item.story.date,item.story.description,item.story.why_it_matters].join(" · ") : undefined,
                       url: item.url,
@@ -469,6 +485,12 @@ export default function Morning({
                           </>
                         )}
                         {!item.story && <h3>{item.title}</h3>}
+                        {entry.alertId && entry.detail && (
+                          <details className="my-3 text-sm">
+                            <summary className="cursor-pointer font-bold text-blue-700">Read saved alert</summary>
+                            <p className="whitespace-pre-line">{entry.detail}</p>
+                          </details>
+                        )}
                         {entry.action && (
                           <p>
                             {entry.action} {entry.due}{" "}
@@ -497,13 +519,13 @@ export default function Morning({
                             <Plus size={16} />
                             {entry.action ? "Edit" : "Create"} action
                           </button>
-                          <a
+                          {!item.url.startsWith("/saved#alert-") && <a
                             href={item.url}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
                             Read source <ArrowUpRight size={16} />
-                          </a>
+                          </a>}
                         </footer>
                       </article>
                     );

@@ -22,7 +22,6 @@ import {
   CheckCheck,
   Clock3,
   Cpu,
-  ExternalLink,
   Factory,
   RotateCcw,
   SlidersHorizontal,
@@ -33,7 +32,7 @@ import {
 } from "lucide-react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import CompanyLogo from "@/components/ui/CompanyLogo";
-import {useAlertLabels,AlertAssessment} from "./AlertAssessment";
+import {useAlertLabels,AlertAssessment,useAlertReader,alertTone} from "./AlertAssessment";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import type {
   IntelligenceNotificationRow,
@@ -124,12 +123,6 @@ function reminderDateLabel(value: string) {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-function pillarLabel(pillar: IntelligenceNotificationRow["pillar"]) {
-  if (pillar === "digital") return "Digital";
-  if (pillar === "industrial") return "Industrial";
-  return "Operational";
 }
 
 function PillarIcon({ pillar }: { pillar: IntelligenceNotificationRow["pillar"] }) {
@@ -877,7 +870,9 @@ function FloatingNotificationBubble() {
   const [reminderNow, setReminderNow] = useState<number | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const globalNotifications = notifications.filter((notification) => notification.pillar !== "digital");
-  const alertLabels = useAlertLabels(isOpen ? globalNotifications : latestIncoming ? [latestIncoming] : []);
+  const reader = useAlertReader(markRead);
+  const popupAlert = reader.item ?? latestIncoming;
+  const alertLabels = useAlertLabels(isOpen ? globalNotifications : popupAlert ? [popupAlert] : []);
 
   useEffect(() => {
     if (!reminderTargetId) return;
@@ -890,18 +885,19 @@ function FloatingNotificationBubble() {
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key === "Escape" && !reader.item) setIsOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, setIsOpen]);
+  }, [isOpen, setIsOpen, reader.item]);
 
   const latestIncomingCompany = latestIncoming ? competitorsById[latestIncoming.competitor_id] : undefined;
   return (
     <>
+      {reader.reader(alertLabels, reader.item ? competitorsById[reader.item.competitor_id]?.name : undefined)}
       {!isOpen && latestIncoming && (
         <div
-          className="fixed z-[79] w-[min(286px,calc(100vw-24px))] rounded-2xl border border-blue-100 bg-white p-3 shadow-[0_18px_55px_rgba(31,41,55,0.2)]"
+          className={alertTone(alertLabels.labels[latestIncoming.id])+" fixed z-[79] w-[min(286px,calc(100vw-24px))] rounded-2xl border border-blue-100 bg-white p-3 shadow-[0_18px_55px_rgba(31,41,55,0.2)]"}
           style={{right: 16, bottom: 16}}
           role="status"
         >
@@ -914,15 +910,13 @@ function FloatingNotificationBubble() {
             <div className="min-w-0 flex-1">
               <div className="mb-1 flex items-center gap-1.5">
                 <span className="text-[9px] font-black uppercase tracking-widest text-blue-600">
-                  {latestIncomingIsReminder ? "Reminder due" : "New " + pillarLabel(latestIncoming.pillar) + " intelligence"}
+                  {latestIncomingIsReminder ? "Reminder due" : "New alert"}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  setFeedFilter(notificationUserStates[latestIncoming.id]?.dismissed_at ? "dismissed" : latestIncomingIsReminder ? "reminders" : "all");
-                  setIsOpen(true);
-                  void markRead(latestIncoming.id);
+                  reader.read(latestIncoming);
                   dismissIncoming();
                 }}
                 className="block text-left text-[12px] font-extrabold leading-snug text-gray-900 hover:text-blue-700"
@@ -930,13 +924,6 @@ function FloatingNotificationBubble() {
                 {latestIncoming.title}
               </button>
               <AlertAssessment feed={alertLabels} id={latestIncoming.id}/>
-              {latestIncomingIsReminder ? (
-                <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">Your scheduled reminder is due. Open the alert to review the source and context.</p>
-              ) : latestIncoming.summary ? (
-                <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-gray-500">
-                  {latestIncoming.summary}
-                </p>
-              ) : null}
             </div>
             <button
               type="button"
@@ -1114,7 +1101,7 @@ function FloatingNotificationBubble() {
               return (
               <article
                 key={notification.id}
-                className={`border-b border-gray-100 px-6 py-4 transition-colors hover:bg-gray-50/80 ${
+                className={`${alertTone(alertLabels.labels[notification.id])} border-b border-gray-100 px-5 py-4 transition-colors hover:bg-gray-50/80 ${
                   notification.is_new ? "bg-blue-50/35" : "bg-white"
                 }`}
               >
@@ -1127,37 +1114,19 @@ function FloatingNotificationBubble() {
                   })()}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
-                        {pillarLabel(notification.pillar)}
-                      </span>
+                      <span className="text-xs font-bold text-slate-600">{competitorsById[notification.competitor_id]?.name}</span>
                       <AlertAssessment feed={alertLabels} id={notification.id}/>
                       {notification.is_new && <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />}
                     </div>
                     <button
                       type="button"
-                      onClick={() => void markRead(notification.id)}
+                      onClick={() => reader.read(notification)}
                       className="mt-1 block w-full text-left text-[13px] font-extrabold leading-snug text-gray-900 hover:text-blue-700"
                     >
                       {notification.title}
                     </button>
-                    {notification.summary && (
-                      <p className="mt-1 line-clamp-3 text-[12px] leading-relaxed text-gray-500">
-                        {notification.summary}
-                      </p>
-                    )}
-                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <span className="text-[10px] font-medium text-gray-400">{formatTime(notification.created_at)}</span>
-                      {notification.source_url && (
-                        <a
-                          href={notification.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={() => void markRead(notification.id)}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:text-blue-800"
-                        >
-                          Source <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-slate-500">{formatTime(notification.created_at)}</span>
                       {personalState?.reminder_at && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">
                           <Clock3 className="h-3 w-3" />
@@ -1166,6 +1135,7 @@ function FloatingNotificationBubble() {
                       )}
                     </div>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {reader.actions(notification, alertLabels.labels[notification.id])}
                       {feedFilter !== "dismissed" && (
                         <button
                           type="button"
@@ -1306,9 +1276,11 @@ export function TechnologyNotificationFeed() {
         .slice(0, 8)
     : filteredNotifications.slice(0, 8);
   const techLabels = useAlertLabels(items);
+  const reader = useAlertReader(markRead);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+      {reader.reader(techLabels, reader.item ? competitorsById[reader.item.competitor_id]?.name : undefined)}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
         <div>
           <div className="flex items-center gap-2">
@@ -1379,7 +1351,7 @@ export function TechnologyNotificationFeed() {
           {items.map((item) => {
             const company = competitorsById[item.competitor_id];
             return (
-            <article key={item.id} className={`flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-gray-50/70 ${
+            <article key={item.id} className={`${alertTone(techLabels.labels[item.id])} flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-gray-50/70 ${
               item.is_new ? "bg-blue-50/25" : ""
             }`}>
               <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
@@ -1389,29 +1361,19 @@ export function TechnologyNotificationFeed() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
-                    {pillarLabel(item.pillar)}
-                  </span>
                   <AlertAssessment feed={techLabels} id={item.id}/>
                   {company && <CompanyLogo name={company.name} domain={company.domain} logoUrl={company.logoUrl} size={24} compact />}
                 </div>
                 <button
                   type="button"
-                  onClick={() => void markRead(item.id)}
+                  onClick={() => reader.read(item)}
                   className="mt-1 block text-left text-[11px] font-extrabold text-gray-900 hover:text-blue-700"
                 >
                   {item.title}
                 </button>
-                {item.summary && <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-gray-500">{item.summary}</p>}
-
-                <div className="mt-1.5 flex items-center gap-3">
-                  {company?.domain && <span className="truncate text-[9px] font-medium text-gray-400">{company.domain}</span>}
-                  <span className="text-[9px] font-medium text-gray-400">{formatTime(item.created_at)}</span>
-                  {item.source_url && (
-                    <a href={item.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[9px] font-bold text-blue-600 hover:text-blue-800">
-                      Source <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-slate-500">{formatTime(item.created_at)}</span>
+                  {reader.actions(item, techLabels.labels[item.id])}
                 </div>
               </div>
               {item.is_new && <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />}

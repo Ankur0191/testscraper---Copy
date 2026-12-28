@@ -1,0 +1,59 @@
+.urgent.urgent {
+  background-color: #fff1f2;
+  box-shadow: inset 4px 0 #dc2626;
+  animation: urgentPulse 1.8s ease-in-out 3;
+}
+@keyframes urgentPulse {
+  50% {
+    background-color: #fecaca;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .urgent.urgent {
+    animation: none;
+  }
+}
+.button,
+.read {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
+  background: white;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.read {
+  background: #1d4ed8;
+  color: white;
+  border-color: #1d4ed8;
+}
+.button:hover,
+.button[aria-pressed="true"] {
+  background: #eff6ff;
+  color: #1749ab;
+  border-color: #bfdbfe;
+}
+.read:hover {
+  background: #1e40af;
+}
+.reader {
+  margin: auto;
+  width: min(680px, 94vw);
+  max-height: 88dvh;
+  border: none;
+  border-radius: 22px;
+  background: white;
+  color: #10223d;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  box-shadow: 0 30px 100px #0f172a30;
+}
+.reader::backdrop {
+  background: #0f172a66;
+  backdrop-filter: blur(3px);
+}

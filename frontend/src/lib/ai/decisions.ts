@@ -5,7 +5,7 @@ import { useOrgContext } from "@/lib/context/OrgContext";
 
 export type Evidence = { title: string; detail: string };
 export type Creativity = "focused" | "balanced" | "exploratory";
-export type Assessment = { label: string; reason: string };
+export type Assessment = { label: string; reason: string; urgent?: boolean };
 export async function assist<T>(
   organization_id: string,
   task: string,
@@ -61,7 +61,7 @@ export function useAssessments(task: "alerts" | "ratios", items: Labeled[]) {
   useEffect(() => {
     if (!organizationId || !userId || !items.length) return;
     let stopped = false;
-    const scope = "rm:v1:" + organizationId + ":" + userId + ":" + task;
+    const scope = "rm:v2:" + organizationId + ":" + userId + ":" + task;
     const labels: Record<string, Assessment> = {};
     const fingerprint = (item: Labeled) =>
       JSON.stringify([item.title, item.detail]);
@@ -97,7 +97,11 @@ export function useAssessments(task: "alerts" | "ratios", items: Labeled[]) {
             pending.set(request, promise);
           }
           const data = await promise;
-          if (data.labels?.length !== batch.length)
+          if (
+            data.labels?.length !== batch.length ||
+            (task === "alerts" &&
+              data.labels.some((item) => typeof item.urgent !== "boolean"))
+          )
             throw new Error("Incomplete AI response.");
           batch.forEach((item, i) => {
             const result = data.labels[i];
