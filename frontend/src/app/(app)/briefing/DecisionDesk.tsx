@@ -7,7 +7,7 @@ import {
   GitBranch,
   Presentation,
   Download,
-  Printer,
+  FileDown,
 } from "lucide-react";
 import { assist, type Creativity } from "@/lib/ai/decisions";
 import { useOrgContext } from "@/lib/context/OrgContext";
@@ -71,26 +71,36 @@ function download(doc: Document) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-function printDoc(doc: Document) {
-  const win = window.open("", "_blank");
-  if (!win) return false;
-  win.opener = null;
-  win.document.title = "RivalMap · " + doc.title;
-  const main = win.document.createElement("main");
-  main.style.cssText =
-    "margin:40px auto;max-width:720px;font:16px/1.6 system-ui;color:#12243e;overflow-wrap:anywhere";
-  exportText(doc)
-    .split("\n")
-    .forEach((line) => {
-      const el = win.document.createElement(
-        line.startsWith("# ") ? "h1" : line.startsWith("#") ? "h2" : "p",
+function PdfButton({ doc }: { doc: Document }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function save() {
+    setBusy(true);
+    setError(false);
+    try {
+      const { decisionPdf } = await import("@/lib/ai/decisionPdf");
+      decisionPdf(doc, location.origin).save(
+        "RivalMap-" +
+          doc.title.replaceAll(" ", "-") +
+          "-" +
+          doc.created.slice(0, 10) +
+          ".pdf",
       );
-      el.textContent = line.replace(/^#+\s*/, "").replaceAll("**", "");
-      main.appendChild(el);
-    });
-  win.document.body.appendChild(main);
-  win.print();
-  return true;
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button disabled={busy} onClick={save}>
+        <FileDown size={16} />
+        {busy ? "Preparing PDF…" : "Download PDF"}
+      </button>
+      {error && <span role="alert">PDF export failed. Please retry.</span>}
+    </>
+  );
 }
 export default function DecisionDesk({
   items,
@@ -253,8 +263,9 @@ export default function DecisionDesk({
                 <button onClick={() => setActive(d)}>
                   {d.title} · {new Date(d.created).toLocaleString()}
                 </button>
+                <PdfButton doc={d} />
                 <button onClick={() => download(d)}>
-                  <Download size={15} /> Download
+                  <Download size={15} /> Markdown
                 </button>
               </div>
             ))}
@@ -276,15 +287,7 @@ export default function DecisionDesk({
               <Download size={16} />
               Download Markdown
             </button>
-            <button
-              onClick={() => {
-                if (!printDoc(active))
-                  setError("Allow popups to print or save a PDF.");
-              }}
-            >
-              <Printer size={16} />
-              Print / Save PDF
-            </button>
+            <PdfButton doc={active} />
           </div>
           {active.body.split("\n").map((line, i) =>
             line.startsWith("#") ? (
