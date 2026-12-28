@@ -8,6 +8,7 @@ import {
   ExternalLink, FileSearch, Filter, Handshake, Landmark, Lightbulb, Network, Pencil, Save,
   Search, ShieldAlert, Sparkles, Users, X, type LucideIcon,
 } from "lucide-react";
+import { Compare, Summary, Metrics, Segments, control, primary, panel, exportRows } from "./FinancePanels";
 import CompanyLogo from "@/components/ui/CompanyLogo";
 import type { PillarCompetitor, PillarRecord, PillarWorkspaceData } from "@/lib/intelligence/pillarWorkspace";
 import type { TicPillar } from "@/lib/intelligence/ticPillars";
@@ -234,22 +235,12 @@ function CompanyProfile({ company }: { company: PillarCompetitor }) {
   </div>;
 }
 
-function FinanceOverview({ records, accent, organizationId, companyId }: {
-  records: PillarRecord[];
-  accent: string;
-  organizationId: string;
-  companyId?: string;
-}) {
-  const { currency, formatMoney } = useFinancialCurrency();
-  const facts = records.filter((record) => record.sourceTable === "financial_facts");
-  const sources = records.filter((record) => record.sourceTable === "financial_sources");
-  const segments = records.filter((record) => record.sourceTable === "financial_segments");
-  const signals = records.filter((record) => record.sourceTable === "financial_signals");
-  const numeric = facts.filter((record) => numericAttr(record, "value") != null);
-  const valuation = numeric.filter((record) => String(attr(record, "unit")) === "multiple");
-  const operating = numeric.filter((record) => String(attr(record, "unit")) !== "multiple");
-  const displayMetrics = [...operating.slice(0, 18), ...valuation.slice(0, 24)];
-
+function FinanceOverview({records,all,organizationId,companyId,onTab,overview}:{
+ records:PillarRecord[];all:PillarRecord[];organizationId:string;companyId:string;onTab:(id:string)=>void;overview:boolean;
+}){
+ const {currency,formatMoney}=useFinancialCurrency();
+ const segments=records.filter(r=>r.sourceTable==="financial_segments");
+ const displayMetrics=records.filter(r=>r.sourceTable==="financial_facts" && numericAttr(r,"value")!=null);
   const [layoutOrder, setLayoutOrder] = useState<string[]>([]);
   const [savedLayoutOrder, setSavedLayoutOrder] = useState<string[]>([]);
   const [isEditingLayout, setIsEditingLayout] = useState(false);
@@ -394,21 +385,14 @@ function FinanceOverview({ records, accent, organizationId, companyId }: {
     }
   }
 
-  return <div className="space-y-3">
-    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-      <Metric icon={Database} value={sources.length} label="Financial sources"/>
-      <Metric icon={BarChart3} value={facts.length} label="Extracted facts" tone="emerald"/>
-      <Metric icon={Layers3} value={segments.length} label="Segments" tone="violet"/>
-      <Metric icon={Activity} value={signals.length} label="Financial signals" tone="amber"/>
-    </div>
-
-    {numeric.length ? (
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-[14px] font-extrabold text-slate-900">Operating & financial metrics</h3>
-            <p className="mt-0.5 text-[11px] text-slate-400">Monetary amounts displayed in {currency}; original reporting currency is retained in the source record</p>
-          </div>
+  return <div className="space-y-5">
+ {overview&&<Summary all={all} facts={displayMetrics} segments={segments} format={factValue} onTab={onTab}/>}
+ {overview&&segments.length>0&&<Segments rows={segments}/>}
+ {displayMetrics.length ? (
+ <section className={panel+" p-5"}>
+ <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+ <div><h2 className="text-xl font-extrabold">Financial metrics</h2>
+ <p className="mt-1 text-sm text-slate-500">Amounts in {currency} where conversion is available. {displayMetrics.some(r=>!r.status)?"Unmarked metrics have no validation status.":""}</p></div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-extrabold text-slate-600">{displayMetrics.length} metrics</span>
             {companyId && !isEditingLayout && (
@@ -434,7 +418,7 @@ function FinanceOverview({ records, accent, organizationId, companyId }: {
           </p>
         )}
         {layoutMessage && <p role="status" className="mb-3 text-[11px] font-semibold text-slate-500">{layoutMessage}</p>}
-        <style>{'@keyframes rivalmap-financial-card-shake{0%,100%{transform:translateY(-3px) rotate(-0.4deg)}50%{transform:translateY(-5px) rotate(0.4deg)}} .financial-metric-card--editing{position:relative;border-color:#93c5fd;box-shadow:0 12px 26px rgba(30,64,175,.13);animation:rivalmap-financial-card-shake .24s ease-in-out infinite;cursor:grab}.financial-metric-card--editing:active{cursor:grabbing}@media(prefers-reduced-motion:reduce){.financial-metric-card--editing{animation:none;transform:translateY(-3px)}}'}</style>
+        {!isEditingLayout ? <Metrics rows={orderedMetrics} all={all} format={factValue} custom={savedLayoutOrder.length>0}/> :
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {orderedMetrics.map((record, index) => (
             <div
@@ -453,10 +437,9 @@ function FinanceOverview({ records, accent, organizationId, companyId }: {
               }}
               onDrop={(event) => handleDrop(event, record.id)}
               onDragEnd={() => { setDraggingMetricId(null); setDragOverMetricId(null); }}
-              style={isEditingLayout ? { animationDelay: ((index % 7) * 35) + "ms" } : undefined}
               className={[
                 "relative min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3 transition",
-                isEditingLayout ? "financial-metric-card--editing select-none" : "",
+                isEditingLayout ? "cursor-grab select-none" : "",
                 draggingMetricId === record.id ? "opacity-45" : "",
                 dragOverMetricId === record.id ? "ring-2 ring-blue-400 ring-offset-2" : "",
               ].join(" ")}
@@ -474,42 +457,12 @@ function FinanceOverview({ records, accent, organizationId, companyId }: {
             </div>
           ))}
         </div>
-        {!companyId && <p className="mt-2 text-[11px] text-slate-400">Select an individual company to customize and save its metric order.</p>}
+        }
       </section>
-    ) : (
-      <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-        <div className="flex items-start gap-2"><CircleDollarSign className="mt-0.5 h-4 w-4 text-amber-700"/><div><h3 className="text-[14px] font-extrabold text-amber-950">Sources collected; financial extraction is pending</h3><p className="mt-1 text-[12px] leading-relaxed text-amber-900">There are {sources.length} source records for this company, but no normalized financial facts are available yet. Metrics and growth charts will appear after extraction and validation.</p></div></div>
-      </section>
-    )}
-
-    {segments.length > 0 ? (
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <h3 className="mb-3 text-[14px] font-extrabold text-slate-900">Financial segment performance</h3>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {segments.map((record) => {
-            const revenue = numericAttr(record, "segmentRevenue");
-            const sourceCurrency = String(attr(record, "revenueCurrency") || "");
-            const growth = numericAttr(record, "growth");
-            const margin = numericAttr(record, "margin");
-            return <div key={record.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-              <p className="text-[12px] font-extrabold text-slate-800">{record.title}</p>
-              {revenue != null && <p className="mt-1 text-[17px] font-black tabular-nums text-slate-950">{formatMoney(revenue, sourceCurrency, { compact: true })}</p>}
-              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                {growth != null && <span>Growth {growth > 0 ? "+" : ""}{growth.toFixed(1)}%</span>}
-                {margin != null && <span>Margin {margin.toFixed(1)}%</span>}
-                {attr(record, "fiscalYear") != null && <span>FY {attr(record, "fiscalYear")}</span>}
-              </div>
-              {record.status === "warning" && <p className="mt-1 text-[10px] font-semibold text-amber-700">Derived / requires analyst review</p>}
-            </div>;
-          })}
-        </div>
-      </section>
-    ) : (
-      <Distribution records={segments} keyName="category" accent={accent} title="Financial segment records"/>
-    )}
-    <Distribution records={signals} keyName="category" accent={accent} title="Financial signal types"/>
+    ) : <div className={panel+" p-6"}>No numeric metrics available for this company and date range.</div>}
   </div>;
 }
+
 function TechOverview({ records, accent }: { records: PillarRecord[]; accent: string }) {
   const assets = records.filter((record) => record.sourceTable === "technology_assets");
   const findings = records.filter((record) => record.sourceTable === "technology_intelligence_findings");
@@ -636,7 +589,6 @@ function CorporateOverview({ records, company, accent }: { records: PillarRecord
 
 function PillarSpecificOverview({ pillar, company, records, competitors, accent, isAll, unassignedCount, organizationId }: { pillar: TicPillar; company?: PillarCompetitor; records: PillarRecord[]; competitors: PillarCompetitor[]; accent: string; isAll: boolean; unassignedCount: number; organizationId: string }) {
   if (pillar.slug === "business-description" && company) return <CompanyProfile company={company}/>;
-  if (pillar.slug === "financial-intelligence") return <FinanceOverview records={records} accent={accent} organizationId={organizationId} companyId={company?.id}/>;
   if (pillar.slug === "technology-intelligence") return <TechOverview records={records} accent={accent}/>;
   if (pillar.slug === "ma-intelligence") return <MnaOverview records={records} accent={accent}/>;
   if (pillar.slug === "business-insights") return <InsightsOverview pillar={pillar} records={records} accent={accent}/>;
@@ -742,6 +694,58 @@ export default function PillarCompanyWorkspace({ pillar, initialData, organizati
   const onTab = (id:string)=>{setActiveTab(id);setRecordSearch("");setCategory("all");};
   const recentRecords=companyRecords.slice(0,6);
   const companyForLink=company;
+  if(pillar.slug==="financial-intelligence"){
+    const all=initialData.records.filter(r=>inRange(r,range));
+    const compare=activeTab==="compare";
+    const select=(id:string)=>{setSelectedCompanyId(id);onTab("overview")};
+    const exported=compare?all:activeTab==="metrics"?companyRecords.filter(r=>r.sourceTable==="financial_facts"):recordsForTab;
+    const signals=companyRecords.filter(r=>r.sourceTable==="financial_signals").length;
+    return <div className="min-h-full bg-[#f5f8fc] text-[#10223d]">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto max-w-[1500px] px-4 pt-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-3xl font-extrabold tracking-tight">Financial Intelligence</h1>
+            <div className="flex flex-wrap gap-2">
+              <select aria-label="Record date range" className={control} value={range} onChange={e=>setRange(e.target.value as Range)}>
+                <option value="all">All time</option>{["30","90","365"].map(n=><option key={n} value={n}>Last {n} days</option>)}
+              </select>
+              <button className={control} onClick={()=>onTab(compare?"overview":"compare")}>{compare?"Back to overview":"Compare peers"}</button>
+              <button className={primary+" disabled:opacity-50"} disabled={!exported.length} onClick={()=>exportRows(exported)}>Export CSV</button>
+            </div>
+          </div>
+          <div className="my-5 flex flex-wrap items-center gap-4 text-sm">
+            <select className={control+" max-w-full bg-slate-50"} aria-label="Company" value={selectedCompanyId} onChange={e=>select(e.target.value)}>
+              {initialData.competitors.map(c=><option key={c.id} value={c.id}>{c.name} ({companyCounts.get(c.slug)||0})</option>)}
+            </select>
+            {company&&<><span className="text-slate-500">{companyIndex} of {initialData.competitors.length} TIC companies</span>
+              <Link className="font-bold text-blue-700" href={"/financials/"+encodeURIComponent(company.slug)}>Financial details <ArrowUpRight className="inline h-4 w-4"/></Link>
+              <Link className="font-bold text-blue-700" href={"/competitors/"+encodeURIComponent(company.slug)}>View profile <ArrowUpRight className="inline h-4 w-4"/></Link>
+              {safeUrl(company.website)&&<a className="font-bold text-blue-700" href={safeUrl(company.website)!} target="_blank" rel="noopener noreferrer">Official site <ArrowUpRight className="inline h-4 w-4"/></a>}</>}
+            <span className="ml-auto text-slate-500">Loaded {new Date(initialData.generatedAt).toLocaleDateString("en-GB",{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"})}</span>
+          </div>
+          <nav aria-label="Financial views" className="flex gap-7 overflow-x-auto">
+            {tabs.map(tab=><button key={tab.id} aria-pressed={tab.id===activeTab} className={"shrink-0 border-b-[3px] py-3 text-sm font-bold "+(tab.id===activeTab?"border-blue-600 text-blue-700":"border-transparent text-slate-600 hover:text-blue-700")} onClick={()=>onTab(tab.id)}>{tab.label}{tab.id==="all"?" ("+companyRecords.length+")":""}</button>)}
+          </nav>
+        </div>
+      </header>
+      <div className="mx-auto max-w-[1500px] space-y-5 px-4 py-6 lg:px-8">
+       {compare?<Compare companies={initialData.competitors} all={all} select={select}/>:!company?<p>No companies available.</p>:
+       overview||activeTab==="metrics"?<FinanceOverview key={company.id+range} companyId={company.id} records={companyRecords} all={all} overview={overview} onTab={onTab} organizationId={organizationId}/>:
+       activeTab==="analysis"?<AnalysisView pillar={pillar} company={company} records={companyRecords} coverageNote={initialData.coverageNote}/>:
+       activeTab==="segments"&&recordsForTab.length?<Segments rows={recordsForTab}/>:
+       <section className={panel+" p-5"}>
+        <div className="mb-4 flex flex-wrap items-center gap-3"><h2 className="mr-auto text-xl font-extrabold">{activeTabLabel}</h2>
+        <input type="search" aria-label="Search records" placeholder="Search records" className={control} value={recordSearch} onChange={e=>setRecordSearch(e.target.value)}/>
+        <select className={control+" max-w-full"} aria-label="Filter category" value={category} onChange={e=>setCategory(e.target.value)}><option value="all">All categories</option>{categories.map(c=><option value={c} key={c}>{c}</option>)}</select></div>
+        <TabRecords records={recordsForTab} accent={pillar.accent}/></section>}
+       {overview&&company&&<section className={panel+" grid divide-slate-200 md:grid-cols-3 md:divide-x"}>
+        <div className="space-y-3 p-5"><h2 className="text-lg font-extrabold">Source coverage</h2><p>{sourcedCount} of {companyRecords.length} records have a source link ({pct(sourcedCount,companyRecords.length)}%)</p><progress className="h-2 w-full accent-blue-600" aria-label="Source coverage" max={companyRecords.length||1} value={sourcedCount}/><button className="font-bold text-blue-700" onClick={()=>onTab("filings")}>View filings & sources →</button></div>
+        <div className="space-y-3 p-5"><h2 className="text-lg font-extrabold">Record mix</h2><p>{recentCount} records in the last 90 days</p><p className="text-sm text-slate-600">{[...new Set(companyRecords.map(r=>r.recordType))].map(type=>type+" ("+companyRecords.filter(r=>r.recordType===type).length+")").join(" · ")}</p></div>
+        <div className="space-y-3 p-5"><h2 className="text-lg font-extrabold">Financial signals</h2><p>{signals?signals+" classified signals":"No classified signals in this view."}</p><button className="font-bold text-blue-700" onClick={()=>onTab("signals")}>View signals & guidance →</button><Link className="block text-sm font-bold text-blue-700" href="/settings">Manage alerts →</Link></div>
+       </section>}
+      </div>
+    </div>
+  }
 
   return <div className="min-h-full bg-[#f5f7fb] px-3 py-4 sm:px-5 lg:px-7">
     <div className="mx-auto max-w-[1780px] space-y-4">
