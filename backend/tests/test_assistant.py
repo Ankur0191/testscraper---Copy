@@ -22,13 +22,20 @@ def client(text):
 class AssistantTest(unittest.TestCase):
     def test_model_assigns_labels_and_order_is_restored(self):
         api = client(json.dumps({"labels": [
-            {"index": 1, "label": "Key", "reason": "Context only"},
-            {"index": 0, "label": "Watch", "reason": "Emerging opportunity"}]}))
+            {"index": 1, "label": "M&A", "urgent": True, "reason": "Context only"},
+            {"index": 0, "label": "Financial", "urgent": False, "reason": "Emerging opportunity"}]}))
         result = generate(api, payload())
-        self.assertEqual([x["label"] for x in result["labels"]], ["Watch", "Key"])
+        self.assertEqual([x["label"] for x in result["labels"]], ["Financial", "M&A"])
+        self.assertEqual([x["urgent"] for x in result["labels"]], [False, True])
         args = api.responses.create.call_args.kwargs
         self.assertEqual(args["temperature"], .1)
         self.assertFalse(args["store"])
+
+    def test_no_legacy_urgency_or_inferred_category(self):
+        for label, urgent in [("Key", False), ("Operational", "false"), ("Financial", None)]:
+            items = [dict(index=i, label=label, urgent=urgent, reason="Example") for i in range(2)]
+            with self.assertRaises(ValueError):
+                generate(client(json.dumps({"labels": items})), payload())
 
     def test_incomplete_or_malformed_results_never_get_fallback_labels(self):
         for text in ('{"labels":[]}', 'invalid', '{"labels":[{"index":0},{"index":0}]}'):
