@@ -63,3 +63,11 @@ class AssistantTest(unittest.TestCase):
         for change in [{"task":"freeform"}, {"items":[]}, {"items":[{"title":"x"}]*21}, {"temperature":2}]:
             with self.assertRaises(ValidationError):
                 Request(**{**payload().model_dump(), **change})
+
+    def test_ad_report_respects_evidence_limits(self):
+        req = payload("report")
+        req.items = req.items[:1]
+        req.items[0].title = "Ad intelligence · Google Ads · SGS"
+        api = client("Evidence [1]")
+        self.assertEqual(generate(api, req)["title"], "Advertising breakdown")
+        self.assertIn("Market filters do not prove", api.responses.create.call_args.kwargs["instructions"])

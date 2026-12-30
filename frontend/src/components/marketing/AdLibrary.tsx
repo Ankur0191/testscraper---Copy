@@ -1,0 +1,580 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Globe2,
+  Search,
+  Sparkles,
+  X,
+  PlayCircle,
+  Layers3,
+} from "lucide-react";
+import { assist } from "@/lib/ai/decisions";
+import { brand, type Ad, type Catalog } from "./catalog";
+import s from "./ads.module.css";
+
+type Source = "google" | "meta";
+const names = { google: "Google Ads", meta: "Meta Ads" };
+const markets = new Intl.DisplayNames(["en"], { type: "region" });
+const market = (code: string) => markets.of(code) || code;
+function date(value?: string) {
+  if (!value || !Number.isFinite(Date.parse(value))) return "Undisclosed";
+  return new Date(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+const fmt = (ad: Ad) => (ad.video_url ? "Video" : ad.format || "Ad");
+const title = (ad: Ad) =>
+  ad.headline ||
+  ad.description ||
+  ad.domain ||
+  ad.advertiser ||
+  brand(ad.competitor);
+function Logo({ source }: { source: Source }) {
+  return source === "google" ? (
+    <svg aria-hidden viewBox="0 0 32 29" width="24" height="24">
+      <path
+        stroke="#fbbc04"
+        strokeWidth="10"
+        strokeLinecap="round"
+        d="M16 6 6 23"
+      />
+      <path
+        stroke="#4285f4"
+        strokeWidth="10"
+        strokeLinecap="round"
+        d="M16 6 26 23"
+      />
+      <circle cx="6" cy="23" r="5" fill="#34a853" />
+    </svg>
+  ) : (
+    <svg aria-hidden width="27" height="24" viewBox="0 0 32 24">
+      <path
+        d="M16 11C13 7 11 4 8 4 4 4 2 11 2 16 2 22 8 22 11 17L20 6C25 0 30 9 30 16 30 22 24 22 21 17Z"
+        stroke="#1783ff"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </svg>
+  );
+}
+function Preview({ ad, large = false }: { ad: Ad; large?: boolean }) {
+  const [error, setError] = useState(false);
+  const [videoError, setVideoError] = useState(false);
+  return (
+    <div className={large ? s.large : s.media}>
+      {large && ad.video_url && !videoError ? (
+        <video
+          controls
+          playsInline
+          preload="none"
+          poster={ad.image_url}
+          src={ad.video_url}
+          onError={() => setVideoError(true)}
+        />
+      ) : ad.image_url && !error ? (
+        // Native image keeps expiring library URLs intact.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          src={ad.image_url}
+          onError={() => setError(true)}
+          alt={brand(ad.competitor) + " advertisement"}
+        />
+      ) : (
+        <div className={s.placeholder}>
+          <small>
+            {fmt(ad)} · {ad.ad_id}
+          </small>
+          <strong>{brand(ad.competitor)}</strong>
+          <small>Preview unavailable</small>
+        </div>
+      )}
+      {!large && !error && ad.image_url && ad.video_url && (
+        <PlayCircle size={35} className={s.play} />
+      )}
+      {large && videoError && (
+        <small>Video unavailable. Open the original ad.</small>
+      )}
+    </div>
+  );
+}
+function Breakdown({
+  org,
+  source,
+  ads,
+  total,
+}: {
+  org: string;
+  source: Source;
+  ads: Ad[];
+  total: number;
+}) {
+  const [answer, setAnswer] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function ask() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await assist<{ body: string }>(
+        org,
+        "report",
+        ads.map((a, i) => ({
+          title:
+            "Ad intelligence · " +
+            names[source] +
+            " · " +
+            brand(a.competitor) +
+            " · " +
+            a.ad_id,
+          detail: JSON.stringify({
+            advertiser: a.advertiser,
+            format: a.format,
+            library_market_filters: a.markets,
+            status: a.status,
+            observed: a.last_seen,
+            first_shown: a.first_shown,
+            last_shown: a.last_shown,
+            started: a.started_on,
+            cta: a.cta,
+            website: a.domain,
+            headline: a.headline,
+            copy: a.description,
+            position: i + 1,
+          }),
+        })),
+        "focused",
+      );
+      if (!result.body) throw Error("No analysis returned.");
+      setAnswer(result.body);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Analysis unavailable. Try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className={s.analysis}>
+      <small>
+        OpenAI ·{" "}
+        {ads.length === 1
+          ? "Selected ad"
+          : ads.length + " visible ads of " + total}{" "}
+        · Text and metadata only
+      </small>
+      {!answer && (
+        <button type="button" className={s.ai} onClick={ask} disabled={busy}>
+          <Sparkles size={16} />
+          {busy
+            ? "Analyzing evidence…"
+            : error
+              ? "Try again"
+              : "Generate breakdown"}
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div aria-live="polite">
+        {answer
+          .split("\n")
+          .filter(Boolean)
+          .map((line, i) => {
+            const text = line
+              .replace(/^#+\s*/, "")
+              .replaceAll("**", "")
+              .replace(/^[-*] /, "• ");
+            return /^#/.test(line) ? (
+              <h3 key={i}>{text}</h3>
+            ) : (
+              <p key={i}>{text}</p>
+            );
+          })}
+      </div>
+    </section>
+  );
+}
+function Panel({
+  source,
+  org,
+  data,
+  index,
+  close,
+  move,
+}: {
+  source: Source;
+  org: string;
+  data: Catalog;
+  index: number;
+  close: () => void;
+  move: (i: number) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current!;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  useEffect(() => {
+    ref.current?.scrollTo(0, 0);
+  }, [index]);
+  const a = data.items[index];
+  return (
+    <dialog
+      ref={ref}
+      aria-label={a ? "Ad details" : "AI breakdown"}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+      className={s.panel}
+    >
+      <div>
+        <header className={s.top}>
+          <Logo source={source} />
+          <strong>{names[source]}</strong>
+          <span className={s.push} />
+          {a && (
+            <>
+              <button
+                aria-label="Previous ad"
+                disabled={!index}
+                onClick={() => move(index - 1)}
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                aria-label="Next ad"
+                disabled={index === data.items.length - 1}
+                onClick={() => move(index + 1)}
+              >
+                <ChevronRight size={18} />
+              </button>
+            </>
+          )}
+          <button aria-label="Close" onClick={close}>
+            <X size={19} />
+          </button>
+        </header>
+        <div className={s.inner} key={index}>
+          {a ? (
+            <>
+              <h2>{brand(a.competitor)}</h2>
+              <p>
+                {a.advertiser} · {fmt(a)}
+              </p>
+              <Preview ad={a} large />
+              {a.headline && <h3>{a.headline}</h3>}
+              {a.description && <p>{a.description}</p>}
+              <div className={s.links}>
+                {a.source_url && (
+                  <a href={a.source_url} target="_blank" rel="noreferrer">
+                    Original ad <ArrowUpRight size={15} />
+                  </a>
+                )}
+                {a.landing_url && (
+                  <a href={a.landing_url} target="_blank" rel="noreferrer">
+                    {a.cta || "Landing page"} <ArrowUpRight size={15} />
+                  </a>
+                )}
+              </div>
+              <dl>
+                {Object.entries({
+                  "Library ID": a.ad_id,
+                  Status: a.status === "unknown" ? "Undisclosed" : a.status,
+                  "Market filters":
+                    a.markets.map(market).join(", ") ||
+                    "Global search · country unknown",
+                  Platforms: a.platforms.join(", "),
+                  "First shown": a.first_shown && date(a.first_shown),
+                  "Last shown": a.last_shown && date(a.last_shown),
+                  Started: a.started_on && date(a.started_on),
+                  Ended: a.ended_on && date(a.ended_on),
+                  "First observed": date(a.first_seen),
+                  "Last observed": date(a.last_seen),
+                  "Matched by": a.match?.replaceAll("_", " "),
+                }).map(([label, value]) =>
+                  value ? (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ) : null,
+                )}
+              </dl>
+            </>
+          ) : (
+            <>
+              <h2>Advertising breakdown</h2>
+              <p>
+                Review messaging, differences and potential responses.
+                References follow the order below.
+              </p>
+            </>
+          )}
+          <Breakdown
+            org={org}
+            source={source}
+            ads={a ? [a] : data.items}
+            total={data.total}
+          />
+          {!a &&
+            data.items.map((ad, i) => (
+              <button
+                key={ad.id}
+                className={s.reference}
+                onClick={() => move(i)}
+              >
+                [{i + 1}] {brand(ad.competitor)} · {title(ad).slice(0, 48)}{" "}
+                <ChevronRight size={16} />
+              </button>
+            ))}
+        </div>
+      </div>
+    </dialog>
+  );
+}
+const empty = {
+  q: "",
+  brand: "",
+  country: "",
+  format: "",
+  status: "",
+  sort: "",
+  page: "1",
+};
+export default function AdLibrary({ org }: { org: string }) {
+  const [source, setSource] = useState<Source>("google"),
+    [filters, setFilters] = useState(empty),
+    [modal, setModal] = useState<number | null>(null),
+    [retry, setRetry] = useState(0);
+  const query = new URLSearchParams({ source, ...filters }).toString(),
+    key = query + ":" + retry;
+  const [state, setState] = useState<{
+    key: string;
+    data?: Catalog;
+    error?: boolean;
+  }>();
+  const data = state?.key === key ? state.data : undefined;
+  const previous = state?.key.startsWith("source=" + source + "&")
+    ? state.data
+    : undefined;
+  const start = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(
+      async () => {
+        try {
+          const r = await fetch("/api/marketing/ads?" + query, {
+            signal: controller.signal,
+          });
+          if (!r.ok) throw Error();
+          const data = await r.json();
+          if (!controller.signal.aborted) setState({ key, data });
+        } catch {
+          if (!controller.signal.aborted) setState({ key, error: true });
+        }
+      },
+      filters.q ? 300 : 0,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [key, query, filters.q]);
+  function change(k: string, v: string) {
+    setFilters((f) => ({ ...f, page: "1", [k]: v }));
+  }
+  function select(
+    k: keyof typeof empty,
+    label: string,
+    values: string[],
+    display = (v: string) => v,
+  ) {
+    return (
+      <select
+        aria-label={label}
+        value={filters[k]}
+        onChange={(e) => change(k, e.target.value)}
+      >
+        <option value="">{label}</option>
+        {values.map((v) => (
+          <option key={v} value={v}>
+            {display(v)}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <div className={s.shell}>
+      <div className={s.top}>
+        <div className={s.switcher}>
+          {(["google", "meta"] as const).map((v) => (
+            <button
+              key={v}
+              aria-pressed={source === v}
+              onClick={() => {
+                setSource(v);
+                setFilters(empty);
+              }}
+            >
+              <Logo source={v} />
+              {names[v]}
+            </button>
+          ))}
+        </div>
+        <span className={s.push} />
+        {data?.latest && <small>Last observed {date(data.latest)}</small>}
+        <button
+          className={s.ai}
+          disabled={!data?.items.length}
+          onClick={() => setModal(-1)}
+        >
+          <Sparkles size={16} />
+          AI breakdown
+        </button>
+      </div>
+      <div className={s.metrics}>
+        {[
+          ["Distinct ads", data?.total],
+          ["Competitors", data?.brands],
+          ["Identified markets", data?.markets],
+          ["Country unknown", data?.unknown],
+        ].map(([label, n]) => (
+          <div key={label}>
+            <small>{label}</small>
+            <strong>{n?.toLocaleString("en-US") ?? "—"}</strong>
+          </div>
+        ))}
+      </div>
+      <div ref={start} className={s.filters}>
+        <label>
+          <Search size={17} />
+          <input
+            placeholder="Search ads or advertisers"
+            aria-label="Search ads or advertisers"
+            value={filters.q}
+            onChange={(e) => change("q", e.target.value)}
+          />
+        </label>
+        {select("brand", "All competitors", previous?.competitors || [], brand)}
+        {select(
+          "country",
+          "All markets",
+          [...(previous?.countries || []), "unknown"],
+          (v) => (v === "unknown" ? "Country unknown" : market(v)),
+        )}
+        {select("format", "All formats", previous?.formats || [])}
+        {select("status", "All statuses", previous?.statuses || [], (v) =>
+          v === "unknown" ? "Undisclosed" : v,
+        )}
+        {select("sort", "Featured", ["recent", "new"], (v) =>
+          v === "recent" ? "Last observed" : "First observed",
+        )}
+        {Object.entries(filters).some(([k, v]) => k !== "page" && v) && (
+          <button onClick={() => setFilters(empty)}>Reset</button>
+        )}
+      </div>
+      <p className={s.note}>
+        <Globe2 size={15} />
+        Markets reflect library searches. Global results without a country stay
+        unassigned.
+      </p>
+      {state?.key === key && state.error ? (
+        <div className={s.notice} role="alert">
+          Ads couldn’t be loaded.{" "}
+          <button onClick={() => setRetry(retry + 1)}>Retry</button>
+        </div>
+      ) : !data ? (
+        <div role="status" className={s.notice}>
+          Loading {names[source]}…
+        </div>
+      ) : !data.items.length ? (
+        <div className={s.notice}>
+          {data.latest
+            ? "No matching ads. Try another filter."
+            : "No ads collected for this platform yet."}
+        </div>
+      ) : (
+        <>
+          <div className={s.grid}>
+            {data.items.map((a, i) => (
+              <button key={a.id} className={s.card} onClick={() => setModal(i)}>
+                <div className={s.row}>
+                  <strong>{brand(a.competitor)}</strong>
+                  <span className={s.push} />
+                  {a.status !== "unknown" && (
+                    <span
+                      className={a.status === "active" ? s.active : s.badge}
+                    >
+                      {a.status}
+                    </span>
+                  )}
+                  <ArrowUpRight size={17} />
+                </div>
+                <Preview ad={a} />
+                <div className={s.copy}>
+                  <small>
+                    <Layers3 size={13} />
+                    {fmt(a)} ·{" "}
+                    {a.markets.length
+                      ? a.markets.map(market).join(", ")
+                      : "Country unknown"}
+                  </small>
+                  <strong>{title(a)}</strong>
+                  <small>
+                    {a.last_shown
+                      ? "Last shown " + date(a.last_shown)
+                      : a.started_on
+                        ? "Started " + date(a.started_on)
+                        : "Observed " + date(a.last_seen)}
+                  </small>
+                </div>
+              </button>
+            ))}
+          </div>
+          <div className={s.pager}>
+            <button
+              disabled={data.page <= 1}
+              onClick={() => {
+                change("page", String(data.page - 1));
+                start.current?.scrollIntoView();
+              }}
+            >
+              Previous
+            </button>
+            Page {data.page} of {data.pages}
+            <button
+              disabled={data.page >= data.pages}
+              onClick={() => {
+                change("page", String(data.page + 1));
+                start.current?.scrollIntoView();
+              }}
+            >
+              Next
+            </button>
+          </div>
+          {modal !== null && (
+            <Panel
+              org={org}
+              data={data}
+              source={source}
+              index={modal}
+              move={setModal}
+              close={() => setModal(null)}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}

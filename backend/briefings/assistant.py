@@ -91,6 +91,15 @@ def generate(client, request: Request):
                        "properties": {"labels": {"type": "array", "items": item}}}}}
     else:
         title, base, prompt = TASKS[task]
+        if task == "report" and all(i.title.startswith("Ad intelligence · ") for i in request.items):
+            title = "Advertising breakdown"
+            prompt = (
+                "In under 220 words use three headings: Messaging and offer, What stands out, "
+                "Next move. Cite ad numbers. Compare advertisers when present. Only text and "
+                "metadata from a visible sample are supplied. Do not claim to see visuals. "
+                "Market filters do not prove targeting or delivery. Observation dates are not "
+                "launch dates. Never infer spend, performance, activity or expansion from omissions."
+            )
         temperature = round(min(1., max(.1, base + {"focused": -.2, "balanced": 0., "exploratory": .2}[request.creativity])), 2)
         instructions += (
             f"Prepare a {title}. {prompt} Creativity: {request.creativity}. "
