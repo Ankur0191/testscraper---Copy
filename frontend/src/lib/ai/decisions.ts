@@ -30,6 +30,7 @@ export async function assist<T>(
       task,
       creativity,
       items: items.map((i) => ({
+        ...(task === "alerts" && "id" in i ? { id: i.id } : {}),
         title: i.title.slice(0, 300),
         detail: i.detail.slice(0, 1500),
       })),
@@ -61,7 +62,7 @@ export function useAssessments(task: "alerts" | "ratios", items: Labeled[]) {
   useEffect(() => {
     if (!organizationId || !userId || !items.length) return;
     let stopped = false;
-    const scope = "rm:v2:" + organizationId + ":" + userId + ":" + task;
+    const scope = (task === "alerts" ? "rm:v3:" : "rm:v2:") + organizationId + ":" + userId + ":" + task;
     const labels: Record<string, Assessment> = {};
     const fingerprint = (item: Labeled) =>
       JSON.stringify([item.title, item.detail]);

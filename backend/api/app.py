@@ -428,3 +428,16 @@ def scrape_engine(competitor_id: str, engine_id: str) -> dict[str, Any]:
 def prepare_decision(payload: DecisionRequest, authorization: str | None = Header(default=None)):
     user = _user_from_supabase_token(authorization)
     return run_decision(payload, str(user["id"]), get_supabase())
+
+
+@app.post("/briefings/refresh-alerts")
+def refresh_alerts(organization_id: uuid.UUID, timestamp: int, authorization: str | None = Header(default=None)):
+    """Only the signed workspace worker can request a bounded backlog batch."""
+    import time
+    secret = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+    message = f"rm-alerts-v1:{organization_id}:{timestamp}".encode()
+    signature = hmac.digest(secret.encode(), message, "sha256").hex()
+    if not secret or abs(time.time()-timestamp)>180 or not hmac.compare_digest(authorization or "", "Bearer "+signature):
+        raise HTTPException(403, "Invalid worker signature.")
+    from briefings.alert_labels import classify
+    return {"classified": len(classify(get_supabase(), organization_id))}

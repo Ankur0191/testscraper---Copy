@@ -45,7 +45,8 @@ export async function proxy(request: NextRequest) {
   // company domains/names to Logo.dev and contains no workspace data, so it
   // must be reachable by unauthenticated pages as well as signed-in users.
   // Keep this exception exact: every other API route remains protected.
-  if (pathname === "/api/company-logo") {
+  // Refresh verifies its own timestamped service signature before doing any work.
+  if (pathname === "/api/company-logo" || pathname === "/api/internal/refresh") {
     return NextResponse.next();
   }
 

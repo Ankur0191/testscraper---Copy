@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import CompanyLogo from "@/components/ui/CompanyLogo";
+import {assist} from "@/lib/ai/decisions";
 import {useAlertLabels,AlertAssessment,useAlertReader,alertTone} from "./AlertAssessment";
 import { useOrgContext } from "@/lib/context/OrgContext";
 import type {
@@ -399,6 +400,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         (payload) => {
           if (!alive) return;
           const notification = payload.new as IntelligenceNotificationRow;
+          // Send only the ID. The backend reads the original alert and leases it once.
+          const items=[{id:notification.id,title:"Notification",detail:""}]
+          void assist(activeOrganizationId,"alerts",items).catch(()=>{ /* scheduled recovery */ })
           setNotifications((current) => {
             // Keep a separate rolling window per pillar so live industrial bursts
             // cannot erase the Digital or Operational history from the active feed.
@@ -435,6 +439,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           }
         }
       )
+      .on("postgres_changes", {event:"UPDATE",schema:"public",table:"intelligence_notifications",filter:"organization_id=eq."+activeOrganizationId}, (event)=>{
+        const row=event.new as IntelligenceNotificationRow
+        if(!alive||!row.payload||typeof row.payload!=="object"||!("ai_assessment" in row.payload))return
+        setNotifications(prev=>prev.map(x=>x.id===row.id?{...x,payload:row.payload}:x))
+        setLatestIncoming(prev=>prev?.id===row.id?{...prev,payload:row.payload}:prev)
+      })
       .subscribe((status) => {
         if (!alive) return;
         setConnectionOrganizationId(activeOrganizationId);

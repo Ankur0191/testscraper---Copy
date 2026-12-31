@@ -37,9 +37,27 @@ function articleText(item: Alert) {
   );
 }
 export function useAlertLabels(items: Alert[]) {
-  return useAssessments(
+  const saved: Record<string, Assessment> = {};
+  const pending = items.filter((item) => {
+    const p = item.payload;
+    const a =
+      p && typeof p === "object" && !Array.isArray(p) ? p.ai_assessment : null;
+    if (
+      a &&
+      typeof a === "object" &&
+      !Array.isArray(a) &&
+      typeof a.label === "string" &&
+      typeof a.reason === "string" &&
+      typeof a.urgent === "boolean"
+    ) {
+      saved[item.id] = { label: a.label, reason: a.reason, urgent: a.urgent };
+      return false;
+    }
+    return true;
+  });
+  const feed = useAssessments(
     "alerts",
-    items.map((item) => ({
+    pending.map((item) => ({
       id: item.id,
       title: item.title,
       detail: [
@@ -53,6 +71,7 @@ export function useAlertLabels(items: Alert[]) {
         .join(" · "),
     })),
   );
+  return { ...feed, labels: { ...feed.labels, ...saved } };
 }
 export function alertTone(value?: Assessment) {
   return value?.urgent ? css.urgent : "";

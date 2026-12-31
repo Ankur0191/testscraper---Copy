@@ -351,45 +351,59 @@ const empty = {
   sort: "",
   page: "1",
 };
+const pages = new Map<string, { at: number; data: Catalog }>();
 export default function AdLibrary({ org }: { org: string }) {
   const [source, setSource] = useState<Source>("google"),
     [filters, setFilters] = useState(empty),
     [modal, setModal] = useState<number | null>(null),
     [retry, setRetry] = useState(0);
   const query = new URLSearchParams({ source, ...filters }).toString(),
-    key = query + ":" + retry;
+    key = org + ":" + query + ":" + retry;
   const [state, setState] = useState<{
     key: string;
     data?: Catalog;
     error?: boolean;
   }>();
   const data = state?.key === key ? state.data : undefined;
-  const previous = state?.key.startsWith("source=" + source + "&")
+  const previous = state?.key.startsWith(org + ":source=" + source + "&")
     ? state.data
     : undefined;
   const start = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const controller = new AbortController();
+    const cached = pages.get(key);
+    const refresh = async () => {
+      try {
+        const r = await fetch("/api/marketing/ads?" + query, {
+          signal: controller.signal,
+        });
+        if (!r.ok || r.redirected) throw Error();
+        const data: Catalog = await r.json();
+        if (controller.signal.aborted) return;
+        if (pages.size >= 24) pages.delete(pages.keys().next().value!);
+        pages.set(key, { at: Date.now(), data });
+        setState({ key, data });
+      } catch {
+        if (!controller.signal.aborted && !pages.has(key))
+          setState({ key, error: true });
+      }
+    };
     const timer = setTimeout(
-      async () => {
-        try {
-          const r = await fetch("/api/marketing/ads?" + query, {
-            signal: controller.signal,
-          });
-          if (!r.ok) throw Error();
-          const data = await r.json();
-          if (!controller.signal.aborted) setState({ key, data });
-        } catch {
-          if (!controller.signal.aborted) setState({ key, error: true });
-        }
+      () => {
+        if (cached) setState({ key, data: cached.data });
+        if (!cached || Date.now() - cached.at > 60000) void refresh();
       },
-      filters.q ? 300 : 0,
+      cached ? 0 : filters.q ? 250 : 0,
     );
+    const interval = setInterval(() => {
+      if (!document.hidden && modal === null) void refresh();
+    }, 180000);
     return () => {
       clearTimeout(timer);
+      clearInterval(interval);
       controller.abort();
     };
-  }, [key, query, filters.q]);
+  }, [key, query, filters.q, modal]);
   function change(k: string, v: string) {
     setFilters((f) => ({ ...f, page: "1", [k]: v }));
   }
