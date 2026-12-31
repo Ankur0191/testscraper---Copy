@@ -35,3 +35,28 @@ test("strip template text and reject unsafe links", () => {
   assert.equal(safe("javascript:alert(1)"), undefined);
   assert.equal(safe("https://example.com/"), "https://example.com/");
 });
+test("search matches original image text and respects geographic scope", () => {
+  const localized = [
+    { ...row, ocr: { status: "partial", text: "تدقيق ISO 14001" } },
+    {
+      ...row,
+      id: "b",
+      country: "IN",
+      ad_id: "2",
+      ocr: { status: "read", text: "नया प्रमाणपत्र" },
+    },
+  ];
+  assert.equal(
+    catalog(localized, new URLSearchParams({ q: "تدقيق" })).total,
+    1,
+  );
+  assert.equal(
+    catalog(localized, new URLSearchParams({ q: "iso 14001", country: "IN" }))
+      .total,
+    0,
+  );
+  assert.equal(
+    catalog(localized, new URLSearchParams({ q: "प्रमाणपत्र" })).items[0].id,
+    "b",
+  );
+});

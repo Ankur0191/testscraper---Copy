@@ -1,4 +1,5 @@
 import "server-only";
+import { creativeIndex, digest, lookup } from "./creativeText";
 import { unstable_cache } from "next/cache";
 import { gzipSync, gunzipSync } from "node:zlib";
 
@@ -9,7 +10,7 @@ import {
   type AdIndex,
 } from "@/components/marketing/catalog";
 
-async function read(
+export async function read(
   org: string,
   source: string,
   select: string,
@@ -55,33 +56,52 @@ const revision = unstable_cache(
 const snapshot = unstable_cache(
   async (org: string, source: string, version: string) => {
     if (version === "empty") return "";
-    const rows: AdIndex[] = [];
-    let cursor = "";
-    for (;;) {
-      const batch: (AdIndex & { image_url: string | null })[] = await read(
-        org,
-        source,
-        "id,ad_id,image_url,competitor,advertiser,country,status,first_seen,last_seen,format:payload->>format,headline:payload->>headline,description:payload->>description,domain:payload->>domain",
-        {
-          order: "id.asc",
-          limit: "1000",
-          ...(cursor ? { id: "gt." + cursor } : {}),
-        },
-      );
-      if (!batch.length) break;
-      for (const { image_url, ...row } of batch)
-        rows.push({
-          ...row,
-          hasPreview: !!image_url,
-          headline: clean(row.headline),
-          description: clean(row.description).slice(0, 1800),
-        });
-      cursor = batch[batch.length - 1].id;
-    }
+    // The collector uses 32 hex characters as ID. Disjoint ranges avoid
+    // offset drift during collection and keep concurrency bounded.
+    const cuts = source === "google" ? ["", "4", "8", "c"] : [""];
+    const groups = await Promise.all(
+      cuts.map(async (lower, i) => {
+        const upper = cuts[i + 1];
+        const rows: AdIndex[] = [];
+        let cursor = "";
+        for (;;) {
+          const batch: (AdIndex & { image_url: string | null })[] = await read(
+            org,
+            source,
+            "id,ad_id,image_url,competitor,advertiser,country,status,first_seen,last_seen,format:payload->>format,headline:payload->>headline,description:payload->>description,domain:payload->>domain",
+            {
+              order: "id.asc",
+              limit: "1000",
+              ...(upper ? { id: "lt." + upper } : {}),
+              ...(cursor || lower
+                ? {
+                    and:
+                      "(id." + (cursor ? "gt." + cursor : "gte." + lower) + ")",
+                  }
+                : {}),
+            },
+          );
+          if (!batch.length) break;
+          for (const { image_url, ...row } of batch)
+            rows.push({
+              ...row,
+              hasPreview: !!image_url,
+              imageKey: image_url ? digest(image_url) : undefined,
+              headline: clean(row.headline),
+              description: clean(row.description).slice(0, 1800),
+            });
+          if (batch.length < 1000) break;
+          cursor = batch[batch.length - 1].id;
+        }
 
-    return gzipSync(JSON.stringify(rows)).toString("base64");
+        return rows;
+      }),
+    );
+    return gzipSync(JSON.stringify(groups.flat()), { level: 3 }).toString(
+      "base64",
+    );
   },
-  ["marketing-compact-v1"],
+  ["marketing-compact-v2"],
   { revalidate: 21600 },
 );
 async function page(
@@ -94,6 +114,10 @@ async function page(
   const rows: AdIndex[] = blob
     ? JSON.parse(gunzipSync(Buffer.from(blob, "base64")).toString())
     : [];
+  if (params.get("q")?.trim()) {
+    const index = await creativeIndex(org);
+    for (const row of rows) row.ocr = lookup(index, row.imageKey);
+  }
   const data = catalog(rows, params);
   const ids = data.items.map((a) => a.id);
   const details: { id: string; payload: Record<string, unknown> }[] = ids.length
@@ -124,7 +148,7 @@ async function page(
 const featured = unstable_cache(
   (org: string, source: string, version: string) =>
     page(org, source, version, new URLSearchParams()),
-  ["marketing-featured-v1"],
+  ["marketing-featured-v2"],
   { revalidate: 3600 },
 );
 export async function getAds(
@@ -133,6 +157,7 @@ export async function getAds(
   params: URLSearchParams,
   warm = false,
 ) {
+  const ocr = creativeIndex(org);
   let version = await revision(org, source);
   if (warm) {
     const [row] = await read(org, source, "last_seen", {
@@ -141,9 +166,24 @@ export async function getAds(
     });
     version = row?.last_seen ?? "empty";
   }
-  return [...params].some(
+  const response = [...params].some(
     ([k, v]) => k !== "source" && v && !(k === "page" && v === "1"),
   )
     ? page(org, source, version, params)
     : featured(org, source, version);
+  const data = await response;
+  // Serve the library even if object storage is slow. Search requires the complete index.
+  const index = await (warm || params.get("q")
+    ? ocr
+    : Promise.race([
+        ocr,
+        new Promise<undefined>((resolve) => setTimeout(resolve, 600)),
+      ]));
+  return {
+    ...data,
+    items: data.items.map(({ imageKey, ...ad }) => ({
+      ...ad,
+      ocr: lookup(index, imageKey) ?? ad.ocr,
+    })),
+  };
 }

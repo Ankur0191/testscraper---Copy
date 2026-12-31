@@ -11,7 +11,7 @@ import {
   PlayCircle,
   Layers3,
 } from "lucide-react";
-import { assist } from "@/lib/ai/decisions";
+
 import { brand, type Ad, type Catalog } from "./catalog";
 import s from "./ads.module.css";
 
@@ -31,6 +31,7 @@ function date(value?: string) {
 const fmt = (ad: Ad) => (ad.video_url ? "Video" : ad.format || "Ad");
 const title = (ad: Ad) =>
   ad.headline ||
+  ad.ocr?.text ||
   ad.description ||
   ad.domain ||
   ad.advertiser ||
@@ -106,17 +107,27 @@ function Preview({ ad, large = false }: { ad: Ad; large?: boolean }) {
     </div>
   );
 }
+const languages = new Intl.DisplayNames(["en"], { type: "language" });
+function evidence(a: Ad) {
+  const o = a.ocr;
+  if (!o) return a.image_url ? "Text pending" : "No image";
+  if (o.status === "empty") return "No readable text";
+  if (o.status === "unavailable") return "Image unavailable";
+  const lang = o.lang ? languages.of(o.lang) : null;
+  return [o.status === "partial" ? "Partial text" : "Text extracted", lang]
+    .filter(Boolean)
+    .join(" · ");
+}
 function Breakdown({
-  org,
   source,
   ads,
   total,
 }: {
-  org: string;
   source: Source;
   ads: Ad[];
   total: number;
 }) {
+  const [note, setNote] = useState("");
   const [answer, setAnswer] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -124,36 +135,23 @@ function Breakdown({
     setBusy(true);
     setError("");
     try {
-      const result = await assist<{ body: string }>(
-        org,
-        "report",
-        ads.map((a, i) => ({
-          title:
-            "Ad intelligence · " +
-            names[source] +
-            " · " +
-            brand(a.competitor) +
-            " · " +
-            a.ad_id,
-          detail: JSON.stringify({
-            advertiser: a.advertiser,
-            format: a.format,
-            library_market_filters: a.markets,
-            status: a.status,
-            observed: a.last_seen,
-            first_shown: a.first_shown,
-            last_shown: a.last_shown,
-            started: a.started_on,
-            cta: a.cta,
-            website: a.domain,
-            headline: a.headline,
-            copy: a.description,
-            position: i + 1,
-          }),
-        })),
-        "focused",
-      );
+      const response = await fetch("/api/marketing/breakdown", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source, ids: ads.map((a) => a.id) }),
+        signal: AbortSignal.timeout(145000),
+      });
+      if (!response.ok || response.redirected)
+        throw Error("Breakdown unavailable. Check your session and try again.");
+      const result = await response.json();
       if (!result.body) throw Error("No analysis returned.");
+      setNote(
+        result.cached
+          ? "Saved analysis"
+          : result.saved
+            ? "Analysis saved"
+            : "Analysis could not be saved",
+      );
       setAnswer(result.body);
     } catch (e) {
       setError(
@@ -170,7 +168,9 @@ function Breakdown({
         {ads.length === 1
           ? "Selected ad"
           : ads.length + " visible ads of " + total}{" "}
-        · Text and metadata only
+        · English · {ads.filter((a) => a.ocr?.text).length} of {ads.length} with
+        image text
+        {note && " · " + note}
       </small>
       {!answer && (
         <button type="button" className={s.ai} onClick={ask} disabled={busy}>
@@ -179,7 +179,9 @@ function Breakdown({
             ? "Analyzing evidence…"
             : error
               ? "Try again"
-              : "Generate breakdown"}
+              : ads.length === 1
+                ? "Analyse this ad"
+                : "Analyse visible ads"}
         </button>
       )}
       {error && <p role="alert">{error}</p>}
@@ -204,14 +206,12 @@ function Breakdown({
 }
 function Panel({
   source,
-  org,
   data,
   index,
   close,
   move,
 }: {
   source: Source;
-  org: string;
   data: Catalog;
   index: number;
   close: () => void;
@@ -272,6 +272,23 @@ function Panel({
                 {a.advertiser} · {fmt(a)}
               </p>
               <Preview ad={a} large />
+              {a.ocr?.text ? (
+                <details className={s.transcript} open>
+                  <summary>
+                    {evidence(a)} · {a.video_url ? "Poster" : "Image"} text
+                  </summary>
+                  <p dir="auto" lang={a.ocr.lang || undefined}>
+                    {a.ocr.text}
+                  </p>
+                  <small>
+                    {a.ocr.status === "partial"
+                      ? "Some words are uncertain. Check the original before relying on numbers."
+                      : "Automatically transcribed. Check the original for exact wording."}
+                  </small>
+                </details>
+              ) : (
+                <p>{evidence(a)} · Breakdown uses available ad copy.</p>
+              )}
               {a.headline && <h3>{a.headline}</h3>}
               {a.description && <p>{a.description}</p>}
               <div className={s.links}>
@@ -313,15 +330,14 @@ function Panel({
             </>
           ) : (
             <>
-              <h2>Advertising breakdown</h2>
+              <h2>Campaign breakdown</h2>
               <p>
-                Review messaging, differences and potential responses.
-                References follow the order below.
+                This compares the visible ads. They may belong to different
+                campaigns. References follow the order below.
               </p>
             </>
           )}
           <Breakdown
-            org={org}
             source={source}
             ads={a ? [a] : data.items}
             total={data.total}
@@ -371,6 +387,7 @@ export default function AdLibrary({ org }: { org: string }) {
   const start = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const controller = new AbortController();
+    if (modal !== null) return;
     const cached = pages.get(key);
     const refresh = async () => {
       try {
@@ -474,8 +491,8 @@ export default function AdLibrary({ org }: { org: string }) {
         <label>
           <Search size={17} />
           <input
-            placeholder="Search ads or advertisers"
-            aria-label="Search ads or advertisers"
+            placeholder="Search ads and image text"
+            aria-label="Search ads and image text"
             value={filters.q}
             onChange={(e) => change("q", e.target.value)}
           />
@@ -544,7 +561,12 @@ export default function AdLibrary({ org }: { org: string }) {
                       ? a.markets.map(market).join(", ")
                       : "Country unknown"}
                   </small>
-                  <strong>{title(a)}</strong>
+                  <strong dir="auto">{title(a)}</strong>
+                  {a.image_url && (
+                    <span className={s.evidence} data-state={a.ocr?.status}>
+                      {evidence(a)}
+                    </span>
+                  )}
                   <small>
                     {a.last_shown
                       ? "Last shown " + date(a.last_shown)
@@ -579,7 +601,6 @@ export default function AdLibrary({ org }: { org: string }) {
           </div>
           {modal !== null && (
             <Panel
-              org={org}
               data={data}
               source={source}
               index={modal}

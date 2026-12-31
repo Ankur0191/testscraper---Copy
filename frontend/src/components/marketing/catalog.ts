@@ -1,4 +1,13 @@
+export type CreativeText = {
+  status: "read" | "partial" | "empty" | "unavailable";
+  text: string;
+  lang?: string | null;
+  confidence?: number;
+  engine?: string;
+};
 export type AdIndex = {
+  imageKey?: string;
+  ocr?: CreativeText;
   hasPreview?: boolean;
   id: string;
   ad_id: string;
@@ -99,6 +108,7 @@ export function catalog(rows: AdIndex[], params: URLSearchParams) {
         row.advertiser,
         row.headline,
         row.description,
+        row.ocr?.text,
         row.domain,
       ]
         .join(" ")

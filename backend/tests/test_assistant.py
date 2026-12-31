@@ -68,6 +68,6 @@ class AssistantTest(unittest.TestCase):
         req = payload("report")
         req.items = req.items[:1]
         req.items[0].title = "Ad intelligence · Google Ads · SGS"
-        api = client("Evidence [1]")
+        api = client("The advertiser is offering an audit service. The text suggests a new offer for manufacturers [1].")
         self.assertEqual(generate(api, req)["title"], "Advertising breakdown")
         self.assertIn("Market filters do not prove", api.responses.create.call_args.kwargs["instructions"])
