@@ -28,6 +28,16 @@ export async function POST(req: Request) {
     /\/+$/,
     "",
   );
+  const { createPrivateKey, sign: signMessage } = await import("node:crypto");
+  const seed = createHmac("sha256", key)
+    .update("rivalmap-tic-alert-worker-ed25519-v1")
+    .digest();
+  const privateKey = createPrivateKey({
+    key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), seed]),
+    format: "der",
+    type: "pkcs8",
+  });
+  const proof = signMessage(null, Buffer.from("rm-alerts-v1:" + org + ":" + ts), privateKey);
   const [google, meta, alerts] = await Promise.allSettled([
     getAds(org, "google", new URLSearchParams(), true),
     getAds(org, "meta", new URLSearchParams(), true),
@@ -42,7 +52,7 @@ export async function POST(req: Request) {
         {
           method: "POST",
           redirect: "error",
-          headers: { Authorization: "Bearer " + sign("rm-alerts-v1") },
+          headers: { Authorization: "Bearer " + proof.toString("hex") },
         },
       );
       if (!res.ok) return "HTTP " + res.status;

@@ -434,10 +434,18 @@ def prepare_decision(payload: DecisionRequest, authorization: str | None = Heade
 def refresh_alerts(organization_id: uuid.UUID, timestamp: int, authorization: str | None = Header(default=None)):
     """Only the signed workspace worker can request a bounded backlog batch."""
     import time
-    secret = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    # Pinned public key only. Only the TIC refresh service needs the signing credential.
+    public = Ed25519PublicKey.from_public_bytes(bytes.fromhex(
+        "12038eb62091860f751919fc4967d9f8f22bf71a582afae465f335ad9a855099"
+    ))
     message = f"rm-alerts-v1:{organization_id}:{timestamp}".encode()
-    signature = hmac.digest(secret.encode(), message, "sha256").hex()
-    if not secret or abs(time.time()-timestamp)>180 or not hmac.compare_digest(authorization or "", "Bearer "+signature):
-        raise HTTPException(403, "Invalid worker signature.")
+    try:
+        if abs(time.time() - timestamp) > 180 or not (authorization or "").startswith("Bearer "):
+            raise ValueError()
+        public.verify(bytes.fromhex(authorization[7:]), message)
+    except (InvalidSignature, ValueError):
+        raise HTTPException(403, "Invalid worker signature.") from None
     from briefings.alert_labels import classify
     return {"classified": len(classify(get_supabase(), organization_id))}
