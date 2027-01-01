@@ -30,15 +30,17 @@ const SUPABASE_CONFIGURED = !!(
 const PUBLIC_PATHS = ["/login", "/signup", "/invite", "/auth"];
 
 function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+  return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   if (!SUPABASE_CONFIGURED) {
-    // Local dev without Supabase — passthrough (mock data mode)
-    return NextResponse.next();
+    if (process.env.NODE_ENV === "development") return NextResponse.next();
+    return new NextResponse("Service unavailable", {
+      status: 503, headers: { "Cache-Control": "no-store" },
+    });
   }
 
   // Public, non-user-specific brand assets. The route only proxies validated
@@ -85,6 +87,11 @@ export async function proxy(request: NextRequest) {
   // Server Components read this via headers() to call resolveTenant().
   // ── 3. Auth enforcement ────────────────────────────────────────────────────
   if (!user && !isPublicPath(pathname)) {
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Authentication required" }, {
+        status: 401, headers: { "Cache-Control": "no-store" },
+      });
+    }
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
