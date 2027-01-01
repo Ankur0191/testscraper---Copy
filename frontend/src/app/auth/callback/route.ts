@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import { safeDestination } from "@/lib/auth/safeDestination";
+import { type NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /**
@@ -15,19 +16,16 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const redirectTo = searchParams.get("next") ?? "/";
+  const failed = () => NextResponse.redirect(new URL("/login?error=callback_failed", origin));
+  if (!code) return failed();
 
-  if (code) {
-    try {
-      const supabase = await createServerSupabaseClient();
-      await supabase.auth.exchangeCodeForSession(code);
-    } catch {
-      // Exchange failed — redirect to login with error hint
-      return NextResponse.redirect(
-        new URL(`/login?error=callback_failed`, origin)
-      );
-    }
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) return failed();
+  } catch {
+    return failed();
   }
 
-  return NextResponse.redirect(new URL(redirectTo, origin));
+  return NextResponse.redirect(new URL(safeDestination(searchParams.get("next")), origin));
 }

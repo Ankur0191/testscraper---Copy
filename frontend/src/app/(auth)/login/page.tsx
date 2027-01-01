@@ -1,5 +1,6 @@
 "use client";
 
+import { safeDestination } from "@/lib/auth/safeDestination";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -26,14 +27,14 @@ export default function LoginPage() {
       });
 
       if (authError) {
-        setError(authError.message);
+        setError("Sign-in failed. Check your email and password or try again later.");
         setLoading(false);
         return;
       }
 
       // Redirect to the page they came from, or home
       const params = new URLSearchParams(window.location.search);
-      const destination = params.get("redirect") || "/";
+      const destination = safeDestination(params.get("redirect"));
       router.replace(destination === "/" || destination === "/briefing"
         ? "/briefing?morning=1" : destination);
       router.refresh();
